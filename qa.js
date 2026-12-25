@@ -43,7 +43,8 @@ const ELEMENTS = {
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
 const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],other:["אחר","Other"]};
-const SOURCES = {plan:["תוכנית","Plan"], no_plan:["אין תוכנית","No plan"], supervision:["פיקוח","Supervision"], other:["אחר","Other"]};
+const SOURCES = {plan:["תוכנית","Plan / Drawings"], ssr:["SSR פיקוח עליון","SSR (Supervision)"], other:["אחר","Other"], no_plan:["אחר","Other"], supervision:["SSR פיקוח עליון","SSR (Supervision)"]};
+const SOURCE_OPTIONS=["plan","ssr","other"];
 
 let session = getSession("qa");
 let defects = [], statusFilter = "all", preview = null; // preview: main user viewing qa/contractor
@@ -361,7 +362,7 @@ function renderForm(){
     `<button type="button" data-cat="${v}" class="${formCategory===v?"active":""}">${l[0]}</button>`).join("");
   $$("#formCategoryChips [data-cat]").forEach(b=> b.onclick = ()=>{ formCategory=b.dataset.cat; renderForm(); });
 
-  $("#formSourceChips").innerHTML = Object.entries(SOURCES).map(([v,l])=>
+  $("#formSourceChips").innerHTML = SOURCE_OPTIONS.map(v=>[v,SOURCES[v]]).map(([v,l])=>
     `<button type="button" data-src="${v}" class="${formSource===v?"active":""}">${l[0]}</button>`).join("");
   $$("#formSourceChips [data-src]").forEach(b=> b.onclick = ()=>{ formSource=b.dataset.src; renderForm(); });
 
