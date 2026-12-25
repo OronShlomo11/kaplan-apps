@@ -246,3 +246,5 @@ body.diary-logged-in .diary-header h1{font-size:24px}
   .diary-bottom-inner{gap:6px}
   .diary-bottom-secondary,.diary-wa-btn,.diary-save-btn{padding:14px 10px;font-size:15px}
 }
+.diary-main input,.diary-main select,.diary-main textarea{box-sizing:border-box;width:100%;max-width:100%;text-align:center}
+input[type="date"]{text-align:center}
