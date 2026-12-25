@@ -106,13 +106,13 @@ function render(){
     return `<article class="card">
       <div class="row"><div><strong>${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${esc(elementLabel(d))}</strong></div>
       <span class="chip ${d.status}">${d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed":"סגור")}</span></div>
-      ${d.photo ? `<img class="photo" src="${d.photo}" alt="">` : ""}
+      ${(d.photos?.length?d.photos:(d.photo?[d.photo]:[])).map(src=>`<img class="photo" src="${src}" alt="">`).join("")}
       <p>${esc(desc)}</p>
       <p class="muted small">${en()?"Opened":"נפתח"}: ${fmtDate(d.openedAt)} · ${en()?"By":"על ידי"}: ${esc(d.opener)} ·
       ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(d.sourceDetail)}`:""}</p>
       ${d.status==="closed" && d.closure ? `
         <div class="card"><strong>${en()?"Closure reply":"תגובת סגירה"}</strong>
-        ${d.closure.photo ? `<img class="photo" src="${d.closure.photo}" alt="">` : ""}
+        ${(d.closure.photos?.length?d.closure.photos:(d.closure.photo?[d.closure.photo]:[])).map(src=>`<img class="photo" src="${src}" alt="">`).join("")}
         <p>${esc(closeDesc||"")}</p>
         <p class="muted small">${en()?"Closed":"נסגר"}: ${fmtDate(d.closure.closedAt)} · ${en()?"By":"על ידי"}: ${esc(d.closure.closedBy)}</p></div>` : ""}
       ${d.status==="open" && canAct ? `
@@ -120,7 +120,7 @@ function render(){
           <label>תיאור הסגירה — מה תוקן? *</label>
           <textarea class="closeDesc" required placeholder="לדוגמה: הושלמו שלושה מוטות Ø18 ונבדק המרווח"></textarea>
           <label>תמונה שמראה שהליקוי תוקן *</label>
-          <label class="photoPick">צלם או בחר תמונה<input class="closePhoto" type="file" accept="image/*" required></label>
+          <label class="photoPick">צלם או בחר תמונות (אפשר יותר מאחת)<input class="closePhoto" type="file" accept="image/*" multiple required></label>
           <p class="muted small">נסגר על ידי: ${esc(session.name)} · תאריך סגירה: ${fmtDate(todayISO())} (היום)</p>
           <button type="submit" class="green">סגור ליקוי כתגובה</button>
         </form>` : ""}
@@ -138,8 +138,8 @@ function render(){
 async function createDefect(ev){
   ev.preventDefault();
   if(isPreview() || role()==="contractor") return;
-  const file = $("#photo").files[0];
-  if(!file){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
+  const files = [...$("#photo").files];
+  if(!files.length){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
   $("#formError").textContent = "";
   try{
     const description = $("#description").value.trim();
@@ -151,11 +151,11 @@ async function createDefect(ev){
       sourceType: $("#sourceType").value, sourceDetail: $("#sourceDetail").value.trim(),
       opener: session.name,
       openedAt: session.role==="main" ? $("#openedAt").value : todayISO(),
-      photo: await photoToDataUrl(file),
+      photos: await Promise.all(files.map(photoToDataUrl)),
       status: "open", closure: null
     };
     await Store.upsert("qa", "defect", uid(), defect);
-    ev.target.reset(); $("#photoPreview").hidden = true; syncSections();
+    ev.target.reset(); $("#photoPreview").innerHTML = ""; syncSections();
     await loadDefects();
   }catch(e){ $("#formError").textContent = "הפתיחה נכשלה: " + e.message; }
 }
@@ -164,14 +164,14 @@ async function closeDefect(ev, form){
   ev.preventDefault();
   if(isPreview() || role()==="contractor") return; // contractor can never close
   const d = defects.find(x=>x.id===form.dataset.id);
-  const file = $(".closePhoto", form).files[0];
+  const files = [...$(".closePhoto", form).files];
   const description = $(".closeDesc", form).value.trim();
-  if(!d || !file || !description) return;
+  if(!d || !files.length || !description) return;
   const {id, ...payload} = d;
   payload.status = "closed";
   payload.closure = {
     description, descriptionEn: await translateHeToEn(description),
-    photo: await photoToDataUrl(file),
+    photos: await Promise.all(files.map(photoToDataUrl)),
     closedBy: session.name, closedAt: todayISO()
   };
   await Store.upsert("qa", "defect", id, payload);
@@ -200,8 +200,8 @@ $("#refreshBtn").onclick = ()=>loadDefects().catch(e=>$("#listError").textConten
 $("#element").onchange = syncSections;
 $("#newForm").addEventListener("submit", createDefect);
 $("#photo").addEventListener("change", async e=>{
-  const f=e.target.files[0]; if(!f) return;
-  $("#photoPreview").src = await photoToDataUrl(f); $("#photoPreview").hidden=false;
+  const urls = await Promise.all([...e.target.files].map(photoToDataUrl));
+  $("#photoPreview").innerHTML = urls.map(u=>`<img class="photo" src="${u}" alt="">`).join("");
 });
 $$("#statusTabs button").forEach(b=> b.onclick=()=>{
   statusFilter=b.dataset.status;

@@ -72,10 +72,10 @@
       <input id="openedAt" type="date">
       <p class="muted small" id="dateNote"></p>
       <label>תמונת הליקוי *</label>
-      <label class="photoPick">צלם או בחר תמונה
-        <input id="photo" type="file" accept="image/*">
+      <label class="photoPick">צלם או בחר תמונות (אפשר יותר מאחת)
+        <input id="photo" type="file" accept="image/*" multiple>
       </label>
-      <img id="photoPreview" class="photo" hidden alt="">
+      <div id="photoPreview"></div>
       <p id="formError" class="error"></p>
       <button type="submit" class="green">פתח ליקוי</button>
     </form>
