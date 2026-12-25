@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>יומן עבודה — תת״ק קפלן</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<header><h1>יומן עבודה</h1><p>תת״ק קפלן</p></header>
+<main>
+  <div id="sync" class="banner"></div>
+
+  <section id="login" class="card" hidden>
+    <h2>כניסה</h2>
+    <label>שם אישי</label>
+    <input id="loginName" autocomplete="name" placeholder="לדוגמה: עימאד">
+    <label>קוד כניסה</label>
+    <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password">
+    <p id="loginError" class="error"></p>
+    <button id="loginBtn">כניסה</button>
+    <p class="muted small">הכניסה נשמרת במכשיר, לא צריך להזדהות בכל פעם.</p>
+  </section>
+
+  <section id="app" hidden>
+    <div class="card">
+      <div class="row">
+        <div><span class="chip" id="who"></span></div>
+        <button class="secondary narrow" id="refreshBtn">רענון</button>
+        <button class="secondary narrow" id="switchBtn">החלף משתמש</button>
+      </div>
+    </div>
+
+    <form id="diaryForm" class="card">
+      <h2>יומן חדש</h2>
+      <div class="row">
+        <div><label>תאריך</label><input id="date" type="date" required></div>
+        <div><label>משמרת</label>
+          <select id="shift">
+            <option value="day">בוקר</option>
+            <option value="night">לילה</option>
+            <option value="both">בוקר + לילה</option>
+          </select>
+        </div>
+      </div>
+      <div id="contractors"></div>
+      <label>קבלן נוסף</label>
+      <div class="row">
+        <input id="extraName" placeholder="שם הקבלן">
+        <button type="button" class="secondary narrow" id="addContractorBtn">הוסף קבלן</button>
+      </div>
+      <label>פקחי תנועה</label>
+      <div class="row">
+        <button type="button" class="secondary narrow" id="inspMinus">−</button>
+        <div class="stat"><span class="bigNum" id="inspectors">0</span></div>
+        <button type="button" class="secondary narrow" id="inspPlus">+</button>
+      </div>
+      <label>הערות</label>
+      <textarea id="notes" placeholder="לא חובה"></textarea>
+      <p class="muted">סה״כ פועלים: <strong id="grandTotal">0</strong></p>
+      <p id="formError" class="error"></p>
+      <button type="submit" class="green">שמור יומן</button>
+    </form>
+
+    <section class="card">
+      <h2>הודעה לוואטסאפ</h2>
+      <div class="tabs">
+        <button id="langHe" class="active">עברית</button>
+        <button id="langEn">English</button>
+      </div>
+      <pre id="message" dir="auto"></pre>
+      <div class="row">
+        <button id="copyBtn" class="secondary">העתק הודעה</button>
+        <a id="waBtn" class="btn green" target="_blank" rel="noopener">פתח בוואטסאפ</a>
+      </div>
+      <p class="muted small">הוואטסאפ נפתח עם ההודעה מוכנה; בוחרים קבוצה ושולחים.</p>
+    </section>
+
+    <section id="historyCard" class="card" hidden>
+      <h2>כל היומנים (משתמש ראשי)</h2>
+      <div class="row">
+        <button id="exportBtn" class="secondary">ייצוא לאקסל (CSV)</button>
+      </div>
+      <div id="history"></div>
+    </section>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="diary.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בקרת איכות — ליקויי ברזל</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<header><h1 id="title">בקרת איכות — ליקויי ברזל</h1><p id="subtitle">תת״ק קפלן</p></header>
+<main>
+  <div id="sync" class="banner"></div>
+
+  <section id="login" class="card" hidden>
+    <h2>כניסה / Sign in</h2>
+    <label>שם אישי / Name</label>
+    <input id="loginName" autocomplete="name">
+    <label>קוד כניסה / Entry code</label>
+    <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password">
+    <p id="loginError" class="error"></p>
+    <button id="loginBtn">כניסה / Sign in</button>
+    <p class="muted small">הכניסה נשמרת במכשיר. לכל תפקיד קוד נפרד: ראשי, בקרת איכות, קבלן משנה.</p>
+  </section>
+
+  <section id="app" hidden>
+    <div class="card">
+      <div class="row">
+        <div><span class="chip" id="who"></span></div>
+        <button class="secondary narrow" id="refreshBtn">רענון / Refresh</button>
+        <button class="secondary narrow" id="switchBtn">החלף משתמש / Switch user</button>
+      </div>
+      <div id="previewTabs" class="tabs" hidden>
+        <span class="muted" style="align-self:center">תצוגת גרסה:</span>
+        <button data-view="main" class="active">ראשית</button>
+        <button data-view="qa">בקרת איכות</button>
+        <button data-view="contractor">קבלן משנה</button>
+      </div>
+      <div id="previewBanner" class="banner" hidden>תצוגה מקדימה — אי אפשר לפתוח או לסגור ליקוי מהתצוגה הזו.</div>
+      <div class="row">
+        <div class="stat"><div class="bigNum" id="openCount">0</div><div class="muted" data-i18n="open">פתוחים</div></div>
+        <div class="stat"><div class="bigNum" id="closedCount">0</div><div class="muted" data-i18n="closed">סגורים</div></div>
+        <div class="stat"><div class="bigNum" id="totalCount">0</div><div class="muted" data-i18n="total">סה״כ</div></div>
+      </div>
+    </div>
+
+    <form id="newForm" class="card">
+      <h2>פתיחת ליקוי חדש</h2>
+      <label>אלמנט</label>
+      <select id="element">
+        <option value="concourse">קונקורס</option>
+        <option value="sidewall">קיר צד</option>
+        <option value="entrance">כניסה</option>
+        <option value="grounding">הארקות</option>
+        <option value="other">אחר</option>
+      </select>
+      <div id="sectionWrap">
+        <label id="sectionLabel">מקטע</label>
+        <select id="section"></select>
+      </div>
+      <label>תיאור הליקוי</label>
+      <textarea id="description" placeholder="לדוגמה: חסרים שלושה מוטות ברזל Ø18 בשכבה העליונה" required></textarea>
+      <label>מקור</label>
+      <select id="sourceType">
+        <option value="plan">תוכנית</option>
+        <option value="no_plan">אין תוכנית</option>
+        <option value="supervision">פיקוח</option>
+        <option value="other">אחר</option>
+      </select>
+      <label>פירוט מקור / מספר תוכנית</label>
+      <input id="sourceDetail">
+      <label>תאריך פתיחה</label>
+      <input id="openedAt" type="date">
+      <p class="muted small" id="dateNote"></p>
+      <label>תמונת הליקוי *</label>
+      <label class="photoPick">צלם או בחר תמונה
+        <input id="photo" type="file" accept="image/*">
+      </label>
+      <img id="photoPreview" class="photo" hidden alt="">
+      <p id="formError" class="error"></p>
+      <button type="submit" class="green">פתח ליקוי</button>
+    </form>
+
+    <section class="card">
+      <div class="tabs" id="statusTabs">
+        <button data-status="all" class="active">הכול</button>
+        <button data-status="open">פתוחים</button>
+        <button data-status="closed">סגורים</button>
+        <button data-status="mine" id="mineTab" hidden>שלי</button>
+      </div>
+      <div class="row">
+        <div><label id="filterLabel">סינון אלמנט</label>
+          <select id="filterElement">
+            <option value="">הכול</option>
+            <option value="concourse">קונקורס</option>
+            <option value="sidewall">קיר צד</option>
+            <option value="entrance">כניסה</option>
+            <option value="grounding">הארקות</option>
+            <option value="other">אחר</option>
+          </select>
+        </div>
+        <div><label id="searchLabel">חיפוש</label><input id="search"></div>
+      </div>
+      <div id="exportWrap" hidden><button id="exportBtn" class="secondary">ייצוא לאקסל (CSV)</button></div>
+      <p id="listError" class="error"></p>
+      <div id="list"></div>
+    </section>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="qa.js"></script>
+</body>
+</html>
