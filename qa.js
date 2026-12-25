@@ -164,19 +164,24 @@ function renderHome(){
     cards = [
       {num:open, label:"Open defects", sub:"Tap to view", act:()=>goList("open")},
       {num:closed, label:"Closed defects", sub:"Tap to view", act:()=>goList("closed")},
-      {num:defects.length, label:"All defects", sub:"Tap to view", act:()=>goList("all")}
+      {num:defects.length, label:"All defects", sub:"Tap to view", act:()=>goList("all")},
+      {num:"⬇", label:"Export Excel", sub:"With photos", act:()=>{if(!isPreview())exportCsv();}},
+      {num:"⬇", label:"Export PDF", sub:"With photos", act:()=>{if(!isPreview())exportPdf();}}
     ];
   } else if(role() === "qa"){
     cards = [
       {num:mineOpen, label:"הליקויים שלי", sub:`${mine} סה״כ · הקש לצפייה`, act:()=>goList("mine")},
-      {num:open, label:"כל הליקויים", sub:`${defects.length} סה״כ · הקש לצפייה`, act:()=>goList("all")}
+      {num:open, label:"כל הליקויים", sub:`${defects.length} סה״כ · הקש לצפייה`, act:()=>goList("all")},
+      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות", act:()=>{if(!isPreview())exportCsv();}},
+      {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות", act:()=>{if(!isPreview())exportPdf();}}
     ];
   } else {
     cards = [
       {num:open, label:"ליקויים פתוחים", sub:"הקש לצפייה", act:()=>goList("open")},
       {num:closed, label:"ליקויים סגורים", sub:"הקש לצפייה", act:()=>goList("closed")},
       {num:defects.length, label:"כל הליקויים", sub:"הקש לצפייה", act:()=>goList("all")},
-      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות פתיחה וסגירה", cls:"qa-home-excel", act:()=>{ if(!isPreview()) exportCsv(); }}
+      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות פתיחה וסגירה", cls:"qa-home-excel", act:()=>{ if(!isPreview()) exportCsv(); }},
+      {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות פתיחה וסגירה", act:()=>{ if(!isPreview()) exportPdf(); }}
     ];
   }
   $("#homeCards").innerHTML = cards.map((c,i)=>`
@@ -399,8 +404,8 @@ function render(){
   $("#newForm").hidden = view !== "new";
   $("#bottomNewBtn").hidden = !canAct();
   $("#bottomNewBtn").textContent = "＋ פתח ליקוי חדש";
-  $("#exportBtn").hidden = !(session.role === "main" && !isPreview());
-  $("#bottomBar").hidden = view !== "list" || (!canAct() && $("#exportBtn").hidden);
+  $("#exportBtn").hidden = isPreview(); $("#exportPdfBtn").hidden = isPreview();
+  $("#bottomBar").hidden = view !== "list";
 
   if(view === "home") renderHome();
   else if(view === "list") renderList();
@@ -522,6 +527,13 @@ $("#photo").addEventListener("change", async e=>{
 $$("#statusTabs button").forEach(b=> b.onclick=()=>{ statusFilter=b.dataset.status; expandedId=null; render(); });
 $("#search").addEventListener("input", render);
 $("#exportBtn").onclick = exportCsv;
+function exportPdf(){
+  const rows = defects.map(d=>`<tr><td>${d.number||""}</td><td>${esc(elementLabel(d))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])}</td><td>${esc(en()?(d.descriptionEn||d.description):d.description)}</td><td>${(d.photos?.[0]||d.photo)?`<img src="${d.photos?.[0]||d.photo}" style="width:90px">`:""}</td><td>${esc(d.opener)}<br>${fmtDate(d.openedAt)}</td><td>${d.status}</td><td>${esc(en()?(d.closure?.descriptionEn||d.closure?.description||""):(d.closure?.description||""))}</td><td>${(d.closure?.photos?.[0]||d.closure?.photo)?`<img src="${d.closure?.photos?.[0]||d.closure?.photo}" style="width:90px">`:""}</td></tr>`).join("");
+  const w=window.open("","_blank");
+  w.document.write(`<html dir="${en()?"ltr":"rtl"}"><head><title>בקרת איכות</title><style>body{font-family:Arial}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top}th{background:#0b2a4a;color:#fff}</style></head><body><h1>בקרת איכות</h1><p>פותחה על ידי אורון שלמה</p><table><tr><th>#</th><th>${en()?"Location":"מיקום"}</th><th>${en()?"Type":"סוג"}</th><th>${en()?"Description":"תיאור"}</th><th>${en()?"Photo":"תמונה"}</th><th>${en()?"Opened":"נפתח"}</th><th>Status</th><th>${en()?"Closure":"סגירה"}</th><th>${en()?"Closure photo":"תמונת סגירה"}</th></tr>${rows}</table><script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+$("#exportPdfBtn").onclick = exportPdf;
 $$("#previewTabs button").forEach(b=> b.onclick=()=>{
   preview = b.dataset.view === "main" ? null : b.dataset.view;
   view = "home"; expandedId = null; render();
