@@ -4,117 +4,141 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>בקרת איכות</title>
-<link rel="stylesheet" href="common.css?v=5">
+<link rel="stylesheet" href="common.css?v=6">
 </head>
-<body>
-<header><h1 id="title">בקרת איכות</h1><p id="subtitle">תת״ק קפלן</p></header>
-<main>
-  <div id="sync" class="banner"></div>
+<body class="qa-page">
+<div class="qa-shell">
+  <header class="qa-header" id="appHeader">
+    <h1 id="title">בקרת איכות</h1>
+    <p id="subtitle">כל הליקויים במקום אחד. פותחים עם תמונה, סוגרים עם תמונת הוכחה.</p>
+    <p id="subtitleEn" class="qa-subtitle-en" dir="ltr">Quality Control — QA</p>
 
-  <section id="login" class="card" hidden>
-    <h2>כניסה / Sign in</h2>
-    <label>שם אישי / Name</label>
-    <input id="loginName" autocomplete="name">
-    <label>קוד כניסה / Entry code</label>
-    <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password">
-    <p id="loginError" class="error"></p>
-    <button id="loginBtn">כניסה / Sign in</button>
-    <p class="muted small">הכניסה נשמרת במכשיר. לכל תפקיד קוד נפרד: ראשי, בקרת איכות, קבלן משנה.</p>
-  </section>
+    <div id="headerApp" hidden>
+      <div class="qa-who-row">
+        <span class="qa-who-chip" id="who"></span>
+        <span class="qa-who-actions">
+          <button type="button" class="qa-ghost-btn" id="refreshBtn">רענון</button>
+          <button type="button" class="qa-ghost-btn" id="switchBtn">החלף משתמש</button>
+        </span>
+      </div>
 
-  <section id="app" hidden>
-    <div class="card">
-      <div class="row">
-        <div><span class="chip" id="who"></span></div>
-        <button class="secondary narrow" id="refreshBtn">רענון / Refresh</button>
-        <button class="secondary narrow" id="switchBtn">החלף משתמש / Switch user</button>
+      <div class="qa-stats" aria-label="סטטיסטיקות ליקויים">
+        <div class="qa-stat"><div class="qa-stat-num qa-stat-open" id="openCount">0</div><div class="qa-stat-label" data-i18n="open">פתוחים</div></div>
+        <div class="qa-stat"><div class="qa-stat-num qa-stat-closed" id="closedCount">0</div><div class="qa-stat-label" data-i18n="closed">סגורים</div></div>
+        <div class="qa-stat"><div class="qa-stat-num qa-stat-total" id="totalCount">0</div><div class="qa-stat-label" data-i18n="total">סה״כ</div></div>
       </div>
-      <div id="previewTabs" class="tabs" hidden>
-        <span class="muted" style="align-self:center">תצוגת גרסה:</span>
-        <button data-view="main" class="active">ראשית</button>
-        <button data-view="qa">בקרת איכות</button>
-        <button data-view="contractor">קבלן משנה</button>
+
+      <div id="previewWrap" hidden>
+        <div class="qa-preview-label">תצוגת גרסה:</div>
+        <div id="previewTabs" class="qa-segmented" role="tablist" aria-label="תצוגת גרסה">
+          <button type="button" data-view="main" class="active">ראשית</button>
+          <button type="button" data-view="qa">בקרת איכות</button>
+          <button type="button" data-view="contractor">קבלן משנה</button>
+        </div>
       </div>
-      <div id="previewBanner" class="banner" hidden>תצוגה מקדימה — אי אפשר לפתוח או לסגור ליקוי מהתצוגה הזו.</div>
-      <div class="row">
-        <div class="stat"><div class="bigNum" id="openCount">0</div><div class="muted" data-i18n="open">פתוחים</div></div>
-        <div class="stat"><div class="bigNum" id="closedCount">0</div><div class="muted" data-i18n="closed">סגורים</div></div>
-        <div class="stat"><div class="bigNum" id="totalCount">0</div><div class="muted" data-i18n="total">סה״כ</div></div>
+      <div id="previewBanner" class="qa-preview-banner" hidden>
+        <span>תצוגה מקדימה — אי אפשר לפתוח או לסגור ליקוי מהתצוגה הזו.</span>
+        <button type="button" id="exitPreviewBtn">חזרה לראשית</button>
       </div>
     </div>
+  </header>
 
-    <button id="openNewBtn" style="width:100%;padding:18px;font-size:20px;margin-bottom:14px">＋ פתח ליקוי חדש</button>
-    <form id="newForm" class="card" hidden>
-      <h2>פתיחת ליקוי חדש</h2>
-      <label>אלמנט</label>
-      <select id="element">
-        <option value="concourse">קונקורס</option>
-        <option value="sidewall">קיר צד</option>
-        <option value="entrance">כניסה</option>
-        <option value="other">אחר</option>
-      </select>
-      <div id="sectionWrap">
-        <label id="sectionLabel">מקטע</label>
-        <select id="section"></select>
-      </div>
-      <label>סוג הליקוי</label>
-      <select id="category">
-        <option value="rebar">ברזל</option>
-        <option value="concrete">בטון</option>
-        <option value="cover">כיסוי</option>
-        <option value="grounding">הארקות</option>
-        <option value="formwork">תבניות</option>
-        <option value="other">אחר</option>
-      </select>
-      <label>תיאור הליקוי</label>
-      <textarea id="description" placeholder="לדוגמה: חסרים שלושה מוטות ברזל Ø18 בשכבה העליונה" required></textarea>
-      <label>מקור</label>
-      <select id="sourceType">
-        <option value="plan">תוכנית</option>
-        <option value="no_plan">אין תוכנית</option>
-        <option value="supervision">פיקוח</option>
-        <option value="other">אחר</option>
-      </select>
-      <label>פירוט מקור / מספר תוכנית</label>
-      <input id="sourceDetail">
-      <label>תאריך פתיחה</label>
-      <input id="openedAt" type="date">
-      <p class="muted small" id="dateNote"></p>
-      <label>תמונת הליקוי *</label>
-      <label class="photoPick">צלם או בחר תמונות (אפשר יותר מאחת)
-        <input id="photo" type="file" accept="image/*" multiple>
-      </label>
-      <div id="photoPreview"></div>
-      <p id="formError" class="error"></p>
-      <button type="submit" class="green" style="width:100%;padding:16px">פתח ליקוי</button>
-      <button type="button" id="cancelNewBtn" class="secondary" style="width:100%;margin-top:10px">ביטול / חזרה למסך הבית</button>
-    </form>
+  <main class="qa-main">
+    <div id="sync" class="banner"></div>
 
-    <section class="card">
-      <div class="tabs" id="statusTabs">
-        <button data-status="all" class="active">הכול</button>
-        <button data-status="open">פתוחים</button>
-        <button data-status="closed">סגורים</button>
-        <button data-status="mine" id="mineTab" hidden>שלי</button>
-      </div>
-      <div class="row">
-        <div><label id="filterLabel">סינון אלמנט</label>
-          <select id="filterElement">
-            <option value="">הכול</option>
-            <option value="concourse">קונקורס</option>
-            <option value="sidewall">קיר צד</option>
-            <option value="entrance">כניסה</option>
-                <option value="other">אחר</option>
-          </select>
-        </div>
-        <div><label id="searchLabel">חיפוש</label><input id="search"></div>
-      </div>
-      <div id="exportWrap" hidden><button id="exportBtn" class="secondary">ייצוא לאקסל עם תמונות</button></div>
-      <p id="listError" class="error"></p>
-      <div id="list"></div>
+    <section id="login" class="qa-login-card" hidden>
+      <h2>מי נכנס? <span class="qa-login-en">/ Who is signing in?</span></h2>
+      <p class="muted small">התחברו עם השם האישי והקוד שקיבלתם. הכניסה נשמרת במכשיר.</p>
+      <label for="loginName">שם אישי / Name</label>
+      <input id="loginName" autocomplete="name" placeholder="השם שלך / Your name">
+      <label for="loginCode">קוד כניסה / Entry code</label>
+      <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+      <p id="loginError" class="error"></p>
+      <button id="loginBtn" type="button">כניסה / Sign in</button>
+      <p class="muted small qa-login-note">לכל תפקיד קוד נפרד: ראשי, בקרת איכות, קבלן משנה.</p>
     </section>
-  </section>
-</main>
+
+    <section id="app" hidden>
+      <!-- Home -->
+      <section id="homeView">
+        <h2 class="qa-greeting" id="greeting"></h2>
+        <p class="muted qa-greeting-sub" id="greetingSub"></p>
+        <button id="openNewBtn" type="button" class="qa-big-yellow">＋ פתח ליקוי חדש</button>
+        <div id="homeCards" class="qa-home-grid"></div>
+      </section>
+
+      <!-- New defect -->
+      <form id="newForm" class="qa-card qa-form" hidden>
+        <div class="qa-form-head">
+          <h2>פתיחת ליקוי חדש</h2>
+          <button type="button" id="cancelNewBtn" class="qa-close-x" aria-label="ביטול וחזרה למסך הבית">✕</button>
+        </div>
+
+        <label>אלמנט / מיקום</label>
+        <div id="formElementTabs" class="qa-pill-row"></div>
+        <div id="formSectionGrid" class="qa-number-grid"></div>
+
+        <label>סוג הליקוי</label>
+        <div id="formCategoryChips" class="qa-chip-row"></div>
+
+        <label for="description">תיאור הליקוי</label>
+        <textarea id="description" placeholder="לדוגמה: חסרים שלושה מוטות ברזל Ø18 בשכבה העליונה" required></textarea>
+
+        <label>מקור</label>
+        <div id="formSourceChips" class="qa-chip-row"></div>
+        <label for="sourceDetail">פירוט מקור / מספר תוכנית</label>
+        <input id="sourceDetail">
+
+        <label for="openedAt">תאריך פתיחה</label>
+        <input id="openedAt" type="date">
+        <p class="muted small" id="dateNote"></p>
+
+        <label>תמונות הליקוי *</label>
+        <label class="photoPick">צלם או בחר תמונות — אפשר כמה בבת אחת
+          <input id="photo" type="file" accept="image/*" multiple>
+        </label>
+        <div id="photoPreview" class="qa-photo-grid"></div>
+        <p id="formError" class="error"></p>
+        <button type="submit" class="qa-big-yellow">פתח ליקוי</button>
+        <button type="button" id="cancelNewBtn2" class="secondary qa-cancel-btn">ביטול / חזרה למסך הבית</button>
+      </form>
+
+      <!-- List -->
+      <section id="listView" hidden>
+        <button type="button" id="homeBtn" class="qa-home-btn">⌂ מסך בית</button>
+
+        <div class="qa-card qa-navigator">
+          <div id="navTabs" class="qa-pill-row qa-nav-tabs"></div>
+          <div id="navGrid" class="qa-number-grid"></div>
+          <div id="navMore" class="qa-chip-row"></div>
+        </div>
+
+        <div class="qa-status-row" id="statusTabs">
+          <button type="button" data-status="open">פתוחים</button>
+          <button type="button" data-status="closed">סגורים</button>
+          <button type="button" data-status="all">הכל</button>
+          <button type="button" data-status="mine" id="mineTab" hidden>שלי</button>
+        </div>
+
+        <input id="search" class="qa-search" type="search" placeholder="חיפוש: מספר ליקוי, מקטע, תוכנית, תיאור…">
+        <div class="qa-list-head">
+          <h2 id="listTitle">כל הליקויים</h2>
+          <button type="button" id="showAllBtn" class="qa-text-link">הצג הכל</button>
+        </div>
+        <p class="muted small" id="listSub"></p>
+        <p id="listError" class="error"></p>
+        <div id="list" class="qa-defect-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <div id="bottomBar" class="qa-bottom-bar" hidden>
+    <div class="qa-bottom-inner">
+      <button type="button" id="bottomNewBtn" class="qa-big-yellow">＋ פתח ליקוי חדש</button>
+      <button type="button" id="exportBtn" class="qa-excel-btn" hidden>⬇ אקסל</button>
+    </div>
+  </div>
+</div>
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script src="qa.js"></script>
