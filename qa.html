@@ -51,13 +51,21 @@
         <option value="concourse">קונקורס</option>
         <option value="sidewall">קיר צד</option>
         <option value="entrance">כניסה</option>
-        <option value="grounding">הארקות</option>
         <option value="other">אחר</option>
       </select>
       <div id="sectionWrap">
         <label id="sectionLabel">מקטע</label>
         <select id="section"></select>
       </div>
+      <label>סוג הליקוי</label>
+      <select id="category">
+        <option value="rebar">ברזל</option>
+        <option value="concrete">בטון</option>
+        <option value="cover">כיסוי</option>
+        <option value="grounding">הארקות</option>
+        <option value="formwork">תבניות</option>
+        <option value="other">אחר</option>
+      </select>
       <label>תיאור הליקוי</label>
       <textarea id="description" placeholder="לדוגמה: חסרים שלושה מוטות ברזל Ø18 בשכבה העליונה" required></textarea>
       <label>מקור</label>
@@ -96,8 +104,7 @@
             <option value="concourse">קונקורס</option>
             <option value="sidewall">קיר צד</option>
             <option value="entrance">כניסה</option>
-            <option value="grounding">הארקות</option>
-            <option value="other">אחר</option>
+                <option value="other">אחר</option>
           </select>
         </div>
         <div><label id="searchLabel">חיפוש</label><input id="search"></div>

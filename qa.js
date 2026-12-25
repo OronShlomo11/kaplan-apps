@@ -10,10 +10,10 @@ const ELEMENTS = {
   concourse:{he:"קונקורס", en:"Concourse", sections:["1","2","3","4","5","6","7"], sectionHe:"מקטע", sectionEn:"Section"},
   sidewall:{he:"קיר צד", en:"Side Wall", sections:["1","2","3","4","5","6","7","8","9","10","11","12"], sectionHe:"קיר", sectionEn:"Wall"},
   entrance:{he:"כניסה", en:"Entrance", sections:["A","B","C"], sectionHe:"איזו כניסה?", sectionEn:"Entrance"},
-  grounding:{he:"הארקות", en:"Grounding", sections:[], sectionHe:"", sectionEn:""},
   other:{he:"אחר", en:"Other", sections:[], sectionHe:"", sectionEn:""}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
+const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],other:["אחר","Other"]};
 const SOURCES = {plan:["תוכנית","Plan"], no_plan:["אין תוכנית","No plan"], supervision:["פיקוח","Supervision"], other:["אחר","Other"]};
 
 let session = getSession("qa");
@@ -111,7 +111,7 @@ function render(){
       ${(d.photos?.length?d.photos:(d.photo?[d.photo]:[])).map(src=>`<img class="photo" src="${src}" alt="">`).join("")}
       <p>${esc(desc)}</p>
       <p class="muted small">${en()?"Opened":"נפתח"}: ${fmtDate(d.openedAt)} · ${en()?"By":"על ידי"}: ${esc(d.opener)} ·
-      ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(d.sourceDetail)}`:""}</p>
+      ${en()?"Type":"סוג"}: ${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(d.sourceDetail)}`:""}</p>
       ${d.status==="closed" && d.closure ? `
         <div class="card"><strong>${en()?"Closure reply":"תגובת סגירה"}</strong>
         ${(d.closure.photos?.length?d.closure.photos:(d.closure.photo?[d.closure.photo]:[])).map(src=>`<img class="photo" src="${src}" alt="">`).join("")}
@@ -149,6 +149,7 @@ async function createDefect(ev){
       number: Math.max(0, ...defects.map(d=>d.number||0)) + 1,
       element: $("#element").value,
       section: ELEMENTS[$("#element").value].sections.length ? $("#section").value : "",
+      category: $("#category").value,
       description, descriptionEn: await translateHeToEn(description),
       sourceType: $("#sourceType").value, sourceDetail: $("#sourceDetail").value.trim(),
       opener: session.name,
@@ -181,8 +182,8 @@ async function closeDefect(ev, form){
 }
 
 function exportCsv(){
-  const rows = [["אלמנט","מקטע/כניסה","תיאור","Description (EN)","מקור","פירוט מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה","סגר","תאריך סגירה"]];
-  for(const d of defects) rows.push([ELEMENTS[d.element]?.he||d.element, d.section, d.description, d.descriptionEn||"",
+  const rows = [["אלמנט","מקטע/כניסה","סוג ליקוי","תיאור","Description (EN)","מקור","פירוט מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה","סגר","תאריך סגירה"]];
+  for(const d of defects) rows.push([ELEMENTS[d.element]?.he||d.element, d.section, CATEGORIES[d.category]?.[0]||"", d.description, d.descriptionEn||"",
     SOURCES[d.sourceType]?.[0]||d.sourceType, d.sourceDetail, d.opener, d.openedAt, d.status,
     d.closure?.description||"", d.closure?.closedBy||"", d.closure?.closedAt||""]);
   downloadCsv("bikoret-eichut.csv", rows);
