@@ -55,6 +55,7 @@ async function loadDefects(){
   const rows = await Store.list("qa");
   defects = rows.filter(r=>r.kind==="defect").map(r=>({id:r.id, ...r.payload}))
     .sort((a,b)=> (a.status===b.status ? String(b.openedAt).localeCompare(String(a.openedAt)) : a.status==="open" ? -1 : 1));
+  [...defects].sort((a,b)=>String(a.openedAt).localeCompare(String(b.openedAt))).forEach((d,i)=>{ if(!d.number) d.number=i+1; });
   render();
 }
 
@@ -89,7 +90,7 @@ function render(){
   $("#filterLabel").textContent = en() ? "Element filter" : "סינון אלמנט";
   $("#searchLabel").textContent = en() ? "Search" : "חיפוש";
   $$("[data-i18n]").forEach(el=> el.textContent = en() ? {open:"Open",closed:"Closed",total:"Total"}[el.dataset.i18n] : {open:"פתוחים",closed:"סגורים",total:"סה״כ"}[el.dataset.i18n]);
-  $("#title").textContent = en() ? "Rebar QA Defects" : "בקרת איכות — ליקויי ברזל";
+  $("#title").textContent = en() ? "Quality Control" : "בקרת איכות";
   $("#who").textContent = en() ? `Signed in: ${session.name} · CSCEC (view only)`
     : `מחובר: ${session.name} · ${session.role==="main"?"משתמש ראשי":session.role==="qa"?"בקרת איכות":"קבלן משנה"}`;
   // Date rule: only the main user may change the date; QA is fixed to today.
@@ -103,7 +104,7 @@ function render(){
     const desc = en() ? (d.descriptionEn || d.description) : d.description;
     const closeDesc = en() ? (d.closure?.descriptionEn || d.closure?.description) : d.closure?.description;
     return `<article class="card">
-      <div class="row"><div><strong>${esc(elementLabel(d))}</strong></div>
+      <div class="row"><div><strong>${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${esc(elementLabel(d))}</strong></div>
       <span class="chip ${d.status}">${d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed":"סגור")}</span></div>
       ${d.photo ? `<img class="photo" src="${d.photo}" alt="">` : ""}
       <p>${esc(desc)}</p>
@@ -143,6 +144,7 @@ async function createDefect(ev){
   try{
     const description = $("#description").value.trim();
     const defect = {
+      number: Math.max(0, ...defects.map(d=>d.number||0)) + 1,
       element: $("#element").value,
       section: ELEMENTS[$("#element").value].sections.length ? $("#section").value : "",
       description, descriptionEn: await translateHeToEn(description),
