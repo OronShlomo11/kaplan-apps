@@ -4,89 +4,132 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>יומן עבודה — תת״ק קפלן</title>
-<link rel="stylesheet" href="common.css?v=5">
+<link rel="stylesheet" href="common.css?v=8">
 </head>
-<body>
-<header><h1>יומן עבודה</h1><p>תת״ק קפלן</p></header>
-<main>
+<body class="diary-page">
+<div class="diary-shell">
+<header class="diary-header">
+  <h1>יומן עבודה</h1>
+  <p>תת״ק קפלן</p>
+</header>
+<main class="diary-main">
   <div id="sync" class="banner"></div>
 
-  <section id="login" class="card" hidden>
-    <h2>כניסה</h2>
-    <label>שם אישי</label>
+  <section id="login" class="diary-login-card" hidden>
+    <h2>מי נכנס?</h2>
+    <p class="muted small">שם אישי וקוד כניסה. הכניסה נשמרת במכשיר.</p>
+    <label for="loginName">שם אישי</label>
     <input id="loginName" autocomplete="name" placeholder="לדוגמה: עימאד">
-    <label>קוד כניסה</label>
+    <label for="loginCode">קוד כניסה</label>
     <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password">
     <p id="loginError" class="error"></p>
-    <button id="loginBtn">כניסה</button>
-    <p class="muted small">הכניסה נשמרת במכשיר, לא צריך להזדהות בכל פעם.</p>
+    <button id="loginBtn" class="diary-yellow-btn">כניסה</button>
   </section>
 
   <section id="app" hidden>
-    <div class="card">
-      <div class="row">
-        <div><span class="chip" id="who"></span></div>
-        <button class="secondary narrow" id="refreshBtn">רענון</button>
-        <button class="secondary narrow" id="switchBtn">החלף משתמש</button>
-      </div>
+    <div class="diary-who-row">
+      <span class="diary-who-chip" id="who"></span>
+      <span class="diary-who-actions">
+        <button class="diary-ghost-btn" id="refreshBtn" type="button">רענון</button>
+        <button class="diary-ghost-btn" id="switchBtn" type="button">החלף משתמש</button>
+      </span>
     </div>
 
-    <form id="diaryForm" class="card">
-      <h2>יומן חדש</h2>
-      <div class="row">
-        <div><label>תאריך</label><input id="date" type="date" required></div>
-        <div><label>משמרת</label>
-          <select id="shift">
-            <option value="day">בוקר</option>
-            <option value="night">לילה</option>
-            <option value="both">בוקר + לילה</option>
-          </select>
+    <form id="diaryForm">
+      <section class="diary-card">
+        <h2 class="diary-card-title">תאריך ומשמרת</h2>
+        <label for="date">תאריך</label>
+        <input id="date" type="date" required>
+        <label>משמרת</label>
+        <div class="diary-shift-row" id="shiftPills" role="group" aria-label="משמרת">
+          <button type="button" data-shift="day" class="active">☀️ בוקר</button>
+          <button type="button" data-shift="night">🌙 לילה</button>
+          <button type="button" data-shift="both">בוקר + לילה</button>
+        </div>
+        <select id="shift" hidden aria-hidden="true" tabindex="-1">
+          <option value="day">בוקר</option>
+          <option value="night">לילה</option>
+          <option value="both">בוקר + לילה</option>
+        </select>
+      </section>
+
+      <div class="diary-summary" aria-live="polite">
+        <div class="diary-summary-cell diary-summary-total">
+          <span class="diary-summary-num" id="grandTotal">0</span>
+          <span class="diary-summary-label">סה״כ פועלים</span>
+        </div>
+        <div class="diary-summary-cell">
+          <span class="diary-summary-num" id="summaryInspectors">0</span>
+          <span class="diary-summary-label">פקחי תנועה</span>
+        </div>
+        <div class="diary-summary-cell">
+          <span class="diary-summary-num" id="summaryEquipment">0</span>
+          <span class="diary-summary-label">ציוד</span>
         </div>
       </div>
+
+      <h2 class="diary-section-title">פועלים לפי קבלן</h2>
       <div id="contractors"></div>
-      <label>קבלן נוסף</label>
-      <div class="row">
-        <input id="extraName" placeholder="שם הקבלן">
-        <button type="button" class="secondary narrow" id="addContractorBtn">הוסף קבלן</button>
-      </div>
-      <label>פקחי תנועה</label>
-      <div class="row">
-        <button type="button" class="secondary narrow" id="inspMinus">−</button>
-        <div class="stat"><span class="bigNum" id="inspectors">0</span></div>
-        <button type="button" class="secondary narrow" id="inspPlus">+</button>
-      </div>
-      <label>הערות</label>
-      <textarea id="notes" placeholder="לא חובה"></textarea>
-      <p class="muted">סה״כ פועלים: <strong id="grandTotal">0</strong></p>
-      <p id="formError" class="error"></p>
-      <button type="submit" class="green">שמור יומן</button>
+
+      <section class="diary-card">
+        <h3 class="diary-card-title">קבלן נוסף</h3>
+        <div class="diary-inline">
+          <input id="extraName" placeholder="שם הקבלן">
+          <button type="button" class="diary-secondary-btn" id="addContractorBtn">הוסף קבלן</button>
+        </div>
+      </section>
+
+      <section class="diary-card diary-equipment-card">
+        <h2 class="diary-card-title">🚜 ציוד</h2>
+        <p class="muted small">הקש על סוג ציוד להוספה, ובחר מיקום לכל אחד. אפשר כמה מכל סוג.</p>
+        <div class="diary-equipment-quick" id="equipmentQuick"></div>
+        <div id="equipment"></div>
+        <button type="button" class="diary-secondary-btn diary-wide" id="addEquipmentBtn">＋ הוסף ציוד</button>
+      </section>
+
+      <section class="diary-card">
+        <h2 class="diary-card-title">פקחי תנועה</h2>
+        <div class="diary-stepper diary-stepper-big">
+          <button type="button" class="diary-round-btn" id="inspMinus" aria-label="הפחת פקח">−</button>
+          <span class="diary-stepper-num" id="inspectors">0</span>
+          <button type="button" class="diary-round-btn diary-round-plus" id="inspPlus" aria-label="הוסף פקח">+</button>
+        </div>
+        <label for="notes">הערות</label>
+        <textarea id="notes" placeholder="לא חובה"></textarea>
+        <p id="formError" class="error"></p>
+      </section>
     </form>
 
-    <section class="card">
-      <h2>הודעה לוואטסאפ</h2>
-      <div class="tabs">
-        <button id="langHe" class="active">עברית</button>
-        <button id="langEn">English</button>
+    <section class="diary-card">
+      <h2 class="diary-card-title">הודעה לוואטסאפ</h2>
+      <div class="tabs diary-lang-tabs">
+        <button id="langHe" class="active" type="button">עברית</button>
+        <button id="langEn" type="button">English</button>
       </div>
-      <pre id="message" dir="auto"></pre>
-      <div class="row">
-        <button id="copyBtn" class="secondary">העתק הודעה</button>
-        <a id="waBtn" class="btn green" target="_blank" rel="noopener">פתח בוואטסאפ</a>
-      </div>
+      <div class="diary-wa-bubble"><pre id="message" dir="auto"></pre></div>
       <p class="muted small">הוואטסאפ נפתח עם ההודעה מוכנה; בוחרים קבוצה ושולחים.</p>
     </section>
 
-    <section id="historyCard" class="card" hidden>
-      <h2>כל היומנים (משתמש ראשי)</h2>
-      <div class="row">
-        <button id="exportBtn" class="secondary">ייצוא לאקסל (CSV)</button>
-      </div>
+    <section id="historyCard" class="diary-card" hidden>
+      <h2 class="diary-card-title">כל היומנים (משתמש ראשי)</h2>
+      <button id="exportBtn" class="diary-secondary-btn" type="button">ייצוא לאקסל (CSV)</button>
       <div id="history"></div>
     </section>
   </section>
 </main>
+<footer class="diary-credit" dir="ltr">Developed by Oron Shlomo</footer>
+</div>
+
+<div class="diary-bottom-bar" id="bottomBar" hidden>
+  <div class="diary-bottom-inner">
+    <button id="copyBtn" class="diary-bottom-secondary" type="button">העתק</button>
+    <a id="waBtn" class="diary-wa-btn" target="_blank" rel="noopener">וואטסאפ</a>
+    <button type="submit" form="diaryForm" class="diary-save-btn">שמור יומן</button>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script src="diary.js"></script>
-<footer style="text-align:center;color:#5b7183;padding:8px;font-size:13px">Developed by Oron Shlomo</footer></body>
+</body>
 </html>
