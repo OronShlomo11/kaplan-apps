@@ -152,3 +152,8 @@ body.qa-logged-in .qa-subtitle-en{display:none}
 .qa-bottom-inner .qa-big-yellow{flex:1;width:auto}
 .qa-excel-btn{background:#fff;color:#12212f;border:1px solid #d3dce4;border-radius:999px;padding:14px 20px;font-size:18px;font-weight:800;box-shadow:0 10px 24px rgba(18,33,47,.15);width:auto;flex:0 0 auto}
 @media(max-width:640px){.qa-home-grid{grid-template-columns:1fr 1fr}.qa-thumb{width:84px;height:84px;flex-basis:84px}}
+
+/* location hierarchy */
+.qa-pill-row{flex-wrap:wrap}
+.qa-pill-row button{flex:1 1 auto}
+#formAreaTabs button{font-size:15px}

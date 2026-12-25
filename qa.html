@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>בקרת איכות</title>
-<link rel="stylesheet" href="common.css?v=6">
+<link rel="stylesheet" href="common.css?v=7">
 </head>
 <body class="qa-page">
 <div class="qa-shell">
@@ -74,9 +74,15 @@
           <button type="button" id="cancelNewBtn" class="qa-close-x" aria-label="ביטול וחזרה למסך הבית">✕</button>
         </div>
 
-        <label>אלמנט / מיקום</label>
-        <div id="formElementTabs" class="qa-pill-row"></div>
+        <label>אזור</label>
+        <div id="formAreaTabs" class="qa-pill-row"></div>
+        <label id="formElementLabel">אלמנט בתחנה</label>
+        <div id="formElementTabs" class="qa-chip-row"></div>
         <div id="formSectionGrid" class="qa-number-grid"></div>
+        <div id="locationDetailWrap" hidden>
+          <label for="locationDetail">מיקום בטקסט חופשי *</label>
+          <input id="locationDetail" placeholder="לדוגמה: קיר ליד המדרגות">
+        </div>
 
         <label>סוג הליקוי</label>
         <div id="formCategoryChips" class="qa-chip-row"></div>
