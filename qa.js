@@ -78,7 +78,8 @@ function render(){
   $("#closedCount").textContent = defects.length - open;
   $("#totalCount").textContent = defects.length;
   const canAct = !isPreview() && role() !== "contractor";
-  $("#newForm").hidden = !canAct;
+  $("#openNewBtn").hidden = !canAct;
+  if(!canAct) $("#newForm").hidden = true;
   $("#exportWrap").hidden = !(session.role==="main" && !isPreview());
   $("#mineTab").hidden = role() !== "qa";
   $("#previewTabs").hidden = session.role !== "main";
@@ -156,7 +157,7 @@ async function createDefect(ev){
     };
     await Store.upsert("qa", "defect", uid(), defect);
     ev.target.reset(); $("#photoPreview").innerHTML = ""; syncSections();
-    await loadDefects();
+    $("#newForm").hidden=true; $("#openNewBtn").hidden=false; await loadDefects(); window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){ $("#formError").textContent = "הפתיחה נכשלה: " + e.message; }
 }
 
@@ -214,6 +215,8 @@ $$("#previewTabs button").forEach(b=> b.onclick=()=>{
   preview = b.dataset.view === "main" ? null : b.dataset.view;
   $$("#previewTabs button").forEach(x=>x.classList.toggle("active",x===b)); render();
 });
+$("#openNewBtn").onclick = ()=>{ $("#newForm").hidden=false; $("#openNewBtn").hidden=true; $("#newForm").scrollIntoView({behavior:"smooth"}); };
+$("#cancelNewBtn").onclick = ()=>{ $("#newForm").hidden=true; $("#openNewBtn").hidden=false; window.scrollTo({top:0,behavior:"smooth"}); };
 syncBanner($("#sync"));
 showApp();
 setInterval(()=>{ if(session) loadDefects().catch(()=>{}); }, 60000);

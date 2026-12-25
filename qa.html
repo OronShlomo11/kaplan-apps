@@ -43,7 +43,8 @@
       </div>
     </div>
 
-    <form id="newForm" class="card">
+    <button id="openNewBtn" style="width:100%;padding:18px;font-size:20px;margin-bottom:14px">＋ פתח ליקוי חדש</button>
+    <form id="newForm" class="card" hidden>
       <h2>פתיחת ליקוי חדש</h2>
       <label>אלמנט</label>
       <select id="element">
@@ -77,7 +78,8 @@
       </label>
       <div id="photoPreview"></div>
       <p id="formError" class="error"></p>
-      <button type="submit" class="green">פתח ליקוי</button>
+      <button type="submit" class="green" style="width:100%;padding:16px">פתח ליקוי</button>
+      <button type="button" id="cancelNewBtn" class="secondary" style="width:100%;margin-top:10px">ביטול / חזרה למסך הבית</button>
     </form>
 
     <section class="card">
