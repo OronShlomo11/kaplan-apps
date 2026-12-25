@@ -15,7 +15,7 @@ async function sha256(text){
 // on this device only (clearly labelled in the UI as not synced).
 const Store = {
   get configured(){ return !!(window.APP_CONFIG?.supabaseUrl && window.APP_CONFIG?.supabaseAnonKey); },
-  headers(extra={}){ return {apikey:window.APP_CONFIG.supabaseAnonKey, Authorization:`Bearer ${window.APP_CONFIG.supabaseAnonKey}`, "Content-Type":"application/json", ...extra}; },
+  headers(extra={}){ const k=window.APP_CONFIG.supabaseAnonKey; const h={apikey:k, "Content-Type":"application/json", ...extra}; if(!k.startsWith("sb_")) h.Authorization=`Bearer ${k}`; return h; },
   base(){ return window.APP_CONFIG.supabaseUrl.replace(/\/$/,"") + "/rest/v1/app_records"; },
   localKey(app){ return `github-apps:${app}`; },
   localAll(app){ try{ return JSON.parse(localStorage.getItem(this.localKey(app))||"[]"); }catch{ return []; } },
