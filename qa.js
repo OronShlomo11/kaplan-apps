@@ -143,7 +143,6 @@ function openCountWhere(fn){ return defects.filter(d=>d.status==="open" && fn(d)
 function markFor(fn){
   const open = openCountWhere(fn);
   if(open) return {text:`● ${open}`, cls:"has-open"};
-  if(defects.some(fn)) return {text:"✓", cls:"all-closed"};
   return {text:"—", cls:""};
 }
 
