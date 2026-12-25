@@ -181,12 +181,40 @@ async function closeDefect(ev, form){
   await loadDefects();
 }
 
-function exportCsv(){
-  const rows = [["אלמנט","מקטע/כניסה","סוג ליקוי","תיאור","Description (EN)","מקור","פירוט מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה","סגר","תאריך סגירה"]];
-  for(const d of defects) rows.push([ELEMENTS[d.element]?.he||d.element, d.section, CATEGORIES[d.category]?.[0]||"", d.description, d.descriptionEn||"",
-    SOURCES[d.sourceType]?.[0]||d.sourceType, d.sourceDetail, d.opener, d.openedAt, d.status,
-    d.closure?.description||"", d.closure?.closedBy||"", d.closure?.closedAt||""]);
-  downloadCsv("bikoret-eichut.csv", rows);
+async function exportCsv(){
+  if(!window.ExcelJS){
+    await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+  }
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("בקרת איכות", {views:[{rightToLeft:true}]});
+  ws.columns = [
+    {header:"ליקוי מספר",width:12},{header:"אלמנט",width:22},{header:"סוג ליקוי",width:14},
+    {header:"תיאור",width:42},{header:"תמונת ליקוי",width:24},{header:"מקור",width:16},
+    {header:"פתח",width:14},{header:"תאריך פתיחה",width:14},{header:"סטטוס",width:12},
+    {header:"תיאור סגירה",width:42},{header:"תמונת סגירה",width:24},{header:"סגר",width:14},{header:"תאריך סגירה",width:14}
+  ];
+  ws.getRow(1).font = {bold:true, color:{argb:"FFFFFFFF"}};
+  ws.getRow(1).fill = {type:"pattern", pattern:"solid", fgColor:{argb:"FF0B2A4A"}};
+  const addPhotos = (photos, col, rowIdx) => {
+    (photos||[]).slice(0,3).forEach((src,i)=>{
+      const m = String(src).match(/^data:image\/(\w+);base64,(.*)$/); if(!m) return;
+      const imgId = wb.addImage({base64:m[2], extension:m[1]==="jpg"?"jpeg":m[1]});
+      ws.addImage(imgId, {tl:{col:col+i*0.55, row:rowIdx-1}, ext:{width:70, height:70}});
+    });
+  };
+  defects.forEach((d,i)=>{
+    const r = ws.addRow([d.number||"", elementLabel(d), CATEGORIES[d.category]?.[0]||"", d.description, "",
+      (SOURCES[d.sourceType]?.[0]||d.sourceType)+(d.sourceDetail?" — "+d.sourceDetail:""),
+      d.opener, d.openedAt, d.status==="open"?"פתוח":"סגור",
+      d.closure?.description||"", "", d.closure?.closedBy||"", d.closure?.closedAt||""]);
+    r.height = 78; r.alignment = {vertical:"middle", wrapText:true};
+    addPhotos(d.photos?.length?d.photos:(d.photo?[d.photo]:[]), 4, r.number);
+    addPhotos(d.closure?.photos?.length?d.closure.photos:(d.closure?.photo?[d.closure.photo]:[]), 10, r.number);
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download="bikoret-eichut.xlsx"; a.click(); URL.revokeObjectURL(a.href);
 }
 
 async function showApp(){
