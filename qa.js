@@ -13,6 +13,7 @@ const ELEMENTS = {
   grounding:{he:"הארקות", en:"Grounding", sections:[], sectionHe:"", sectionEn:""},
   other:{he:"אחר", en:"Other", sections:[], sectionHe:"", sectionEn:""}
 };
+const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
 const SOURCES = {plan:["תוכנית","Plan"], no_plan:["אין תוכנית","No plan"], supervision:["פיקוח","Supervision"], other:["אחר","Other"]};
 
 let session = getSession("qa");
@@ -40,7 +41,7 @@ function elementLabel(d){
   const el = ELEMENTS[d.element] || ELEMENTS.other;
   const base = en() ? el.en : el.he;
   if(!d.section) return base;
-  if(d.element === "entrance") return `${base} ${d.section}`;
+  if(d.element === "entrance") return (ENTRANCES[d.section]||[base+" "+d.section,base+" "+d.section])[en()?1:0];
   return en() ? `${base} ${el.sectionEn} ${d.section}` : `${base} ${el.sectionHe} ${d.section}`;
 }
 
@@ -48,7 +49,7 @@ function syncSections(){
   const el = ELEMENTS[$("#element").value];
   $("#sectionWrap").hidden = !el.sections.length;
   $("#sectionLabel").textContent = el.sectionHe;
-  $("#section").innerHTML = el.sections.map(s=>`<option value="${s}">${$("#element").value==="entrance" ? "כניסה "+s : s}</option>`).join("");
+  $("#section").innerHTML = el.sections.map(s=>`<option value="${s}">${$("#element").value==="entrance" ? ENTRANCES[s][0] : s}</option>`).join("");
 }
 
 async function loadDefects(){
