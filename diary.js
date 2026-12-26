@@ -6,15 +6,46 @@ const DIARY_CODES = {
   secondary: "0ffe1abd1a08215353c233d6e009613e95eec4253832a761af28ff37ac5a150c"
 };
 const PRESET = ["CSCEC", "אלקו", "M&E", "אלקטרה", "חמזה א״ט", "אינפרא 1"];
-const LOCATIONS = [
-  ["A", "כניסה A לסקוב", "Entrance A Laskov"],
-  ["B", "כניסה B טוסקניני", "Entrance B Toscanini"],
-  ["C", "כניסה C קפלן", "Entrance C Kaplan"],
-  ["concourse", "קונקורס", "Concourse"],
-  ["platform", "פלטפורמה", "Platform"],
-  ["station", "תחנה", "Station"],
-  ["other", "אחר", "Other"]
+// Location hierarchy, same as QA app: Station (Box) / Entrances A/B/C.
+const LOCATION_GROUPS = [
+  {labelHe:"תחנה (Box)", labelEn:"Station (Box)", options:[
+    ["station_platform","פלטפורם","Platform"],
+    ...[1,2,3,4,5,6,7].map(n=>[`station_concourse_${n}`,`קונקורס מקטע ${n}`,`Concourse Section ${n}`]),
+    ["station_top_of_box","Top of Box","Top of Box"],
+    ...[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[`station_sidewall_${n}`,`קיר צד ${n}`,`Side Wall ${n}`]),
+    ["station_columns","עמודים","Columns"],
+    ["station_blast_room","חדר פיצוץ","Blast Room"],
+    ["station_north_stair","חדר מדרגות צפוני","North Stair Room"],
+    ["station_south_stair","חדר מדרגות דרומי","South Stair Room"]
+  ]},
+  ...[["A","כניסה A לסקוב","Entrance A Laskov"],["B","כניסה B טוסקניני","Entrance B Toscanini"],["C","כניסה C קפלן","Entrance C Kaplan"]]
+    .map(([letter,labelHe,labelEn])=>({labelHe, labelEn, options:[
+      [`entrance${letter}_base_slab`,"Base Slab","Base Slab"],
+      [`entrance${letter}_inner_walls`,"קירות פנים","Inner Walls"],
+      [`entrance${letter}_concrete_elements`,"אלמנטי בטון","Concrete Elements"],
+      [`entrance${letter}_other`,"אחר","Other"]
+    ]}))
 ];
+// Flat list with full labels (area · element) for messages / CSV.
+const LOCATIONS = LOCATION_GROUPS.flatMap(g=>g.options.map(([v,he,en])=>[v,`${g.labelHe} · ${he}`,`${g.labelEn} · ${en}`]));
+// Legacy location values from diaries saved before the hierarchy.
+const LEGACY_LOCATIONS = {
+  A:["כניסה A לסקוב","Entrance A Laskov"], B:["כניסה B טוסקניני","Entrance B Toscanini"],
+  C:["כניסה C קפלן","Entrance C Kaplan"], concourse:["קונקורס","Concourse"],
+  platform:["פלטפורם","Platform"], station:["תחנה (Box)","Station (Box)"], other:["אחר","Other"]
+};
+function locationLabel(value, he=true){
+  const loc = LOCATIONS.find(([v])=>v===value);
+  if(loc) return he ? loc[1] : loc[2];
+  const legacy = LEGACY_LOCATIONS[value];
+  if(legacy) return he ? legacy[0] : legacy[1];
+  return value || "";
+}
+function locationOptionsHtml(selected){
+  return LOCATION_GROUPS.map(g=>
+    `<optgroup label="${esc(g.labelHe)}">${g.options.map(([v,he])=>`<option value="${v}" ${v===selected?"selected":""}>${he}</option>`).join("")}</optgroup>`
+  ).join("");
+}
 const EQUIPMENT = [
   ["forklift","מלגזה","Forklift"],["crane","מנוף","Crane"],["backhoe","מחפרון","Backhoe loader"],
   ["excavator","באגר","Excavator"],["truck_crane","משאית מנוף","Truck crane"],["lift","במת הרמה","Aerial lift"]
@@ -44,11 +75,11 @@ function contractorCard(name){
   wrap.className = "diary-card diary-contractor"; wrap.dataset.contractor = name;
   wrap.innerHTML = `<div class="diary-contractor-head"><h3>${esc(name)}</h3><span class="diary-contractor-total"><span class="cTotal">0</span> פועלים</span></div><div class="rows"></div>
     <button type="button" class="diary-secondary-btn diary-wide addRow">＋ הוסף מיקום / עבודה</button>`;
-  const addRow = (loc="concourse", work="", count="") => {
+  const addRow = (loc="station_concourse_1", work="", count="") => {
     const row = document.createElement("div"); row.className = "diary-detail-row detailRow";
     row.innerHTML = `
       <div class="diary-detail-grid">
-        <div><label>מיקום</label><select class="loc">${LOCATIONS.map(([v,he])=>`<option value="${v}" ${v===loc?"selected":""}>${he}</option>`).join("")}</select></div>
+        <div><label>מיקום</label><select class="loc">${locationOptionsHtml(loc)}</select></div>
         <div><label>עבודה</label><input class="work" value="${esc(work)}" placeholder="${name==="חמזה א״ט" ? "פועלים יומיים כלליים" : "לדוגמה: ברזל / תבניות"}"></div>
       </div>
       <div class="diary-detail-foot">
@@ -69,7 +100,7 @@ function contractorCard(name){
     wrap.querySelector(".rows").appendChild(row);
   };
   wrap.querySelector(".addRow").onclick = () => addRow();
-  addRow("concourse", name === "חמזה א״ט" ? "פועלים יומיים כלליים" : "");
+  addRow("station_concourse_1", name === "חמזה א״ט" ? "פועלים יומיים כלליים" : "");
   return wrap;
 }
 
@@ -136,8 +167,7 @@ function buildMessage(d){
     if(!c.total && !c.details.length) continue;
     lines.push(`${c.name}: ${c.total}`);
     for(const det of c.details){
-      const loc = LOCATIONS.find(([v])=>v===det.location);
-      lines.push(`  • ${he?loc[1]:loc[2]}${det.work?` — ${det.work}`:""}: ${det.count}`);
+      lines.push(`  • ${locationLabel(det.location, he)}${det.work?` — ${det.work}`:""}: ${det.count}`);
     }
   }
   if(d.equipment?.length){
@@ -190,7 +220,7 @@ async function saveDiary(ev){
 function exportCsv(){
   const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","מיקום","עבודה","פועלים","פקחי תנועה","סה״כ"]];
   for(const d of diaries) for(const c of d.contractors||[]) for(const det of c.details||[])
-    rows.push([d.date,d.shift,d.savedBy,c.name,det.location,det.work,det.count,d.inspectors,d.total]);
+    rows.push([d.date,d.shift,d.savedBy,c.name,locationLabel(det.location,true),det.work,det.count,d.inspectors,d.total]);
   for(const d of diaries) for(const eq of d.equipment||[])
     rows.push([d.date,d.shift,d.savedBy,"ציוד",eq.location,(EQUIPMENT.find(([v])=>v===eq.type)||[])[1]||eq.type,"",d.inspectors,d.total]);
   downloadCsv("yoman-avoda.csv", rows);
