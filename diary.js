@@ -434,9 +434,11 @@ function readEntry(row){
 
 // ===== Equipment: modal sheet, compact summary rows =====
 // Tapping a tile opens a modal (location / quantity 1-6 / crane
-// owner) instead of pushing the page down. Save closes the modal;
-// tapping another tile opens another. The list keeps one short
-// summary line per type+location.
+// owner) instead of pushing the page down. Save closes the modal
+// and adds a NEW row; tapping the same tile again adds another
+// row (e.g. forklifts in two locations, or one crane ordered by
+// CSCEC and another by Electra the same day). Only the row's
+// "ערוך" button edits an existing row.
 function renderEquipmentRow(row){
   const type=$(".eqType",row).value, loc=$(".eqLoc",row).value;
   const qty=parseInt(row.dataset.quantity||"1",10)||1;
@@ -511,18 +513,11 @@ function saveEquipmentModal(){
     $("#eqModalError").textContent="למנוף חובה לבחור מי הזמין אותו — CSCEC או אלקטרה.";
     return;
   }
-  // No duplicates: same type+location updates the existing row.
-  const clash=$$("#equipment .equipmentRow").find(r=>
-    r!==st.editingRow && $(".eqType",r).value===st.type && $(".eqLoc",r).value===st.location);
-  let row;
-  if(clash){
-    if(st.editingRow) st.editingRow.remove();
-    row=clash;
-  }else if(st.editingRow){
-    row=st.editingRow;
-  }else{
-    row=addEquipmentRow(st.type, st.location, st.quantity, st.owner);
-  }
+  // Multiple rows of the same type are allowed (different
+  // location and/or crane owner), so never merge into an
+  // existing row. Only an explicit "ערוך" updates its row.
+  const row = st.editingRow ||
+    addEquipmentRow(st.type, st.location, st.quantity, st.owner);
   $(".eqLoc",row).value=st.location;
   row.dataset.quantity=st.quantity;
   row.dataset.owner=st.type==="crane"?st.owner:"";
@@ -539,15 +534,9 @@ function renderEquipmentQuick(){
     b.type="button"; b.className="diary-equipment-quick-btn eq-color-"+i;
     b.innerHTML=`<span aria-hidden="true">${EQUIPMENT_ICONS[v]||"🚜"}</span> ${he}`;
     b.onclick=()=>{
-      // Open the modal; prefill from an existing station row of this
-      // type if there is one (saving updates it, no duplicate).
-      const existing=$$("#equipment .equipmentRow").find(r=>
-        $(".eqType",r).value===v && $(".eqLoc",r).value==="station");
-      openEquipmentModal(existing ? {
-        type:v, location:"station",
-        quantity:parseInt(existing.dataset.quantity||"1",10)||1,
-        owner:existing.dataset.owner||""
-      } : {type:v});
+      // Always a fresh row: do not prefill from (or edit) a row
+      // already saved for this type.
+      openEquipmentModal({type:v});
     };
     box.appendChild(b);
   });
