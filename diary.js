@@ -80,10 +80,22 @@ function areasFor(place){
   if(place.startsWith("entrance")) return AREAS.entrance;
   return AREAS.other;
 }
-function contractorOptions(selected){
-  const names = [...CONTRACTORS, ...extraContractors];
-  return names.map(n=>`<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("")
-    + `<option value="other" ${selected==="other"?"selected":""}>אחר</option>`;
+function contractorChipOptions(){
+  return [...CONTRACTORS, ...extraContractors].map(n=>[n,n]).concat([["other","אחר"]]);
+}
+// Small square chip buttons (like QA), no dropdown scroll.
+function renderChips(box, options, current, onPick){
+  box.innerHTML = "";
+  for(const [value,label] of options){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "diary-chip" + (String(value)===String(current) ? " active" : "");
+    b.textContent = label;
+    b.dataset.value = value;
+    b.setAttribute("aria-pressed", String(value)===String(current) ? "true" : "false");
+    b.onclick = () => onPick(value);
+    box.appendChild(b);
+  }
 }
 
 async function login(){
@@ -106,19 +118,19 @@ function addEntry(preset = {}){
   row.innerHTML = `
     <div class="diary-cascade">
       <div class="diary-step"><label>1 · תחנה / כניסה</label>
-        <select class="place">${PLACES.map(([v,he])=>`<option value="${v}">${he}</option>`).join("")}</select>
+        <input type="hidden" class="place" value="station"><div class="diary-chips placeChips" role="group" aria-label="תחנה / כניסה"></div>
         <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
       <div class="diary-step"><label>2 · אזור</label>
-        <select class="area"></select>
+        <input type="hidden" class="area" value="concourse"><div class="diary-chips areaChips" role="group" aria-label="אזור"></div>
         <input class="areaOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
       <div class="diary-step"><label>3 · מקטע</label>
-        <select class="section"></select>
+        <input type="hidden" class="section" value="1"><div class="diary-chips diary-chips-small sectionChips" role="group" aria-label="מקטע"></div>
         <input class="sectionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
       <div class="diary-step"><label>4 · פעולה</label>
-        <select class="action">${ACTIONS.map(([v,he])=>`<option value="${v}">${he}</option>`).join("")}</select>
+        <input type="hidden" class="action" value="rebar"><div class="diary-chips actionChips" role="group" aria-label="פעולה"></div>
         <input class="actionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
       <div class="diary-step"><label>5 · קבלן</label>
-        <select class="contractor">${contractorOptions(DEFAULT_CONTRACTOR)}</select>
+        <input type="hidden" class="contractor" value="${DEFAULT_CONTRACTOR}"><div class="diary-chips contractorChips" role="group" aria-label="קבלן"></div>
         <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden></div>
     </div>
     <div class="diary-detail-foot">
@@ -133,25 +145,28 @@ function addEntry(preset = {}){
   const place = $(".place", row), area = $(".area", row), section = $(".section", row),
         action = $(".action", row), contractor = $(".contractor", row);
 
+  function renderPlace(){ renderChips($(".placeChips",row), PLACES.map(([v,he])=>[v,he]), place.value, v=>{ place.value=v; fillAreas(); recalc(); }); }
+  function renderAction(){ renderChips($(".actionChips",row), ACTIONS.map(([v,he])=>[v,he]), action.value, v=>{ action.value=v; applyDefaultContractor(); renderAction(); syncOthers(); recalc(); }); }
+  function renderContractor(){ renderChips($(".contractorChips",row), contractorChipOptions(), contractor.value, v=>{ contractor.value=v; row.dataset.contractorManual="1"; renderContractor(); syncOthers(); recalc(); }); }
+  row._renderContractor = renderContractor;
   function fillAreas(){
-    const prev = area.value;
-    area.innerHTML = areasFor(place.value).map(([v,he])=>`<option value="${v}">${he}</option>`).join("");
-    if([...area.options].some(o=>o.value===prev)) area.value = prev;
+    const opts = areasFor(place.value);
+    if(!opts.some(([v])=>v===area.value)) area.value = opts[0][0];
+    renderPlace();
+    renderChips($(".areaChips",row), opts.map(([v,he])=>[v,he]), area.value, v=>{ area.value=v; fillAreas(); recalc(); });
     fillSections();
   }
   function fillSections(){
-    const prev = section.value;
     const max = SECTIONS[area.value];
+    let opts;
     if(max){
-      section.disabled = false;
-      section.innerHTML = Array.from({length:max},(_,i)=>`<option value="${i+1}">מקטע ${i+1}</option>`).join("")
-        + `<option value="other">אחר</option>`;
-      if([...section.options].some(o=>o.value===prev)) section.value = prev;
+      opts = Array.from({length:max},(_,i)=>[String(i+1), String(i+1)]).concat([["other","אחר"]]);
+      if(!opts.some(([v])=>v===section.value)) section.value = "1";
     }else{
-      section.innerHTML = `<option value="">—</option><option value="other">אחר</option>`;
-      section.value = prev === "other" ? "other" : "";
-      section.disabled = false;
+      opts = [["","ללא מקטע"],["other","אחר"]];
+      if(section.value !== "other") section.value = "";
     }
+    renderChips($(".sectionChips",row), opts, section.value, v=>{ section.value=v; fillSections(); recalc(); });
     syncOthers();
   }
   function syncOthers(){
@@ -164,15 +179,11 @@ function addEntry(preset = {}){
   // Default contractor: Infra 2, except waterproofing / slurry repairs
   // which belong to Infra 1. A manual contractor choice wins afterwards.
   function applyDefaultContractor(){
-    if(row.dataset.contractorManual === "1") return;
+    if(row.dataset.contractorManual === "1") { renderContractor(); return; }
     contractor.value = INFRA1_ACTIONS.has(action.value) ? INFRA1 : DEFAULT_CONTRACTOR;
+    renderContractor();
     syncOthers();
   }
-  place.addEventListener("change", ()=>{ fillAreas(); recalc(); });
-  area.addEventListener("change", ()=>{ fillSections(); recalc(); });
-  section.addEventListener("change", ()=>{ syncOthers(); recalc(); });
-  action.addEventListener("change", ()=>{ applyDefaultContractor(); syncOthers(); recalc(); });
-  contractor.addEventListener("change", ()=>{ row.dataset.contractorManual = "1"; syncOthers(); recalc(); });
 
   const countInput = $(".count", row);
   $(".countPlus", row).onclick = () => { countInput.value = (parseInt(countInput.value||"0",10)||0)+1; recalc(); };
@@ -186,8 +197,10 @@ function addEntry(preset = {}){
   fillSections();
   if(preset.section) section.value = String(preset.section);
   if(preset.action) action.value = preset.action;
+  renderAction();
   applyDefaultContractor();
-  if(preset.contractor){ contractor.value = preset.contractor; row.dataset.contractorManual = "1"; }
+  if(preset.contractor){ contractor.value = preset.contractor; row.dataset.contractorManual = "1"; renderContractor(); }
+  fillAreas(); // refresh chip active states for preset place/area/section
   syncOthers();
   $("#entries").appendChild(row);
   return row;
@@ -439,12 +452,8 @@ $("#addEntryBtn").onclick = () => { addEntry(); recalc(); };
 $("#addContractorBtn").onclick = () => {
   const name = $("#extraName").value.trim(); if(!name) return;
   if(!CONTRACTORS.includes(name) && !extraContractors.includes(name)) extraContractors.push(name);
-  // Refresh every entry's contractor select, keeping current choices.
-  $$("#entries .entryRow").forEach(row=>{
-    const sel = $(".contractor", row), cur = sel.value;
-    sel.innerHTML = contractorOptions(cur);
-    sel.value = cur;
-  });
+  // Refresh every entry's contractor chips, keeping current choices.
+  $$("#entries .entryRow").forEach(row=> row._renderContractor && row._renderContractor());
   $("#extraName").value=""; recalc();
 };
 $("#addEquipmentBtn").onclick=()=>{addEquipmentRow();recalc();};
