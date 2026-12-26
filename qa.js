@@ -66,7 +66,7 @@ const canClose = d => canAct() && (!isElco() || d.category==="grounding");
 const photosOf = d => d.photos?.length ? d.photos : (d.photo ? [d.photo] : []);
 const closurePhotosOf = d => d.closure?.photos?.length ? d.closure.photos : (d.closure?.photo ? [d.closure.photo] : []);
 
-function isMainName(name){ return ["אורון","Oron","oron","Oran","Oren","אורן"].includes(name.trim()); }
+function isMainName(name){ return ["אורון","Oron","oron","Oran","Oren","אורן","לידן","Lidan","lidan"].includes(name.trim()); }
 
 async function login(){
   const name = $("#loginName").value.trim();
@@ -77,7 +77,7 @@ async function login(){
   else if(hash === QA_CODES.elco && name && !isMainName(name)) r = "elco";
   else if(hash === QA_CODES.contractor && name) r = "contractor";
   if(!r){ $("#loginError").textContent = "שם או קוד שגויים / Wrong name or code."; return; }
-  session = {name: r==="main" ? "Oron" : name, role: r};
+  session = {name: r==="main" && ["אורן","Oran","Oren"].includes(name) ? "אורון" : name, role: r};
   setSession("qa", session); preview = null; view = "home";
   await showApp();
 }
