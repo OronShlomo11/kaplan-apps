@@ -6,7 +6,7 @@ const DIARY_CODES = {
   secondary: "0ffe1abd1a08215353c233d6e009613e95eec4253832a761af28ff37ac5a150c"
 };
 
-// ===== Cascade: place -> area -> section -> action -> contractor =====
+// ===== Cascade: contractor -> place -> area -> section -> action =====
 // Every level has "אחר" which opens a manual free-text input.
 const PLACES = [
   ["station", "תחנה (Box)", "Station (Box)"],
@@ -149,22 +149,9 @@ function addEntry(preset = {}){
       <button type="button" class="diary-remove-btn removeEntrySummary">מחק</button>
     </div>
     <div class="diary-cascade">
-      <div class="diary-step"><label>1 · מיקום</label>
-        <input type="hidden" class="place" value="station"><input type="hidden" class="area" value="concourse">
-        <div class="diary-chips locationChips" role="group" aria-label="מיקום"></div>
-        <div class="diary-chips entranceAreaChips" role="group" aria-label="אזור בכניסה" hidden></div>
-        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden>
-        <input class="areaOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step sectionStep"><label>2 · מקטע</label>
-        <input type="hidden" class="section" value="1"><div class="diary-chips diary-chips-small sectionChips" role="group" aria-label="מקטע"></div>
-        <input class="sectionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step"><label>3 · פעולה</label>
-        <input type="hidden" class="action" value="rebar"><div class="diary-chips actionChips" role="group" aria-label="פעולה"></div>
-        <input class="actionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step diary-contractor-step">
+      <div class="diary-step diary-contractor-step"><label>1 · קבלן</label>
         <input type="hidden" class="contractor" value="${DEFAULT_CONTRACTOR}">
-        <button type="button" class="diary-contractor-toggle" aria-expanded="false"></button>
-        <div class="contractorBox" hidden>
+        <div class="contractorBox">
           <div class="diary-chips contractorChips" role="group" aria-label="קבלן"></div>
           <div class="diary-cscec-sub" hidden>
             <div class="diary-cscec-sub-title">CSCEC — אינפרא 1 או אינפרא 2?</div>
@@ -172,6 +159,18 @@ function addEntry(preset = {}){
           </div>
           <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden>
         </div></div>
+      <div class="diary-step"><label>2 · מיקום</label>
+        <input type="hidden" class="place" value="station"><input type="hidden" class="area" value="concourse">
+        <div class="diary-chips locationChips" role="group" aria-label="מיקום"></div>
+        <div class="diary-chips entranceAreaChips" role="group" aria-label="אזור בכניסה" hidden></div>
+        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden>
+        <input class="areaOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step sectionStep"><label>3 · מקטע</label>
+        <input type="hidden" class="section" value="1"><div class="diary-chips diary-chips-small sectionChips" role="group" aria-label="מקטע"></div>
+        <input class="sectionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step"><label>4 · פעולה</label>
+        <input type="hidden" class="action" value="rebar"><div class="diary-chips actionChips" role="group" aria-label="פעולה"></div>
+        <input class="actionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
     </div>
     <div class="diary-detail-foot">
       <span class="diary-count-label">פועלים</span>
@@ -233,10 +232,6 @@ function addEntry(preset = {}){
   }
   function renderContractor(){
     const isCscec = contractor.value===DEFAULT_CONTRACTOR || contractor.value===INFRA1;
-    const label = contractor.value==="other"
-      ? ($(".contractorOther",row).value.trim() || "אחר") : contractor.value;
-    const toggle = $(".diary-contractor-toggle",row);
-    toggle.textContent = `קבלן: ${label} · שנה`;
     renderChips($(".contractorChips",row), contractorChipOptions(),
       isCscec ? "CSCEC" : contractor.value, v=>{
       if(v==="CSCEC"){
@@ -254,8 +249,7 @@ function addEntry(preset = {}){
       row.dataset.contractorManual = "1";
       $(".diary-cscec-sub",row).hidden = true;
       renderContractor(); syncOthers(); recalc();
-      if(v!=="other") closeContractorBox();
-      else $(".contractorOther",row).focus();
+      if(v==="other") $(".contractorOther",row).focus();
     });
   }
   function renderCscecInfra(){
@@ -267,17 +261,11 @@ function addEntry(preset = {}){
       closeContractorBox();
     });
   }
+  // Contractor is step 1 and always visible; only the CSCEC
+  // אינפרא 1/2 sub-window opens and closes.
   function closeContractorBox(){
-    $(".contractorBox",row).hidden = true;
     $(".diary-cscec-sub",row).hidden = true;
-    $(".diary-contractor-toggle",row).setAttribute("aria-expanded","false");
   }
-  $(".diary-contractor-toggle",row).onclick = () => {
-    const box = $(".contractorBox",row);
-    box.hidden = !box.hidden;
-    if(box.hidden) $(".diary-cscec-sub",row).hidden = true;
-    $(".diary-contractor-toggle",row).setAttribute("aria-expanded", String(!box.hidden));
-  };
   row._renderContractor = renderContractor;
   function syncOthers(){
     $(".placeOther", row).hidden = place.value !== "other";

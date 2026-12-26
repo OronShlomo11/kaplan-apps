@@ -292,7 +292,6 @@ button{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px so
 .diary-chips-small{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
 .diary-chip{min-height:42px;padding:6px 3px;font-size:13px;border-radius:10px}
 .diary-entrance-area,.entranceAreaChips{margin-top:6px}
-.diary-contractor-toggle{width:100%;min-height:42px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.6);color:#0b3d66;font-size:14px;font-weight:800;border:1px dashed #9db8cc;box-shadow:none}
 .diary-contractor-step .contractorBox{margin-top:6px}
 
 /* Diary v206: all actions in modal sheets, short screen */
@@ -334,3 +333,6 @@ body.diary-modal-open{overflow:hidden}
 .diary-equipment-row{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 0 8px}
 .diary-equipment-summary-text{flex:1;min-width:0;font-weight:700;color:#12212e;line-height:1.35}
 @media(max-width:560px){.diary-equipment-quick{grid-template-columns:repeat(3,1fr)}}
+
+/* Diary v207: contractor first in the entry modal */
+.diary-contractor-step .contractorBox{margin-top:0}
