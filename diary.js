@@ -48,7 +48,7 @@ function locationOptionsHtml(selected){
 }
 const EQUIPMENT = [
   ["forklift","מלגזה","Forklift"],["crane","מנוף","Crane"],["backhoe","מחפרון","Backhoe loader"],
-  ["excavator","באגר","Excavator"],["truck_crane","משאית מנוף","Truck crane"],["lift","במת הרמה","Aerial lift"]
+  ["excavator","באגר","Excavator"],["truck_crane","משאית מנוף","Truck crane"],["lift","במת הרמה","Aerial lift"],["concrete_pump","משאבת בטון","Concrete pump"]
 ];
 const EQUIPMENT_LOCATIONS = [["station","תחנה","Station"],["A","כניסה A לסקוב","Entrance A Laskov"],["B","כניסה B טוסקניני","Entrance B Toscanini"],["C","כניסה C קפלן","Entrance C Kaplan"]];
 let session = getSession("diary");
@@ -104,7 +104,7 @@ function contractorCard(name){
   return wrap;
 }
 
-const EQUIPMENT_ICONS = {forklift:"🏗️",crane:"🏗️",backhoe:"🚜",excavator:"⛏️",truck_crane:"🚛",lift:"🪜"};
+const EQUIPMENT_ICONS = {forklift:"🏗️",crane:"🏗️",backhoe:"🚜",excavator:"⛏️",truck_crane:"🚛",lift:"🪜",concrete_pump:"🚚"};
 function addEquipmentRow(type="forklift", location="station"){
   const row=document.createElement("div"); row.className="diary-equipment-row equipmentRow";
   row.innerHTML=`<div class="diary-equipment-icon" aria-hidden="true">${EQUIPMENT_ICONS[type]||"🚜"}</div>
@@ -160,7 +160,6 @@ function recalc(){
 
 function buildMessage(d){
   const he = lang === "he";
-  const shift = {day: he?"משמרת בוקר":"Day shift", night: he?"משמרת לילה":"Night shift", both: he?"בוקר + לילה":"Day + night shift"}[d.shift];
   const lines = [he ? `יומן עבודה — תת״ק קפלן — ${fmtDate(d.date)} — ${shift}`
                     : `Daily work log — Kaplan UGS — ${fmtDate(d.date)} — ${shift}`];
   for(const c of d.contractors){
