@@ -93,3 +93,4 @@ function syncBanner(el){
     ? "מחובר ל־Supabase — כל המשתמשים רואים את אותם נתונים."
     : "מצב מקומי: config.js עדיין לא מולא, הנתונים נשמרים רק במכשיר הזה ולא מסונכרנים. ראו README.";
 }
+document.addEventListener('click',e=>{if(e.target.closest('button')&&navigator.vibrate)navigator.vibrate(15)});
