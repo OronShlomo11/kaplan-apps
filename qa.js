@@ -4,6 +4,7 @@
 const QA_CODES = {
   main: "b2229d52a60393e204cb71c96bef0dbfb9a69f57f126175986b34a30de099834",
   qa: "7069629ab7f2f77eaaa2dd95d223ddb388a16ad69bea44d6a13ff778d6815a90",
+  elco: "3c2094062112c1511df9afc3c6d530a266eacaadcc5762080a5944d24804118f", // Elco QA: grounding (הארקות) only
   contractor: "9a25e6b2ac29a5e96329d59f453d85ace350960b8680aba5364137fa716c9fb7"
 };
 // Location hierarchy: Area -> Element (-> Section/Wall number)
@@ -58,6 +59,10 @@ const role = () => preview || session?.role;
 const isPreview = () => !!preview && preview !== "main";
 const en = () => role() === "contractor";
 const canAct = () => !!session && !isPreview() && role() !== "contractor";
+const isElco = () => role() === "elco";
+// Elco QA works on grounding defects only; main/QA/contractor see all.
+const scopedDefects = () => isElco() ? defects.filter(d=>d.category==="grounding") : defects;
+const canClose = d => canAct() && (!isElco() || d.category==="grounding");
 const photosOf = d => d.photos?.length ? d.photos : (d.photo ? [d.photo] : []);
 const closurePhotosOf = d => d.closure?.photos?.length ? d.closure.photos : (d.closure?.photo ? [d.closure.photo] : []);
 
@@ -69,6 +74,7 @@ async function login(){
   let r = null;
   if(hash === QA_CODES.main && isMainName(name)) r = "main";
   else if(hash === QA_CODES.qa && name && !isMainName(name)) r = "qa";
+  else if(hash === QA_CODES.elco && name && !isMainName(name)) r = "elco";
   else if(hash === QA_CODES.contractor && name) r = "contractor";
   if(!r){ $("#loginError").textContent = "שם או קוד שגויים / Wrong name or code."; return; }
   session = {name: r==="main" ? "Oron" : name, role: r};
@@ -130,7 +136,7 @@ function matchesNav(d){
 }
 function visibleDefects(){
   const q = $("#search").value.trim().toLowerCase();
-  return defects.filter(d=>{
+  return scopedDefects().filter(d=>{
     if(!matchesNav(d)) return false;
     if(statusFilter === "open" && d.status !== "open") return false;
     if(statusFilter === "closed" && d.status !== "closed") return false;
@@ -140,7 +146,7 @@ function visibleDefects(){
   });
 }
 
-function openCountWhere(fn){ return defects.filter(d=>d.status==="open" && fn(d)).length; }
+function openCountWhere(fn){ return scopedDefects().filter(d=>d.status==="open" && fn(d)).length; }
 function markFor(fn){
   const open = openCountWhere(fn);
   if(open) return {text:`● ${open}`, cls:"has-open"};
@@ -148,13 +154,15 @@ function markFor(fn){
 }
 
 function renderHome(){
-  const open = defects.filter(d=>d.status==="open").length;
-  const closed = defects.length - open;
-  const mineOpen = defects.filter(d=>d.status==="open" && d.opener===session.name).length;
-  const mine = defects.filter(d=>d.opener===session.name).length;
+  const scoped = scopedDefects();
+  const open = scoped.filter(d=>d.status==="open").length;
+  const closed = scoped.length - open;
+  const mineOpen = scoped.filter(d=>d.status==="open" && d.opener===session.name).length;
+  const mine = scoped.filter(d=>d.opener===session.name).length;
   $("#greeting").textContent = en() ? `Hello, ${session.name}` : `שלום, ${session.name}`;
   $("#greetingSub").textContent = en()
     ? "View open and closed defects. View only — defects are opened and closed by the QA team."
+    : role()==="elco" ? "בקרת איכות אלקו — פותחים וסוגרים ליקויי הארקות בלבד."
     : role()==="qa" ? "כאן רואים את הליקויים שלך ואת כל הליקויים, ופותחים ליקוי חדש."
     : "כל הליקויים מרוכזים כאן. פותחים עם תמונה, סוגרים עם תמונת הוכחה.";
   $("#openNewBtn").hidden = !canAct();
@@ -164,14 +172,14 @@ function renderHome(){
     cards = [
       {num:open, label:"Open defects", sub:"Tap to view", act:()=>goList("open")},
       {num:closed, label:"Closed defects", sub:"Tap to view", act:()=>goList("closed")},
-      {num:defects.length, label:"All defects", sub:"Tap to view", act:()=>goList("all")},
+      {num:scoped.length, label:"All defects", sub:"Tap to view", act:()=>goList("all")},
       {num:"⬇", label:"Export Excel", sub:"With photos", act:()=>{if(!isPreview())exportCsv();}},
       {num:"⬇", label:"Export PDF", sub:"With photos", act:()=>{if(!isPreview())exportPdf();}}
     ];
-  } else if(role() === "qa"){
+  } else if(role() === "qa" || role() === "elco"){
     cards = [
       {num:mineOpen, label:"הליקויים שלי", sub:`${mine} סה״כ · הקש לצפייה`, act:()=>goList("mine")},
-      {num:open, label:"כל הליקויים", sub:`${defects.length} סה״כ · הקש לצפייה`, act:()=>goList("all")},
+      {num:open, label:role()==="elco"?"כל ליקויי הארקות":"כל הליקויים", sub:`${scoped.length} סה״כ · הקש לצפייה`, act:()=>goList("all")},
       {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות", act:()=>{if(!isPreview())exportCsv();}},
       {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות", act:()=>{if(!isPreview())exportPdf();}}
     ];
@@ -179,7 +187,7 @@ function renderHome(){
     cards = [
       {num:open, label:"ליקויים פתוחים", sub:"הקש לצפייה", act:()=>goList("open")},
       {num:closed, label:"ליקויים סגורים", sub:"הקש לצפייה", act:()=>goList("closed")},
-      {num:defects.length, label:"כל הליקויים", sub:"הקש לצפייה", act:()=>goList("all")},
+      {num:scoped.length, label:"כל הליקויים", sub:"הקש לצפייה", act:()=>goList("all")},
       {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות פתיחה וסגירה", cls:"qa-home-excel", act:()=>{ if(!isPreview()) exportCsv(); }},
       {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות פתיחה וסגירה", act:()=>{ if(!isPreview()) exportPdf(); }}
     ];
@@ -247,17 +255,18 @@ function renderList(){
   const labels = en()
     ? {open:"Open", closed:"Closed", all:"All", mine:"Mine"}
     : {open:"פתוחים", closed:"סגורים", all:"הכל", mine:"שלי"};
+  const scoped = scopedDefects();
   const counts = {
-    open: defects.filter(d=>d.status==="open").length,
-    closed: defects.filter(d=>d.status!=="open").length,
-    all: defects.length,
-    mine: defects.filter(d=>d.opener===session.name).length
+    open: scoped.filter(d=>d.status==="open").length,
+    closed: scoped.filter(d=>d.status!=="open").length,
+    all: scoped.length,
+    mine: scoped.filter(d=>d.opener===session.name).length
   };
   $$("#statusTabs button").forEach(b=>{
     b.textContent = `${labels[b.dataset.status]} (${counts[b.dataset.status]})`;
     b.classList.toggle("active", statusFilter===b.dataset.status);
   });
-  $("#mineTab").hidden = role() !== "qa";
+  $("#mineTab").hidden = role() !== "qa" && role() !== "elco";
   $("#search").placeholder = en() ? "Search: defect no., section, plan, description…" : "חיפוש: מספר ליקוי, מקטע, תוכנית, תיאור…";
   $("#homeBtn").textContent = en() ? "⌂ Home" : "⌂ מסך בית";
   $("#showAllBtn").textContent = en() ? "Show all" : "הצג הכל";
@@ -296,7 +305,7 @@ function renderList(){
           ${cPhotos.length ? `<div class="qa-photo-grid">${cPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
           <p>${esc(closeDesc||"")}</p>
           <p class="muted small">${en()?"Closed":"נסגר"}: ${fmtDate(d.closure.closedAt)} · ${en()?"By":"על ידי"}: ${esc(d.closure.closedBy)}</p></div>` : ""}
-        ${d.status==="open" && canAct() ? `
+        ${d.status==="open" && canClose(d) ? `
           <form class="closeForm" data-id="${d.id}">
             <label>תיאור הסגירה — מה תוקן? *</label>
             <textarea class="closeDesc" required placeholder="לדוגמה: הושלמו שלושה מוטות Ø18 ונבדק המרווח"></textarea>
@@ -363,7 +372,12 @@ function renderForm(){
   $("#locationDetailWrap").hidden = !needDetail;
   $("#locationDetail").required = needDetail;
 
-  $("#formCategoryChips").innerHTML = Object.entries(CATEGORIES).map(([v,l])=>
+  if(isElco()) formCategory = "grounding"; // Elco QA: הארקות only, no rebar/other
+  $("#formCategoryLabel").textContent = isElco() ? "סוג הליקוי — הארקות בלבד" : "סוג הליקוי";
+  $("#description").placeholder = isElco()
+    ? "לדוגמה: חסר חיבור הארקה / כבל הארקה לא מחובר"
+    : "לדוגמה: חסרים שלושה מוטות ברזל Ø18 בשכבה העליונה";
+  $("#formCategoryChips").innerHTML = Object.entries(CATEGORIES).filter(([v])=>!isElco() || v==="grounding").map(([v,l])=>
     `<button type="button" data-cat="${v}" class="${formCategory===v?"active":""}">${l[0]}</button>`).join("");
   $$("#formCategoryChips [data-cat]").forEach(b=> b.onclick = ()=>{ formCategory=b.dataset.cat; renderForm(); });
 
@@ -378,10 +392,11 @@ function renderForm(){
 }
 function render(){
   if(!session) return;
-  const open = defects.filter(d=>d.status==="open").length;
+  const scoped = scopedDefects();
+  const open = scoped.filter(d=>d.status==="open").length;
   $("#openCount").textContent = open;
-  $("#closedCount").textContent = defects.length - open;
-  $("#totalCount").textContent = defects.length;
+  $("#closedCount").textContent = scoped.length - open;
+  $("#totalCount").textContent = scoped.length;
   document.documentElement.lang = en() ? "en" : "he";
   document.documentElement.dir = en() ? "ltr" : "rtl";
   $("#title").textContent = en() ? "Quality Control" : "בקרת איכות";
@@ -389,7 +404,7 @@ function render(){
     ? "All defects in one place. View open and closed defects."
     : "כל הליקויים מרוכזים כאן. פותחים עם תמונה, סוגרים עם תמונת הוכחה.";
   $("#who").textContent = en() ? `Signed in: ${session.name} · CSCEC (view only)`
-    : `מחובר: ${session.name} · ${role()==="main"?"משתמש ראשי":role()==="qa"?"בקרת איכות":"קבלן משנה"}`;
+    : `מחובר: ${session.name} · ${role()==="main"?"משתמש ראשי":role()==="qa"?"בקרת איכות":role()==="elco"?"בקרת איכות אלקו":"קבלן משנה"}`;
   $("#refreshBtn").textContent = en() ? "Refresh" : "רענון";
   $("#switchBtn").textContent = en() ? "Switch user" : "החלף משתמש";
   $$("[data-i18n]").forEach(el=> el.textContent = en() ? {open:"Open",closed:"Closed",total:"Total"}[el.dataset.i18n] : {open:"פתוחים",closed:"סגורים",total:"סה״כ"}[el.dataset.i18n]);
@@ -415,6 +430,7 @@ function render(){
 async function createDefect(ev){
   ev.preventDefault();
   if(!canAct()) return;
+  if(session.role === "elco") formCategory = "grounding"; // hard guard: Elco cannot open rebar/other
   const files = [...$("#photo").files];
   if(!files.length){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
   if((formArea==="other" || (formArea.startsWith("entrance") && formElement==="other")) && !$("#locationDetail").value.trim()){
@@ -449,6 +465,7 @@ async function closeDefect(ev, form){
   ev.preventDefault();
   if(!canAct()) return; // contractor can never close
   const d = defects.find(x=>x.id===form.dataset.id);
+  if(session.role === "elco" && d && d.category !== "grounding") return; // Elco closes grounding only
   const files = [...$(".closePhoto", form).files];
   const description = $(".closeDesc", form).value.trim();
   if(!d || !files.length || !description) return;
@@ -484,7 +501,7 @@ async function exportCsv(){
       ws.addImage(imgId, {tl:{col:col+i*0.55, row:rowIdx-1}, ext:{width:70, height:70}});
     });
   };
-  defects.forEach(d=>{
+  scopedDefects().forEach(d=>{
     const r = ws.addRow([d.number||"", AREAS[locOf(d).area].he, locationLabel(d,"he"), CATEGORIES[d.category]?.[0]||"", d.description, "",
       (SOURCES[d.sourceType]?.[0]||d.sourceType)+(d.sourceDetail?" — "+d.sourceDetail:""),
       d.opener, d.openedAt, d.status==="open"?"פתוח":"סגור",
@@ -528,7 +545,7 @@ $$("#statusTabs button").forEach(b=> b.onclick=()=>{ statusFilter=b.dataset.stat
 $("#search").addEventListener("input", render);
 $("#exportBtn").onclick = exportCsv;
 function exportPdf(){
-  const rows = defects.map(d=>`<tr><td>${d.number||""}</td><td>${esc(elementLabel(d))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])}</td><td>${esc(en()?(d.descriptionEn||d.description):d.description)}</td><td>${(d.photos?.[0]||d.photo)?`<img src="${d.photos?.[0]||d.photo}" style="width:90px">`:""}</td><td>${esc(d.opener)}<br>${fmtDate(d.openedAt)}</td><td>${d.status}</td><td>${esc(en()?(d.closure?.descriptionEn||d.closure?.description||""):(d.closure?.description||""))}</td><td>${(d.closure?.photos?.[0]||d.closure?.photo)?`<img src="${d.closure?.photos?.[0]||d.closure?.photo}" style="width:90px">`:""}</td></tr>`).join("");
+  const rows = scopedDefects().map(d=>`<tr><td>${d.number||""}</td><td>${esc(elementLabel(d))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])}</td><td>${esc(en()?(d.descriptionEn||d.description):d.description)}</td><td>${(d.photos?.[0]||d.photo)?`<img src="${d.photos?.[0]||d.photo}" style="width:90px">`:""}</td><td>${esc(d.opener)}<br>${fmtDate(d.openedAt)}</td><td>${d.status}</td><td>${esc(en()?(d.closure?.descriptionEn||d.closure?.description||""):(d.closure?.description||""))}</td><td>${(d.closure?.photos?.[0]||d.closure?.photo)?`<img src="${d.closure?.photos?.[0]||d.closure?.photo}" style="width:90px">`:""}</td></tr>`).join("");
   const w=window.open("","_blank");
   w.document.write(`<html dir="${en()?"ltr":"rtl"}"><head><title>בקרת איכות</title><style>body{font-family:Arial}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top}th{background:#0b2a4a;color:#fff}</style></head><body><h1>בקרת איכות</h1><p>פותחה על ידי אורון שלמה</p><table><tr><th>#</th><th>${en()?"Location":"מיקום"}</th><th>${en()?"Type":"סוג"}</th><th>${en()?"Description":"תיאור"}</th><th>${en()?"Photo":"תמונה"}</th><th>${en()?"Opened":"נפתח"}</th><th>Status</th><th>${en()?"Closure":"סגירה"}</th><th>${en()?"Closure photo":"תמונת סגירה"}</th></tr>${rows}</table><script>window.onload=()=>window.print()<\/script></body></html>`);
   w.document.close();

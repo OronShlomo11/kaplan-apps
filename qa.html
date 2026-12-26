@@ -33,6 +33,7 @@
         <div id="previewTabs" class="qa-segmented" role="tablist" aria-label="תצוגת גרסה">
           <button type="button" data-view="main" class="active">ראשית</button>
           <button type="button" data-view="qa">בקרת איכות</button>
+          <button type="button" data-view="elco">אלקו</button>
           <button type="button" data-view="contractor">קבלן משנה</button>
         </div>
       </div>
@@ -55,7 +56,7 @@
       <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
       <p id="loginError" class="error"></p>
       <button id="loginBtn" type="button">כניסה / Sign in</button>
-      <p class="muted small qa-login-note">לכל תפקיד קוד נפרד: ראשי, בקרת איכות, קבלן משנה.</p>
+      <p class="muted small qa-login-note">לכל תפקיד קוד נפרד: ראשי, בקרת איכות, בקרת איכות אלקו, קבלן משנה.</p>
     </section>
 
     <section id="app" hidden>
@@ -84,7 +85,7 @@
           <input id="locationDetail" placeholder="לדוגמה: קיר ליד המדרגות">
         </div>
 
-        <label>סוג הליקוי</label>
+        <label id="formCategoryLabel">סוג הליקוי</label>
         <div id="formCategoryChips" class="qa-chip-row"></div>
 
         <label for="description">תיאור הליקוי</label>
@@ -148,6 +149,6 @@
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=99"></script>
-<script src="qa.js?v=99"></script>
+<script src="qa.js?v=204"></script>
 <p style="text-align:center;color:#5b7183;padding:12px;font-size:13px">הבהרה: האפליקציה היא כלי עזר בלבד. לא כל הליקויים מופיעים בה, וייתכנו כפילויות. אין להסתמך עליה בלבד — האחריות לבדיקה באתר. Disclaimer: This app is an aid only. Not all defects are listed, duplicates may occur, and absence from the app does not mean the work is approved. The contractor remains responsible for checking all work on site according to the drawings and specifications.</p><footer style="text-align:center;color:#5b7183;padding:8px;font-size:13px">Developed by Oron Shlomo</footer></body>
 </html>
