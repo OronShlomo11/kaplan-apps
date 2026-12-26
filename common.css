@@ -336,3 +336,9 @@ body.diary-modal-open{overflow:hidden}
 
 /* Diary v207: contractor first in the entry modal */
 .diary-contractor-step .contractorBox{margin-top:0}
+
+/* Prevent double-tap zoom: rapid taps on steppers/chips must not zoom the page */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,input,select,textarea,label,[role="button"]{touch-action:manipulation}
+/* iOS Safari zooms into focused fields under 16px */
+input,select,textarea{font-size:16px}
