@@ -284,3 +284,13 @@ button{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px so
 /* Equipment row: type from tile, chips for location only */
 .diary-eq-title{font-size:19px;font-weight:900;color:#0b3d66}
 .diary-eq-loc-wrap{grid-column:1/-1}
+
+/* Diary v204: shorter activity selection, fewer clicks */
+.diary-cascade{gap:10px}
+.diary-entry{padding:12px 0}
+.diary-chips{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:5px}
+.diary-chips-small{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+.diary-chip{min-height:42px;padding:6px 3px;font-size:13px;border-radius:10px}
+.diary-entrance-area,.entranceAreaChips{margin-top:6px}
+.diary-contractor-toggle{width:100%;min-height:42px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.6);color:#0b3d66;font-size:14px;font-weight:800;border:1px dashed #9db8cc;box-shadow:none}
+.diary-contractor-step .contractorBox{margin-top:6px}

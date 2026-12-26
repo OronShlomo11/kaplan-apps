@@ -50,12 +50,33 @@ const ACTIONS = [
   ["general_workers", "פועלים יומיים כלליים", "General daily workers"],
   ["other", "אחר", "Other"]
 ];
-// These actions are Infra 1's responsibility; everything else defaults
-// to Infra 2. The user can still override the contractor manually.
+// CSCEC is the skeleton subcontractor; it does both Infra 1 and
+// Infra 2 work, so the contractors are "CSCEC אינפרא 1/2" — never
+// plain אינפרא 1/2. Waterproofing / slurry repairs default to
+// CSCEC אינפרא 1, everything else to CSCEC אינפרא 2. Manual override wins.
 const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_repair"]);
-const CONTRACTORS = ["CSCEC", "אלקו", "M&E", "אלקטרה", "חמזה א״ט", "אינפרא 1", "אינפרא 2"];
-const DEFAULT_CONTRACTOR = "אינפרא 2";
-const INFRA1 = "אינפרא 1";
+const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "אלקטרה", "חמזה א״ט"];
+const DEFAULT_CONTRACTOR = "CSCEC אינפרא 2";
+const INFRA1 = "CSCEC אינפרא 1";
+// Old saved/preset names -> current contractor names.
+const CONTRACTOR_ALIASES = {"אינפרא 1": INFRA1, "אינפרא 2": DEFAULT_CONTRACTOR, "CSCEC": DEFAULT_CONTRACTOR};
+function normalizeContractor(name){ return CONTRACTOR_ALIASES[name] || name; }
+// Combined place+area in ONE tap (shorter: no separate place then area
+// steps). value = "place|area"; entrances then show their own area chips.
+const LOCATION_CHIPS = [
+  ["station|concourse", "קונקורס"],
+  ["station|platform", "פלטפורם"],
+  ["station|sidewall", "קיר צד"],
+  ["station|top_of_box", "Top of Box"],
+  ["station|columns", "עמודים"],
+  ["station|blast_room", "חדר פיצוץ"],
+  ["station|north_stair", "מדרגות צפוני"],
+  ["station|south_stair", "מדרגות דרומי"],
+  ["entranceA|base_slab", "כניסה A לסקוב"],
+  ["entranceB|base_slab", "כניסה B טוסקניני"],
+  ["entranceC|base_slab", "כניסה C קפלן"],
+  ["other|other", "אחר"]
+];
 
 const EQUIPMENT = [
   ["forklift","מלגזה","Forklift"],["crane","מנוף","Crane"],["backhoe","מחפרון","Backhoe loader"],
@@ -117,21 +138,25 @@ function addEntry(preset = {}){
   row.className = "diary-entry entryRow";
   row.innerHTML = `
     <div class="diary-cascade">
-      <div class="diary-step"><label>1 · תחנה / כניסה</label>
-        <input type="hidden" class="place" value="station"><div class="diary-chips placeChips" role="group" aria-label="תחנה / כניסה"></div>
-        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step"><label>2 · אזור</label>
-        <input type="hidden" class="area" value="concourse"><div class="diary-chips areaChips" role="group" aria-label="אזור"></div>
+      <div class="diary-step"><label>1 · מיקום</label>
+        <input type="hidden" class="place" value="station"><input type="hidden" class="area" value="concourse">
+        <div class="diary-chips locationChips" role="group" aria-label="מיקום"></div>
+        <div class="diary-chips entranceAreaChips" role="group" aria-label="אזור בכניסה" hidden></div>
+        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden>
         <input class="areaOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step"><label>3 · מקטע</label>
+      <div class="diary-step sectionStep"><label>2 · מקטע</label>
         <input type="hidden" class="section" value="1"><div class="diary-chips diary-chips-small sectionChips" role="group" aria-label="מקטע"></div>
         <input class="sectionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step"><label>4 · פעולה</label>
+      <div class="diary-step"><label>3 · פעולה</label>
         <input type="hidden" class="action" value="rebar"><div class="diary-chips actionChips" role="group" aria-label="פעולה"></div>
         <input class="actionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step"><label>5 · קבלן</label>
-        <input type="hidden" class="contractor" value="${DEFAULT_CONTRACTOR}"><div class="diary-chips contractorChips" role="group" aria-label="קבלן"></div>
-        <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden></div>
+      <div class="diary-step diary-contractor-step">
+        <input type="hidden" class="contractor" value="${DEFAULT_CONTRACTOR}">
+        <button type="button" class="diary-contractor-toggle" aria-expanded="false"></button>
+        <div class="contractorBox" hidden>
+          <div class="diary-chips contractorChips" role="group" aria-label="קבלן"></div>
+          <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden>
+        </div></div>
     </div>
     <div class="diary-detail-foot">
       <span class="diary-count-label">פועלים</span>
@@ -145,16 +170,30 @@ function addEntry(preset = {}){
   const place = $(".place", row), area = $(".area", row), section = $(".section", row),
         action = $(".action", row), contractor = $(".contractor", row);
 
-  function renderPlace(){ renderChips($(".placeChips",row), PLACES.map(([v,he])=>[v,he]), place.value, v=>{ place.value=v; fillAreas(); recalc(); }); }
-  function renderAction(){ renderChips($(".actionChips",row), ACTIONS.map(([v,he])=>[v,he]), action.value, v=>{ action.value=v; applyDefaultContractor(); renderAction(); syncOthers(); recalc(); }); }
-  function renderContractor(){ renderChips($(".contractorChips",row), contractorChipOptions(), contractor.value, v=>{ contractor.value=v; row.dataset.contractorManual="1"; renderContractor(); syncOthers(); recalc(); }); }
-  row._renderContractor = renderContractor;
-  function fillAreas(){
-    const opts = areasFor(place.value);
-    if(!opts.some(([v])=>v===area.value)) area.value = opts[0][0];
-    renderPlace();
-    renderChips($(".areaChips",row), opts.map(([v,he])=>[v,he]), area.value, v=>{ area.value=v; fillAreas(); recalc(); });
-    fillSections();
+  function locationValue(){
+    if(place.value.startsWith("entrance")) return place.value + "|base_slab";
+    return place.value + "|" + area.value;
+  }
+  function renderLocation(){
+    renderChips($(".locationChips",row), LOCATION_CHIPS, locationValue(), v=>{
+      const [pl,ar] = v.split("|");
+      // Switching entrance keeps the chosen entrance area; entering an
+      // entrance from the station starts at Base Slab.
+      const keepEntranceArea = pl.startsWith("entrance") && place.value.startsWith("entrance")
+        && AREAS.entrance.some(([x])=>x===area.value);
+      place.value = pl;
+      area.value = keepEntranceArea ? area.value : ar;
+      renderLocation(); fillSections(); recalc();
+    });
+    const isEntrance = place.value.startsWith("entrance");
+    const box = $(".entranceAreaChips",row);
+    box.hidden = !isEntrance;
+    if(isEntrance){
+      if(!AREAS.entrance.some(([x])=>x===area.value)) area.value = "base_slab";
+      renderChips(box, AREAS.entrance.map(([v,he])=>[v,he]), area.value, v=>{
+        area.value=v; renderLocation(); fillSections(); recalc();
+      });
+    }
   }
   function fillSections(){
     const max = SECTIONS[area.value];
@@ -167,6 +206,9 @@ function addEntry(preset = {}){
       if(section.value !== "other") section.value = "";
     }
     renderChips($(".sectionChips",row), opts, section.value, v=>{ section.value=v; fillSections(); recalc(); });
+    // No numbered section here (entrance / columns / stairs...):
+    // hide the whole step instead of showing "ללא מקטע".
+    $(".sectionStep",row).hidden = !max && section.value !== "other";
     syncOthers();
   }
   function syncOthers(){
@@ -176,6 +218,7 @@ function addEntry(preset = {}){
     $(".actionOther", row).hidden = action.value !== "other";
     $(".contractorOther", row).hidden = contractor.value !== "other";
   }
+  $(".contractorOther",row).addEventListener("input", renderContractor);
   // Default contractor: Infra 2, except waterproofing / slurry repairs
   // which belong to Infra 1. A manual contractor choice wins afterwards.
   function applyDefaultContractor(){
@@ -192,15 +235,18 @@ function addEntry(preset = {}){
   row.addEventListener("input", recalc);
 
   if(preset.place) place.value = preset.place;
-  fillAreas();
   if(preset.area) area.value = preset.area;
-  fillSections();
   if(preset.section) section.value = String(preset.section);
   if(preset.action) action.value = preset.action;
+  renderLocation();
+  fillSections();
   renderAction();
   applyDefaultContractor();
-  if(preset.contractor){ contractor.value = preset.contractor; row.dataset.contractorManual = "1"; renderContractor(); }
-  fillAreas(); // refresh chip active states for preset place/area/section
+  if(preset.contractor){
+    contractor.value = normalizeContractor(preset.contractor);
+    if(preset.contractorManual) row.dataset.contractorManual = "1";
+    renderContractor();
+  }
   syncOthers();
   $("#entries").appendChild(row);
   return row;
@@ -454,9 +500,24 @@ $("#switchBtn").onclick = () => { session = null; setSession("diary", null); sho
 $("#refreshBtn").onclick = () => session?.role==="main" ? loadDiaries() : recalc();
 $("#inspPlus").onclick = () => { inspectors++; $("#inspectorsCard").classList.remove("diary-invalid"); recalc(); };
 $("#inspMinus").onclick = () => { inspectors = Math.max(0, inspectors-1); recalc(); };
-$("#addEntryBtn").onclick = () => { addEntry(); recalc(); };
+$("#addEntryBtn").onclick = () => {
+  // New row copies the previous row (same location/action/contractor)
+  // and advances the section by one — usually only the count is left.
+  const rows = $$("#entries .entryRow");
+  const last = rows[rows.length-1];
+  if(last){
+    const prev = readEntry(last);
+    const max = SECTIONS[prev.area];
+    const n = parseInt(prev.section,10);
+    addEntry({place:prev.place, area:prev.area, action:prev.action,
+      contractor:prev.contractor, contractorManual:last.dataset.contractorManual==="1",
+      section: max && n ? String(Math.min(max, n+1)) : prev.section});
+  } else addEntry();
+  recalc();
+};
 $("#addContractorBtn").onclick = () => {
   const name = $("#extraName").value.trim(); if(!name) return;
+  name = normalizeContractor(name);
   if(!CONTRACTORS.includes(name) && !extraContractors.includes(name)) extraContractors.push(name);
   // Refresh every entry's contractor chips, keeping current choices.
   $$("#entries .entryRow").forEach(row=> row._renderContractor && row._renderContractor());
