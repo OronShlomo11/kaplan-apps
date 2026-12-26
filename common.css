@@ -294,3 +294,43 @@ button{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px so
 .diary-entrance-area,.entranceAreaChips{margin-top:6px}
 .diary-contractor-toggle{width:100%;min-height:42px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.6);color:#0b3d66;font-size:14px;font-weight:800;border:1px dashed #9db8cc;box-shadow:none}
 .diary-contractor-step .contractorBox{margin-top:6px}
+
+/* Diary v206: all actions in modal sheets, short screen */
+body.diary-modal-open{overflow:hidden}
+.diary-modal-overlay{position:fixed;inset:0;z-index:60;background:rgba(11,45,74,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
+.diary-modal-overlay[hidden]{display:none}
+.diary-modal-sheet{background:linear-gradient(160deg,#eaf6ff,#f2fdf9 55%,#fffbe8);width:100%;max-width:640px;max-height:92dvh;display:flex;flex-direction:column;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(11,61,102,.35);animation:diary-sheet-up .22s ease-out;outline:none}
+@media(min-width:640px){.diary-modal-overlay{align-items:center;padding:20px}.diary-modal-sheet{border-radius:24px}}
+@keyframes diary-sheet-up{from{transform:translateY(36px);opacity:.6}to{transform:none;opacity:1}}
+.diary-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 6px}
+.diary-modal-head h2{margin:0;font-size:21px;font-weight:900;color:#0b3d66}
+.diary-modal-close{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;background:rgba(255,255,255,.7);color:#0b3d66;font-size:17px;font-weight:800;box-shadow:none;flex:0 0 auto}
+.diary-modal-body{overflow-y:auto;padding:6px 18px 14px;-webkit-overflow-scrolling:touch}
+.diary-modal-body label{display:block;margin:12px 0 4px;font-weight:800;color:#0b3d66}
+.diary-modal-actions{display:flex;gap:8px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(11,61,102,.12);background:rgba(255,255,255,.55)}
+.diary-modal-save{flex:1;background:#f5b301;color:#1a1400;border-radius:999px;padding:14px 10px;font-size:17px;font-weight:900;box-shadow:0 8px 20px rgba(245,179,1,.4);width:auto}
+.diary-modal-more{flex:1;background:#0b3d66;color:#fff;border-radius:999px;padding:14px 10px;font-size:16px;font-weight:800;box-shadow:none;width:auto}
+.diary-modal-cancel{background:#fff;color:#12212e;border:1px solid #d9e3ec;border-radius:999px;padding:14px 18px;font-size:16px;font-weight:800;box-shadow:none;width:auto;flex:0 0 auto}
+/* Entry list: one summary line; cascade only inside the modal */
+.diary-entry{padding:8px 0}
+.diary-entry .diary-cascade,.diary-entry .diary-detail-foot{display:none}
+.diary-entry.in-modal .diary-cascade{display:grid}
+.diary-entry.in-modal .diary-detail-foot{display:flex}
+.diary-entry.in-modal .diary-entry-summary{display:none}
+.diary-entry.in-modal .removeEntry{display:none}
+.diary-entry-summary{display:flex;align-items:center;gap:8px;background:#f4f7fa;border:1px solid #d9e3ec;border-radius:12px;padding:10px 12px}
+.diary-entry-summary-text{flex:1;min-width:0;font-weight:700;color:#12212e;line-height:1.35}
+.diary-edit-btn{background:#e8eff5;color:#0b3d66;box-shadow:none;padding:8px 14px;font-size:14px;font-weight:800;width:auto;min-height:40px;border-radius:999px;flex:0 0 auto}
+.diary-entry-summary .diary-remove-btn,.diary-equipment-row .diary-remove-btn{margin-inline-start:0;padding:8px 12px;min-height:40px;flex:0 0 auto}
+.diary-empty{margin:4px 0 8px}
+/* CSCEC sub-window inside the entry modal */
+.diary-cscec-sub{margin-top:8px;background:rgba(255,255,255,.75);border:1.5px solid #0b3d66;border-radius:14px;padding:10px 12px}
+.diary-cscec-sub-title{font-weight:900;color:#0b3d66;font-size:15px}
+.diary-cscec-sub .diary-chips{grid-template-columns:1fr 1fr}
+/* Equipment: compact summary rows + smaller tiles, short screen */
+.diary-equipment-quick{grid-template-columns:repeat(3,1fr);gap:8px}
+.diary-equipment-quick-btn{padding:10px 4px;font-size:14px;border-radius:12px}
+.diary-equipment-quick-btn span{font-size:21px;margin-bottom:2px}
+.diary-equipment-row{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 0 8px}
+.diary-equipment-summary-text{flex:1;min-width:0;font-weight:700;color:#12212e;line-height:1.35}
+@media(max-width:560px){.diary-equipment-quick{grid-template-columns:repeat(3,1fr)}}

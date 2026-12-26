@@ -101,8 +101,14 @@ function areasFor(place){
   if(place.startsWith("entrance")) return AREAS.entrance;
   return AREAS.other;
 }
+// Top level shows CSCEC once (one skeleton subcontractor doing both
+// Infra 1 and Infra 2 work); pressing it opens a sub-window to pick
+// אינפרא 1 / אינפרא 2, default אינפרא 2. Saved value stays
+// "CSCEC אינפרא 1/2" for the message / history / CSV.
 function contractorChipOptions(){
-  return [...CONTRACTORS, ...extraContractors].map(n=>[n,n]).concat([["other","אחר"]]);
+  const others = [...CONTRACTORS, ...extraContractors]
+    .filter(n=>n!==DEFAULT_CONTRACTOR && n!==INFRA1);
+  return [["CSCEC","CSCEC"], ...[...new Set(others)].map(n=>[n,n]), ["other","אחר"]];
 }
 // Small square chip buttons (like QA), no dropdown scroll.
 function renderChips(box, options, current, onPick){
@@ -137,6 +143,11 @@ function addEntry(preset = {}){
   const row = document.createElement("div");
   row.className = "diary-entry entryRow";
   row.innerHTML = `
+    <div class="diary-entry-summary">
+      <span class="diary-entry-summary-text"></span>
+      <button type="button" class="diary-edit-btn editEntry">ערוך</button>
+      <button type="button" class="diary-remove-btn removeEntrySummary">מחק</button>
+    </div>
     <div class="diary-cascade">
       <div class="diary-step"><label>1 · מיקום</label>
         <input type="hidden" class="place" value="station"><input type="hidden" class="area" value="concourse">
@@ -155,6 +166,10 @@ function addEntry(preset = {}){
         <button type="button" class="diary-contractor-toggle" aria-expanded="false"></button>
         <div class="contractorBox" hidden>
           <div class="diary-chips contractorChips" role="group" aria-label="קבלן"></div>
+          <div class="diary-cscec-sub" hidden>
+            <div class="diary-cscec-sub-title">CSCEC — אינפרא 1 או אינפרא 2?</div>
+            <div class="diary-chips cscecInfraChips" role="group" aria-label="CSCEC אינפרא"></div>
+          </div>
           <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden>
         </div></div>
     </div>
@@ -211,6 +226,59 @@ function addEntry(preset = {}){
     $(".sectionStep",row).hidden = !max && section.value !== "other";
     syncOthers();
   }
+  function renderAction(){
+    renderChips($(".actionChips",row), ACTIONS.map(([v,he])=>[v,he]), action.value, v=>{
+      action.value=v; renderAction(); applyDefaultContractor(); syncOthers(); recalc();
+    });
+  }
+  function renderContractor(){
+    const isCscec = contractor.value===DEFAULT_CONTRACTOR || contractor.value===INFRA1;
+    const label = contractor.value==="other"
+      ? ($(".contractorOther",row).value.trim() || "אחר") : contractor.value;
+    const toggle = $(".diary-contractor-toggle",row);
+    toggle.textContent = `קבלן: ${label} · שנה`;
+    renderChips($(".contractorChips",row), contractorChipOptions(),
+      isCscec ? "CSCEC" : contractor.value, v=>{
+      if(v==="CSCEC"){
+        // One contractor, two kinds of work: open the sub-window.
+        // Default is always אינפרא 2; אינפרא 1 is one tap away.
+        contractor.value = DEFAULT_CONTRACTOR;
+        row.dataset.contractorManual = "1";
+        renderContractor();
+        $(".diary-cscec-sub",row).hidden = false;
+        renderCscecInfra();
+        syncOthers(); recalc();
+        return;
+      }
+      contractor.value = v;
+      row.dataset.contractorManual = "1";
+      $(".diary-cscec-sub",row).hidden = true;
+      renderContractor(); syncOthers(); recalc();
+      if(v!=="other") closeContractorBox();
+      else $(".contractorOther",row).focus();
+    });
+  }
+  function renderCscecInfra(){
+    renderChips($(".cscecInfraChips",row),
+      [[DEFAULT_CONTRACTOR,"אינפרא 2"],[INFRA1,"אינפרא 1"]], contractor.value, v=>{
+      contractor.value = v;
+      row.dataset.contractorManual = "1";
+      renderContractor(); renderCscecInfra(); syncOthers(); recalc();
+      closeContractorBox();
+    });
+  }
+  function closeContractorBox(){
+    $(".contractorBox",row).hidden = true;
+    $(".diary-cscec-sub",row).hidden = true;
+    $(".diary-contractor-toggle",row).setAttribute("aria-expanded","false");
+  }
+  $(".diary-contractor-toggle",row).onclick = () => {
+    const box = $(".contractorBox",row);
+    box.hidden = !box.hidden;
+    if(box.hidden) $(".diary-cscec-sub",row).hidden = true;
+    $(".diary-contractor-toggle",row).setAttribute("aria-expanded", String(!box.hidden));
+  };
+  row._renderContractor = renderContractor;
   function syncOthers(){
     $(".placeOther", row).hidden = place.value !== "other";
     $(".areaOther", row).hidden = area.value !== "other";
@@ -234,6 +302,39 @@ function addEntry(preset = {}){
   $(".removeEntry", row).onclick = () => { row.remove(); recalc(); };
   row.addEventListener("input", recalc);
 
+  // Compact one-line summary in the list; the full cascade lives
+  // only inside the modal, so the page stays short.
+  function renderEntrySummary(){
+    const e = readEntry(row);
+    $(".diary-entry-summary-text",row).textContent =
+      `${e.locationLabel} · ${e.work} · ${e.contractor} · ${e.count} פועלים`;
+  }
+  row._renderSummary = renderEntrySummary;
+  $(".editEntry",row).onclick = () => openEntryModal(row, false);
+  $(".removeEntrySummary",row).onclick = () => { row.remove(); recalc(); };
+  // Snapshot so closing the modal without saving reverts an edit.
+  row._snapshot = () => ({
+    place:place.value, area:area.value, section:section.value,
+    action:action.value, contractor:contractor.value,
+    contractorManual:row.dataset.contractorManual||"",
+    count:countInput.value,
+    placeOther:$(".placeOther",row).value, areaOther:$(".areaOther",row).value,
+    sectionOther:$(".sectionOther",row).value, actionOther:$(".actionOther",row).value,
+    contractorOther:$(".contractorOther",row).value
+  });
+  row._restore = st => {
+    place.value=st.place; area.value=st.area; section.value=st.section;
+    action.value=st.action; contractor.value=st.contractor;
+    if(st.contractorManual) row.dataset.contractorManual=st.contractorManual;
+    else delete row.dataset.contractorManual;
+    countInput.value=st.count;
+    $(".placeOther",row).value=st.placeOther; $(".areaOther",row).value=st.areaOther;
+    $(".sectionOther",row).value=st.sectionOther; $(".actionOther",row).value=st.actionOther;
+    $(".contractorOther",row).value=st.contractorOther;
+    renderLocation(); fillSections(); renderAction(); renderContractor();
+    closeContractorBox(); syncOthers(); renderEntrySummary();
+  };
+
   if(preset.place) place.value = preset.place;
   if(preset.area) area.value = preset.area;
   if(preset.section) section.value = String(preset.section);
@@ -249,7 +350,70 @@ function addEntry(preset = {}){
   }
   syncOthers();
   $("#entries").appendChild(row);
+  renderEntrySummary();
   return row;
+}
+
+// ===== Entry modal: all work actions in a sheet, save closes =====
+let entryModalState = null; // {row, isNew, snapshot, placeholder}
+function syncModalLock(){
+  const open = !$("#entryModal").hidden || !$("#equipmentModal").hidden;
+  document.body.classList.toggle("diary-modal-open", open);
+}
+function openEntryModal(row, isNew){
+  if(entryModalState) return;
+  const placeholder = document.createComment("entry");
+  row.parentNode.insertBefore(placeholder, row);
+  entryModalState = {row, isNew, snapshot:row._snapshot(), placeholder};
+  $("#entryModalTitle").textContent = isNew ? "הוסף שורת עבודה" : "ערוך שורת עבודה";
+  $("#entryModalError").textContent = "";
+  row.classList.add("in-modal");
+  $("#entryModalSlot").appendChild(row);
+  $("#entryModal").hidden = false;
+  syncModalLock();
+  $(".diary-modal-sheet", $("#entryModal")).focus();
+  recalc();
+}
+function closeEntryModal(){
+  $("#entryModal").hidden = true;
+  entryModalState = null;
+  syncModalLock();
+  recalc();
+}
+function saveEntryModal(openAnother){
+  if(!entryModalState) return;
+  const {row, placeholder} = entryModalState;
+  const count = parseInt($(".count",row).value||"0",10)||0;
+  if(count<=0){
+    $("#entryModalError").textContent = "יש למלא מספר פועלים.";
+    $(".count",row).focus();
+    return;
+  }
+  row.classList.remove("in-modal");
+  placeholder.replaceWith(row);
+  row._renderSummary();
+  closeEntryModal();
+  if(openAnother) openEntryModal(createNextEntry(), true);
+}
+function cancelEntryModal(){
+  if(!entryModalState) return;
+  const {row, isNew, snapshot, placeholder} = entryModalState;
+  row.classList.remove("in-modal");
+  if(isNew){ row.remove(); placeholder.remove(); }
+  else { row._restore(snapshot); placeholder.replaceWith(row); }
+  closeEntryModal();
+}
+function createNextEntry(){
+  // New row copies the previous saved row and advances the section.
+  const rows = $$("#entries .entryRow");
+  const last = rows[rows.length-1];
+  if(!last) return addEntry();
+  const prev = readEntry(last);
+  const max = SECTIONS[prev.area];
+  const n = parseInt(prev.section,10);
+  return addEntry({place:prev.place, area:prev.area, action:prev.action,
+    contractor:prev.contractor, contractorManual:last.dataset.contractorManual==="1",
+    section: max && n ? String(Math.min(max, n+1)) : prev.section});
 }
 
 function readEntry(row){
@@ -280,52 +444,105 @@ function readEntry(row){
   };
 }
 
-// ===== Equipment: one row per type+location, quantity chips 1-6 =====
+// ===== Equipment: modal sheet, compact summary rows =====
+// Tapping a tile opens a modal (location / quantity 1-6 / crane
+// owner) instead of pushing the page down. Save closes the modal;
+// tapping another tile opens another. The list keeps one short
+// summary line per type+location.
+function renderEquipmentRow(row){
+  const type=$(".eqType",row).value, loc=$(".eqLoc",row).value;
+  const qty=parseInt(row.dataset.quantity||"1",10)||1;
+  $(".diary-equipment-summary-text",row).textContent =
+    `${EQUIPMENT_ICONS[type]||"🚜"} ${labelOf(EQUIPMENT,type)}${qty>1?` ×${qty}`:""} · ${labelOf(EQUIPMENT_LOCATIONS,loc)}`
+    + (row.dataset.owner?` · הזמין: ${row.dataset.owner}`:"");
+}
 function addEquipmentRow(type="forklift", location="station", quantity=1, owner=""){
-  // Type is set directly by tapping the equipment tile above — no
-  // second type selection in the row. Only location, quantity and
-  // (for a crane) owner are chosen here.
   const row=document.createElement("div"); row.className="diary-equipment-row equipmentRow";
-  row.innerHTML=`<div class="diary-equipment-icon" aria-hidden="true">${EQUIPMENT_ICONS[type]||"🚜"}</div>
-  <div class="diary-equipment-fields">
-    <div class="diary-eq-title">${esc(labelOf(EQUIPMENT,type))}</div>
+  row.innerHTML=`<span class="diary-equipment-summary-text"></span>
     <input type="hidden" class="eqType" value="${esc(type)}">
-    <div class="diary-eq-loc-wrap"><label>מיקום</label>
-      <input type="hidden" class="eqLoc" value="${esc(location)}">
-      <div class="diary-chips eqLocChips" role="group" aria-label="מיקום הציוד"></div></div>
-    <div class="diary-eq-qty-wrap"><label>כמות</label>
-      <div class="diary-qty-chips" role="group" aria-label="כמות">
-        ${Array.from({length:MAX_QTY},(_,i)=>`<button type="button" class="diary-qty-chip${i+1===quantity?" active":""}" data-qty="${i+1}">${i+1}</button>`).join("")}
-      </div></div>
-    <div class="diary-eq-owner-wrap" ${type==="crane"?"":"hidden"}><label>מי הזמין את המנוף? *</label>
-      <div class="diary-qty-chips diary-owner-chips" role="group" aria-label="מזמין המנוף">
-        ${CRANE_OWNERS.map(([v,he])=>`<button type="button" class="diary-qty-chip diary-owner-chip${v===owner?" active":""}" data-owner="${esc(v)}">${he}</button>`).join("")}
-      </div></div>
-  </div>
-  <button type="button" class="diary-remove-btn removeEquipment">מחק</button>`;
+    <input type="hidden" class="eqLoc" value="${esc(location)}">
+    <button type="button" class="diary-edit-btn editEquipment">ערוך</button>
+    <button type="button" class="diary-remove-btn removeEquipment">מחק</button>`;
   row.dataset.quantity = quantity;
   row.dataset.owner = type==="crane" ? owner : "";
-  const eqLoc = $(".eqLoc",row);
-  function renderEqLoc(){
-    renderChips($(".eqLocChips",row), EQUIPMENT_LOCATIONS.map(([v,he])=>[v,he]), eqLoc.value,
-      v=>{ eqLoc.value=v; renderEqLoc(); recalc(); });
-  }
-  renderEqLoc();
-  $$(".diary-qty-chip[data-qty]",row).forEach(b=> b.onclick=()=>{
-    row.dataset.quantity=b.dataset.qty;
-    $$(".diary-qty-chip[data-qty]",row).forEach(x=>x.classList.toggle("active",x===b));
-    recalc();
-  });
-  $$(".diary-owner-chip",row).forEach(b=> b.onclick=()=>{
-    row.dataset.owner=b.dataset.owner;
-    $$(".diary-owner-chip",row).forEach(x=>x.classList.toggle("active",x===b));
-    row.classList.remove("diary-invalid");
-    recalc();
-  });
+  $(".editEquipment",row).onclick=()=>openEquipmentModal({
+    type:$(".eqType",row).value, location:$(".eqLoc",row).value,
+    quantity:parseInt(row.dataset.quantity||"1",10)||1,
+    owner:row.dataset.owner||"", editingRow:row});
   $(".removeEquipment",row).onclick=()=>{row.remove();recalc();};
-  row.addEventListener("input",recalc); row.addEventListener("change",recalc);
   $("#equipment").appendChild(row);
+  renderEquipmentRow(row);
   return row;
+}
+
+let eqModalState = null; // {type, location, quantity, owner, editingRow}
+function renderEqModal(){
+  const st = eqModalState; if(!st) return;
+  $("#eqModalTitle").textContent =
+    `${EQUIPMENT_ICONS[st.type]||"🚜"} ${labelOf(EQUIPMENT,st.type)}`;
+  renderChips($("#eqModalLocChips"),
+    EQUIPMENT_LOCATIONS.map(([v,he])=>[v,he]), st.location,
+    v=>{ st.location=v; renderEqModal(); });
+  const qtyBox=$("#eqModalQtyChips"); qtyBox.innerHTML="";
+  for(let i=1;i<=MAX_QTY;i++){
+    const b=document.createElement("button");
+    b.type="button"; b.textContent=i;
+    b.className="diary-qty-chip"+(i===st.quantity?" active":"");
+    b.onclick=()=>{ st.quantity=i; renderEqModal(); };
+    qtyBox.appendChild(b);
+  }
+  $("#eqModalOwnerWrap").hidden = st.type!=="crane";
+  if(st.type==="crane"){
+    const box=$("#eqModalOwnerChips"); box.innerHTML="";
+    for(const [v,he] of CRANE_OWNERS){
+      const b=document.createElement("button");
+      b.type="button"; b.textContent=he;
+      b.className="diary-qty-chip diary-owner-chip"+(v===st.owner?" active":"");
+      b.onclick=()=>{ st.owner=v; $("#eqModalError").textContent=""; renderEqModal(); };
+      box.appendChild(b);
+    }
+  }
+}
+function openEquipmentModal({type, location="station", quantity=1, owner="", editingRow=null}){
+  eqModalState = {type, location, quantity, owner, editingRow};
+  $("#eqModalError").textContent="";
+  renderEqModal();
+  $("#equipmentModal").hidden=false;
+  syncModalLock();
+  $(".diary-modal-sheet", $("#equipmentModal")).focus();
+}
+function closeEquipmentModal(){
+  $("#equipmentModal").hidden=true;
+  eqModalState=null;
+  syncModalLock();
+  recalc();
+}
+function saveEquipmentModal(){
+  const st=eqModalState; if(!st) return;
+  if(st.type==="crane" && !st.owner){
+    $("#eqModalError").textContent="למנוף חובה לבחור מי הזמין אותו — CSCEC או אלקטרה.";
+    return;
+  }
+  // No duplicates: same type+location updates the existing row.
+  const clash=$$("#equipment .equipmentRow").find(r=>
+    r!==st.editingRow && $(".eqType",r).value===st.type && $(".eqLoc",r).value===st.location);
+  let row;
+  if(clash){
+    if(st.editingRow) st.editingRow.remove();
+    row=clash;
+  }else if(st.editingRow){
+    row=st.editingRow;
+  }else{
+    row=addEquipmentRow(st.type, st.location, st.quantity, st.owner);
+  }
+  $(".eqLoc",row).value=st.location;
+  row.dataset.quantity=st.quantity;
+  row.dataset.owner=st.type==="crane"?st.owner:"";
+  row.classList.remove("diary-invalid");
+  renderEquipmentRow(row);
+  closeEquipmentModal();
+  row.classList.add("diary-flash");
+  setTimeout(()=>row.classList.remove("diary-flash"),900);
 }
 function renderEquipmentQuick(){
   const box=$("#equipmentQuick"); if(!box || box.children.length) return;
@@ -334,21 +551,22 @@ function renderEquipmentQuick(){
     b.type="button"; b.className="diary-equipment-quick-btn eq-color-"+i;
     b.innerHTML=`<span aria-hidden="true">${EQUIPMENT_ICONS[v]||"🚜"}</span> ${he}`;
     b.onclick=()=>{
-      // Pressing a type that already has a row at the station does not
-      // add a duplicate — it jumps to that row to pick the quantity.
-      const existing = $$("#equipment .equipmentRow").find(r=>$(".eqType",r).value===v && $(".eqLoc",r).value==="station");
-      const row = existing || addEquipmentRow(v,"station");
-      row.scrollIntoView({behavior:"smooth", block:"center"});
-      row.classList.add("diary-flash");
-      setTimeout(()=>row.classList.remove("diary-flash"), 900);
-      recalc();
+      // Open the modal; prefill from an existing station row of this
+      // type if there is one (saving updates it, no duplicate).
+      const existing=$$("#equipment .equipmentRow").find(r=>
+        $(".eqType",r).value===v && $(".eqLoc",r).value==="station");
+      openEquipmentModal(existing ? {
+        type:v, location:"station",
+        quantity:parseInt(existing.dataset.quantity||"1",10)||1,
+        owner:existing.dataset.owner||""
+      } : {type:v});
     };
     box.appendChild(b);
   });
 }
 
 function readForm(){
-  const entries = $$("#entries .entryRow").map(readEntry).filter(e=>e.count>0);
+  const entries = $$("#entries .entryRow, #entryModalSlot .entryRow").map(readEntry).filter(e=>e.count>0);
   // Group by contractor for the message / history / CSV (legacy shape).
   const byContractor = new Map();
   for(const e of entries){
@@ -377,6 +595,8 @@ function recalc(){
   if($("#summaryInspectors")) $("#summaryInspectors").textContent = inspectors;
   if($("#summaryEquipment")) $("#summaryEquipment").textContent =
     (d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
+  if($("#entriesEmpty")) $("#entriesEmpty").hidden = $$("#entries .entryRow").length>0;
+  if($("#equipmentEmpty")) $("#equipmentEmpty").hidden = $$("#equipment .equipmentRow").length>0;
   const msg = buildMessage(d);
   $("#message").textContent = msg;
   $("#waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
@@ -420,7 +640,9 @@ function validate(d){
   const craneRow = $$("#equipment .equipmentRow").find(r=>$(".eqType",r).value==="crane" && !r.dataset.owner);
   if(craneRow){
     craneRow.classList.add("diary-invalid");
-    craneRow.scrollIntoView({behavior:"smooth", block:"center"});
+    openEquipmentModal({type:"crane", location:$(".eqLoc",craneRow).value,
+      quantity:parseInt(craneRow.dataset.quantity||"1",10)||1,
+      owner:"", editingRow:craneRow});
     return "למנוף חובה לבחור מי הזמין אותו — CSCEC או אלקטרה.";
   }
   if(!inspectors){
@@ -489,7 +711,6 @@ async function showApp(){
   renderEquipmentQuick();
   if(!session) return;
   $("#who").textContent = `${session.name} · ${session.role==="main"?"משתמש ראשי":"משתמש משני"}`;
-  if(!$("#entries").children.length) addEntry();
   $("#date").value ||= todayISO();
   recalc();
   if(session.role === "main"){ try{ await loadDiaries(); }catch(e){ $("#formError").textContent = e.message; } }
@@ -500,27 +721,31 @@ $("#switchBtn").onclick = () => { session = null; setSession("diary", null); sho
 $("#refreshBtn").onclick = () => session?.role==="main" ? loadDiaries() : recalc();
 $("#inspPlus").onclick = () => { inspectors++; $("#inspectorsCard").classList.remove("diary-invalid"); recalc(); };
 $("#inspMinus").onclick = () => { inspectors = Math.max(0, inspectors-1); recalc(); };
-$("#addEntryBtn").onclick = () => {
-  // New row copies the previous row (same location/action/contractor)
-  // and advances the section by one — usually only the count is left.
-  const rows = $$("#entries .entryRow");
-  const last = rows[rows.length-1];
-  if(last){
-    const prev = readEntry(last);
-    const max = SECTIONS[prev.area];
-    const n = parseInt(prev.section,10);
-    addEntry({place:prev.place, area:prev.area, action:prev.action,
-      contractor:prev.contractor, contractorManual:last.dataset.contractorManual==="1",
-      section: max && n ? String(Math.min(max, n+1)) : prev.section});
-  } else addEntry();
-  recalc();
-};
+$("#addEntryBtn").onclick = () => openEntryModal(createNextEntry(), true);
+$("#entryModalSave").onclick = () => saveEntryModal(false);
+$("#entryModalSaveMore").onclick = () => saveEntryModal(true);
+$("#entryModalCancel").onclick = cancelEntryModal;
+$("#entryModalClose").onclick = cancelEntryModal;
+$("#entryModal").addEventListener("click", ev => {
+  if(ev.target === $("#entryModal")) cancelEntryModal();
+});
+$("#eqModalSave").onclick = saveEquipmentModal;
+$("#eqModalCancel").onclick = closeEquipmentModal;
+$("#eqModalClose").onclick = closeEquipmentModal;
+$("#equipmentModal").addEventListener("click", ev => {
+  if(ev.target === $("#equipmentModal")) closeEquipmentModal();
+});
+document.addEventListener("keydown", ev => {
+  if(ev.key !== "Escape") return;
+  if(!$("#equipmentModal").hidden) closeEquipmentModal();
+  else if(!$("#entryModal").hidden) cancelEntryModal();
+});
 $("#addContractorBtn").onclick = () => {
   const name = $("#extraName").value.trim(); if(!name) return;
   name = normalizeContractor(name);
   if(!CONTRACTORS.includes(name) && !extraContractors.includes(name)) extraContractors.push(name);
   // Refresh every entry's contractor chips, keeping current choices.
-  $$("#entries .entryRow").forEach(row=> row._renderContractor && row._renderContractor());
+  $$("#entries .entryRow, #entryModalSlot .entryRow").forEach(row=> row._renderContractor && row._renderContractor());
   $("#extraName").value=""; recalc();
 };
 $("#diaryForm").addEventListener("input", recalc);
