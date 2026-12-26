@@ -18,8 +18,9 @@ const PLACES = [
 const AREAS = {
   station: [
     ["concourse", "קונקורס", "Concourse"],
+    ["base_slab", "Base Slab", "Base Slab"],
     ["platform", "פלטפורם", "Platform"],
-    ["sidewall", "קיר צד", "Side Wall"],
+    ["sidewall", "קירות צד", "Side Walls"],
     ["top_of_box", "Top of Box", "Top of Box"],
     ["columns", "עמודים", "Columns"],
     ["blast_room", "חדר פיצוץ", "Blast Room"],
@@ -36,7 +37,7 @@ const AREAS = {
   other: [["other", "אחר", "Other"]]
 };
 // Sections per area; areas not listed have no numbered section.
-const SECTIONS = { concourse: 7, platform: 7, sidewall: 12 };
+const SECTIONS = { concourse: 7, base_slab: 7, platform: 7, sidewall: 12 };
 const ACTIONS = [
   ["rebar", "ברזל", "Rebar"],
   ["formwork", "טפסנות", "Formwork"],
@@ -61,22 +62,10 @@ const INFRA1 = "CSCEC אינפרא 1";
 // Old saved/preset names -> current contractor names.
 const CONTRACTOR_ALIASES = {"אינפרא 1": INFRA1, "אינפרא 2": DEFAULT_CONTRACTOR, "CSCEC": DEFAULT_CONTRACTOR};
 function normalizeContractor(name){ return CONTRACTOR_ALIASES[name] || name; }
-// Combined place+area in ONE tap (shorter: no separate place then area
-// steps). value = "place|area"; entrances then show their own area chips.
-const LOCATION_CHIPS = [
-  ["station|concourse", "קונקורס"],
-  ["station|platform", "פלטפורם"],
-  ["station|sidewall", "קיר צד"],
-  ["station|top_of_box", "Top of Box"],
-  ["station|columns", "עמודים"],
-  ["station|blast_room", "חדר פיצוץ"],
-  ["station|north_stair", "מדרגות צפוני"],
-  ["station|south_stair", "מדרגות דרומי"],
-  ["entranceA|base_slab", "כניסה A לסקוב"],
-  ["entranceB|base_slab", "כניסה B טוסקניני"],
-  ["entranceC|base_slab", "כניסה C קפלן"],
-  ["other|other", "אחר"]
-];
+// Location like QA, two levels (not flattened): first the place —
+// תחנה (Box) / כניסה A לסקוב / B טוסקניני / C קפלן — then the area
+// inside it. Station: קונקורס / Base Slab / פלטפורם / קירות צד ...
+// with sections. Entrance: Base Slab / קירות פנים / אלמנטי בטון.
 
 const EQUIPMENT = [
   ["forklift","מלגזה","Forklift"],["crane","מנוף","Crane"],["backhoe","מחפרון","Backhoe loader"],
@@ -159,16 +148,18 @@ function addEntry(preset = {}){
           </div>
           <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden>
         </div></div>
-      <div class="diary-step"><label>2 · מיקום</label>
-        <input type="hidden" class="place" value="station"><input type="hidden" class="area" value="concourse">
-        <div class="diary-chips locationChips" role="group" aria-label="מיקום"></div>
-        <div class="diary-chips entranceAreaChips" role="group" aria-label="אזור בכניסה" hidden></div>
-        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden>
+      <div class="diary-step"><label>2 · תחנה / כניסה</label>
+        <input type="hidden" class="place" value="station">
+        <div class="diary-chips placeChips" role="group" aria-label="תחנה או כניסה"></div>
+        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step"><label>3 · אזור</label>
+        <input type="hidden" class="area" value="concourse">
+        <div class="diary-chips areaChips" role="group" aria-label="אזור"></div>
         <input class="areaOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step sectionStep"><label>3 · מקטע</label>
+      <div class="diary-step sectionStep"><label class="sectionLabel">4 · מקטע</label>
         <input type="hidden" class="section" value="1"><div class="diary-chips diary-chips-small sectionChips" role="group" aria-label="מקטע"></div>
         <input class="sectionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
-      <div class="diary-step"><label>4 · פעולה</label>
+      <div class="diary-step"><label class="actionLabel">5 · פעולה</label>
         <input type="hidden" class="action" value="rebar"><div class="diary-chips actionChips" role="group" aria-label="פעולה"></div>
         <input class="actionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
     </div>
@@ -184,30 +175,24 @@ function addEntry(preset = {}){
   const place = $(".place", row), area = $(".area", row), section = $(".section", row),
         action = $(".action", row), contractor = $(".contractor", row);
 
-  function locationValue(){
-    if(place.value.startsWith("entrance")) return place.value + "|base_slab";
-    return place.value + "|" + area.value;
-  }
   function renderLocation(){
-    renderChips($(".locationChips",row), LOCATION_CHIPS, locationValue(), v=>{
-      const [pl,ar] = v.split("|");
-      // Switching entrance keeps the chosen entrance area; entering an
-      // entrance from the station starts at Base Slab.
-      const keepEntranceArea = pl.startsWith("entrance") && place.value.startsWith("entrance")
+    // Level 1: place. Switching place resets the area to that
+    // place's first area (station -> קונקורס, entrance -> Base Slab),
+    // unless switching between entrances, which keeps the area.
+    renderChips($(".placeChips",row), PLACES.map(([v,he])=>[v,he]), place.value, v=>{
+      const keepEntranceArea = v.startsWith("entrance") && place.value.startsWith("entrance")
         && AREAS.entrance.some(([x])=>x===area.value);
-      place.value = pl;
-      area.value = keepEntranceArea ? area.value : ar;
+      place.value = v;
+      if(!keepEntranceArea) area.value = areasFor(v)[0][0];
       renderLocation(); fillSections(); recalc();
     });
-    const isEntrance = place.value.startsWith("entrance");
-    const box = $(".entranceAreaChips",row);
-    box.hidden = !isEntrance;
-    if(isEntrance){
-      if(!AREAS.entrance.some(([x])=>x===area.value)) area.value = "base_slab";
-      renderChips(box, AREAS.entrance.map(([v,he])=>[v,he]), area.value, v=>{
-        area.value=v; renderLocation(); fillSections(); recalc();
-      });
-    }
+    // Level 2: area inside the chosen place (station areas differ
+    // from entrance areas, exactly like QA).
+    if(!areasFor(place.value).some(([x])=>x===area.value)) area.value = areasFor(place.value)[0][0];
+    renderChips($(".areaChips",row), areasFor(place.value).map(([v,he])=>[v,he]), area.value, v=>{
+      area.value=v; renderLocation(); fillSections(); recalc();
+    });
+    syncOthers();
   }
   function fillSections(){
     const max = SECTIONS[area.value];
@@ -223,6 +208,8 @@ function addEntry(preset = {}){
     // No numbered section here (entrance / columns / stairs...):
     // hide the whole step instead of showing "ללא מקטע".
     $(".sectionStep",row).hidden = !max && section.value !== "other";
+    $(".sectionLabel",row).textContent = area.value==="sidewall" ? "4 · קיר" : "4 · מקטע";
+    $(".actionLabel",row).textContent = $(".sectionStep",row).hidden ? "4 · פעולה" : "5 · פעולה";
     syncOthers();
   }
   function renderAction(){
@@ -413,8 +400,8 @@ function readEntry(row){
   const placeEn = place==="other" ? (manual(".placeOther")||"Other") : labelOf(PLACES, place, false);
   const areaHe = area==="other" ? (manual(".areaOther")||"אחר") : labelOf(areasFor(place), area, true);
   const areaEn = area==="other" ? (manual(".areaOther")||"Other") : labelOf(areasFor(place), area, false);
-  const sectionHe = section==="other" ? (manual(".sectionOther")||"אחר") : (section ? `מקטע ${section}` : "");
-  const sectionEn = section==="other" ? (manual(".sectionOther")||"Other") : (section ? `Section ${section}` : "");
+  const sectionHe = section==="other" ? (manual(".sectionOther")||"אחר") : (section ? `${area==="sidewall"?"קיר":"מקטע"} ${section}` : "");
+  const sectionEn = section==="other" ? (manual(".sectionOther")||"Other") : (section ? `${area==="sidewall"?"Wall":"Section"} ${section}` : "");
   const actionHe = action==="other" ? (manual(".actionOther")||"אחר") : labelOf(ACTIONS, action, true);
   const actionEn = action==="other" ? (manual(".actionOther")||"Other") : labelOf(ACTIONS, action, false);
   const contractor = contractorSel==="other" ? (manual(".contractorOther")||"אחר") : contractorSel;
