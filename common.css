@@ -256,3 +256,5 @@ input,select,textarea{min-height:52px;font-size:17px}
 body{background:linear-gradient(160deg,#dbeafe,#fef9c3 55%,#e0f2fe)}
 .card,.qa-card,.qa-login-card{background:rgba(255,255,255,.72);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.7);box-shadow:0 12px 32px rgba(11,61,102,.14);border-radius:24px}
 button{border-radius:999px}
+body{background:linear-gradient(160deg,#e0f2fe,#ccfbf1 50%,#fef9c3)}
+button{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.8)}
