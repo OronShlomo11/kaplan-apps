@@ -258,3 +258,19 @@ body{background:linear-gradient(160deg,#dbeafe,#fef9c3 55%,#e0f2fe)}
 button{border-radius:999px}
 body{background:linear-gradient(160deg,#e0f2fe,#ccfbf1 50%,#fef9c3)}
 button{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.8)}
+
+/* ===== Diary cascade entries + equipment quantity (v201) ===== */
+.diary-entry{border-top:1px solid #d9e3ec;padding:16px 0}
+.diary-entry:first-child{border-top:0;padding-top:4px}
+.diary-cascade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.diary-step label{margin-top:0;font-weight:800;color:#0b3d66}
+.diary-step select{background:#fff}
+.diary-other-input{margin-top:8px;background:#fff8e1!important;border-color:#f5b301!important}
+.diary-qty-chips{display:flex;gap:6px;flex-wrap:wrap}
+.diary-qty-chip{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:#e8eff5;color:#0b3d66;font-size:17px;font-weight:800;box-shadow:none;flex:0 0 auto}
+.diary-qty-chip.active{background:#f5b301;color:#1a1400;box-shadow:0 6px 16px rgba(245,179,1,.4)}
+.diary-owner-chip{width:auto;border-radius:999px;padding:0 18px}
+.diary-eq-qty-wrap,.diary-eq-owner-wrap{grid-column:1/-1}
+.diary-invalid{outline:3px solid #c62828!important;outline-offset:2px}
+.diary-flash{outline:3px solid #f5b301;outline-offset:2px;transition:outline-color .3s}
+@media (max-width:520px){.diary-cascade{grid-template-columns:1fr}}

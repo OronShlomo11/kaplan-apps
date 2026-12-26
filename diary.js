@@ -5,57 +5,86 @@ const DIARY_CODES = {
   main: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
   secondary: "0ffe1abd1a08215353c233d6e009613e95eec4253832a761af28ff37ac5a150c"
 };
-const PRESET = ["CSCEC", "אלקו", "M&E", "אלקטרה", "חמזה א״ט", "אינפרא 1"];
-// Location hierarchy, same as QA app: Station (Box) / Entrances A/B/C.
-const LOCATION_GROUPS = [
-  {labelHe:"תחנה (Box)", labelEn:"Station (Box)", options:[
-    ["station_platform","פלטפורם","Platform"],
-    ...[1,2,3,4,5,6,7].map(n=>[`station_concourse_${n}`,`קונקורס מקטע ${n}`,`Concourse Section ${n}`]),
-    ["station_top_of_box","Top of Box","Top of Box"],
-    ...[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[`station_sidewall_${n}`,`קיר צד ${n}`,`Side Wall ${n}`]),
-    ["station_columns","עמודים","Columns"],
-    ["station_blast_room","חדר פיצוץ","Blast Room"],
-    ["station_north_stair","חדר מדרגות צפוני","North Stair Room"],
-    ["station_south_stair","חדר מדרגות דרומי","South Stair Room"]
-  ]},
-  ...[["A","כניסה A לסקוב","Entrance A Laskov"],["B","כניסה B טוסקניני","Entrance B Toscanini"],["C","כניסה C קפלן","Entrance C Kaplan"]]
-    .map(([letter,labelHe,labelEn])=>({labelHe, labelEn, options:[
-      [`entrance${letter}_base_slab`,"Base Slab","Base Slab"],
-      [`entrance${letter}_inner_walls`,"קירות פנים","Inner Walls"],
-      [`entrance${letter}_concrete_elements`,"אלמנטי בטון","Concrete Elements"],
-      [`entrance${letter}_other`,"אחר","Other"]
-    ]}))
+
+// ===== Cascade: place -> area -> section -> action -> contractor =====
+// Every level has "אחר" which opens a manual free-text input.
+const PLACES = [
+  ["station", "תחנה (Box)", "Station (Box)"],
+  ["entranceA", "כניסה A לסקוב", "Entrance A Laskov"],
+  ["entranceB", "כניסה B טוסקניני", "Entrance B Toscanini"],
+  ["entranceC", "כניסה C קפלן", "Entrance C Kaplan"],
+  ["other", "אחר", "Other"]
 ];
-// Flat list with full labels (area · element) for messages / CSV.
-const LOCATIONS = LOCATION_GROUPS.flatMap(g=>g.options.map(([v,he,en])=>[v,`${g.labelHe} · ${he}`,`${g.labelEn} · ${en}`]));
-// Legacy location values from diaries saved before the hierarchy.
-const LEGACY_LOCATIONS = {
-  A:["כניסה A לסקוב","Entrance A Laskov"], B:["כניסה B טוסקניני","Entrance B Toscanini"],
-  C:["כניסה C קפלן","Entrance C Kaplan"], concourse:["קונקורס","Concourse"],
-  platform:["פלטפורם","Platform"], station:["תחנה (Box)","Station (Box)"], other:["אחר","Other"]
+const AREAS = {
+  station: [
+    ["concourse", "קונקורס", "Concourse"],
+    ["platform", "פלטפורם", "Platform"],
+    ["sidewall", "קיר צד", "Side Wall"],
+    ["top_of_box", "Top of Box", "Top of Box"],
+    ["columns", "עמודים", "Columns"],
+    ["blast_room", "חדר פיצוץ", "Blast Room"],
+    ["north_stair", "חדר מדרגות צפוני", "North Stair Room"],
+    ["south_stair", "חדר מדרגות דרומי", "South Stair Room"],
+    ["other", "אחר", "Other"]
+  ],
+  entrance: [
+    ["base_slab", "Base Slab", "Base Slab"],
+    ["inner_walls", "קירות פנים", "Inner Walls"],
+    ["concrete_elements", "אלמנטי בטון", "Concrete Elements"],
+    ["other", "אחר", "Other"]
+  ],
+  other: [["other", "אחר", "Other"]]
 };
-function locationLabel(value, he=true){
-  const loc = LOCATIONS.find(([v])=>v===value);
-  if(loc) return he ? loc[1] : loc[2];
-  const legacy = LEGACY_LOCATIONS[value];
-  if(legacy) return he ? legacy[0] : legacy[1];
-  return value || "";
-}
-function locationOptionsHtml(selected){
-  return LOCATION_GROUPS.map(g=>
-    `<optgroup label="${esc(g.labelHe)}">${g.options.map(([v,he])=>`<option value="${v}" ${v===selected?"selected":""}>${he}</option>`).join("")}</optgroup>`
-  ).join("");
-}
+// Sections per area; areas not listed have no numbered section.
+const SECTIONS = { concourse: 7, platform: 7, sidewall: 12 };
+const ACTIONS = [
+  ["rebar", "ברזל", "Rebar"],
+  ["formwork", "טפסנות", "Formwork"],
+  ["casting", "יציקה", "Casting"],
+  ["waterproofing", "איטום", "Waterproofing"],
+  ["slurry_repair", "תיקון סלארי", "Slurry repair"],
+  ["slurry_wall_repair", "תיקון קיר סלארי", "Slurry wall repair"],
+  ["cleaning", "ניקיון", "Cleaning"],
+  ["electrical", "חשמל", "Electrical"],
+  ["plumbing", "אינסטלציה", "Plumbing"],
+  ["general_workers", "פועלים יומיים כלליים", "General daily workers"],
+  ["other", "אחר", "Other"]
+];
+// These actions are Infra 1's responsibility; everything else defaults
+// to Infra 2. The user can still override the contractor manually.
+const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_repair"]);
+const CONTRACTORS = ["CSCEC", "אלקו", "M&E", "אלקטרה", "חמזה א״ט", "אינפרא 1", "אינפרא 2"];
+const DEFAULT_CONTRACTOR = "אינפרא 2";
+const INFRA1 = "אינפרא 1";
+
 const EQUIPMENT = [
   ["forklift","מלגזה","Forklift"],["crane","מנוף","Crane"],["backhoe","מחפרון","Backhoe loader"],
   ["excavator","באגר","Excavator"],["truck_crane","משאית מנוף","Truck crane"],["lift","במת הרמה","Aerial lift"],["concrete_pump","משאבת בטון","Concrete pump"]
 ];
+const EQUIPMENT_ICONS = {forklift:"🏗️",crane:"🏗️",backhoe:"🚜",excavator:"⛏️",truck_crane:"🚛",lift:"🪜",concrete_pump:"🚚"};
 const EQUIPMENT_LOCATIONS = [["station","תחנה","Station"],["A","כניסה A לסקוב","Entrance A Laskov"],["B","כניסה B טוסקניני","Entrance B Toscanini"],["C","כניסה C קפלן","Entrance C Kaplan"]];
+const CRANE_OWNERS = [["CSCEC","CSCEC"],["אלקטרה","אלקטרה"]]; // מי הזמין את המנוף
+const MAX_QTY = 6;
+
 let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [];
-const contractorNames = [...PRESET];
+const extraContractors = [];
 
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
+function labelOf(list, value, he=true){
+  const item = list.find(([v])=>v===value);
+  return item ? (he ? item[1] : item[2]) : (value || "");
+}
+function areasFor(place){
+  if(place === "station") return AREAS.station;
+  if(place.startsWith("entrance")) return AREAS.entrance;
+  return AREAS.other;
+}
+function contractorOptions(selected){
+  const names = [...CONTRACTORS, ...extraContractors];
+  return names.map(n=>`<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("")
+    + `<option value="other" ${selected==="other"?"selected":""}>אחר</option>`;
+}
 
 async function login(){
   const name = $("#loginName").value.trim();
@@ -70,53 +99,168 @@ async function login(){
   showApp();
 }
 
-function contractorCard(name){
-  const wrap = document.createElement("section");
-  wrap.className = "diary-card diary-contractor"; wrap.dataset.contractor = name;
-  wrap.innerHTML = `<div class="diary-contractor-head"><h3>${esc(name)}</h3><span class="diary-contractor-total"><span class="cTotal">0</span> פועלים</span></div><div class="rows"></div>
-    <button type="button" class="diary-secondary-btn diary-wide addRow">＋ הוסף מיקום / עבודה</button>`;
-  const addRow = (loc="station_concourse_1", work="", count="") => {
-    const row = document.createElement("div"); row.className = "diary-detail-row detailRow";
-    row.innerHTML = `
-      <div class="diary-detail-grid">
-        <div><label>מיקום</label><select class="loc">${locationOptionsHtml(loc)}</select></div>
-        <div><label>עבודה</label><input class="work" value="${esc(work)}" placeholder="${name==="חמזה א״ט" ? "פועלים יומיים כלליים" : "לדוגמה: ברזל / תבניות"}"></div>
-      </div>
-      <div class="diary-detail-foot">
-        <span class="diary-count-label">פועלים</span>
-        <span class="diary-stepper">
-          <button type="button" class="diary-round-btn countMinus" aria-label="הפחת פועל">−</button>
-          <input class="count diary-count-input" type="number" min="0" step="1" inputmode="numeric" value="${esc(count)}" aria-label="מספר פועלים">
-          <button type="button" class="diary-round-btn diary-round-plus countPlus" aria-label="הוסף פועל">+</button>
-        </span>
-        <button type="button" class="diary-remove-btn removeRow">מחק</button>
-      </div>`;
-    const countInput = row.querySelector(".count");
-    row.querySelector(".countPlus").onclick = () => { countInput.value = (parseInt(countInput.value||"0",10)||0)+1; recalc(); };
-    row.querySelector(".countMinus").onclick = () => { countInput.value = Math.max(0,(parseInt(countInput.value||"0",10)||0)-1); recalc(); };
-    row.querySelector(".removeRow").onclick = () => { row.remove(); recalc(); };
-    row.addEventListener("input", recalc);
-    row.addEventListener("change", recalc);
-    wrap.querySelector(".rows").appendChild(row);
-  };
-  wrap.querySelector(".addRow").onclick = () => addRow();
-  addRow("station_concourse_1", name === "חמזה א״ט" ? "פועלים יומיים כלליים" : "");
-  return wrap;
+// One cascade entry row.
+function addEntry(preset = {}){
+  const row = document.createElement("div");
+  row.className = "diary-entry entryRow";
+  row.innerHTML = `
+    <div class="diary-cascade">
+      <div class="diary-step"><label>1 · תחנה / כניסה</label>
+        <select class="place">${PLACES.map(([v,he])=>`<option value="${v}">${he}</option>`).join("")}</select>
+        <input class="placeOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step"><label>2 · אזור</label>
+        <select class="area"></select>
+        <input class="areaOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step"><label>3 · מקטע</label>
+        <select class="section"></select>
+        <input class="sectionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step"><label>4 · פעולה</label>
+        <select class="action">${ACTIONS.map(([v,he])=>`<option value="${v}">${he}</option>`).join("")}</select>
+        <input class="actionOther diary-other-input" placeholder="כתוב ידנית" hidden></div>
+      <div class="diary-step"><label>5 · קבלן</label>
+        <select class="contractor">${contractorOptions(DEFAULT_CONTRACTOR)}</select>
+        <input class="contractorOther diary-other-input" placeholder="שם הקבלן" hidden></div>
+    </div>
+    <div class="diary-detail-foot">
+      <span class="diary-count-label">פועלים</span>
+      <span class="diary-stepper">
+        <button type="button" class="diary-round-btn countMinus" aria-label="הפחת פועל">−</button>
+        <input class="count diary-count-input" type="number" min="0" step="1" inputmode="numeric" value="${esc(preset.count ?? "")}" aria-label="מספר פועלים">
+        <button type="button" class="diary-round-btn diary-round-plus countPlus" aria-label="הוסף פועל">+</button>
+      </span>
+      <button type="button" class="diary-remove-btn removeEntry">מחק</button>
+    </div>`;
+  const place = $(".place", row), area = $(".area", row), section = $(".section", row),
+        action = $(".action", row), contractor = $(".contractor", row);
+
+  function fillAreas(){
+    const prev = area.value;
+    area.innerHTML = areasFor(place.value).map(([v,he])=>`<option value="${v}">${he}</option>`).join("");
+    if([...area.options].some(o=>o.value===prev)) area.value = prev;
+    fillSections();
+  }
+  function fillSections(){
+    const prev = section.value;
+    const max = SECTIONS[area.value];
+    if(max){
+      section.disabled = false;
+      section.innerHTML = Array.from({length:max},(_,i)=>`<option value="${i+1}">מקטע ${i+1}</option>`).join("")
+        + `<option value="other">אחר</option>`;
+      if([...section.options].some(o=>o.value===prev)) section.value = prev;
+    }else{
+      section.innerHTML = `<option value="">—</option><option value="other">אחר</option>`;
+      section.value = prev === "other" ? "other" : "";
+      section.disabled = false;
+    }
+    syncOthers();
+  }
+  function syncOthers(){
+    $(".placeOther", row).hidden = place.value !== "other";
+    $(".areaOther", row).hidden = area.value !== "other";
+    $(".sectionOther", row).hidden = section.value !== "other";
+    $(".actionOther", row).hidden = action.value !== "other";
+    $(".contractorOther", row).hidden = contractor.value !== "other";
+  }
+  // Default contractor: Infra 2, except waterproofing / slurry repairs
+  // which belong to Infra 1. A manual contractor choice wins afterwards.
+  function applyDefaultContractor(){
+    if(row.dataset.contractorManual === "1") return;
+    contractor.value = INFRA1_ACTIONS.has(action.value) ? INFRA1 : DEFAULT_CONTRACTOR;
+    syncOthers();
+  }
+  place.addEventListener("change", ()=>{ fillAreas(); recalc(); });
+  area.addEventListener("change", ()=>{ fillSections(); recalc(); });
+  section.addEventListener("change", ()=>{ syncOthers(); recalc(); });
+  action.addEventListener("change", ()=>{ applyDefaultContractor(); syncOthers(); recalc(); });
+  contractor.addEventListener("change", ()=>{ row.dataset.contractorManual = "1"; syncOthers(); recalc(); });
+
+  const countInput = $(".count", row);
+  $(".countPlus", row).onclick = () => { countInput.value = (parseInt(countInput.value||"0",10)||0)+1; recalc(); };
+  $(".countMinus", row).onclick = () => { countInput.value = Math.max(0,(parseInt(countInput.value||"0",10)||0)-1); recalc(); };
+  $(".removeEntry", row).onclick = () => { row.remove(); recalc(); };
+  row.addEventListener("input", recalc);
+
+  if(preset.place) place.value = preset.place;
+  fillAreas();
+  if(preset.area) area.value = preset.area;
+  fillSections();
+  if(preset.section) section.value = String(preset.section);
+  if(preset.action) action.value = preset.action;
+  applyDefaultContractor();
+  if(preset.contractor){ contractor.value = preset.contractor; row.dataset.contractorManual = "1"; }
+  syncOthers();
+  $("#entries").appendChild(row);
+  return row;
 }
 
-const EQUIPMENT_ICONS = {forklift:"🏗️",crane:"🏗️",backhoe:"🚜",excavator:"⛏️",truck_crane:"🚛",lift:"🪜",concrete_pump:"🚚"};
-function addEquipmentRow(type="forklift", location="station"){
+function readEntry(row){
+  const place = $(".place", row).value, area = $(".area", row).value,
+        section = $(".section", row).value, action = $(".action", row).value,
+        contractorSel = $(".contractor", row).value;
+  const manual = sel => $(sel, row).value.trim();
+  const placeHe = place==="other" ? (manual(".placeOther")||"אחר") : labelOf(PLACES, place, true);
+  const placeEn = place==="other" ? (manual(".placeOther")||"Other") : labelOf(PLACES, place, false);
+  const areaHe = area==="other" ? (manual(".areaOther")||"אחר") : labelOf(areasFor(place), area, true);
+  const areaEn = area==="other" ? (manual(".areaOther")||"Other") : labelOf(areasFor(place), area, false);
+  const sectionHe = section==="other" ? (manual(".sectionOther")||"אחר") : (section ? `מקטע ${section}` : "");
+  const sectionEn = section==="other" ? (manual(".sectionOther")||"Other") : (section ? `Section ${section}` : "");
+  const actionHe = action==="other" ? (manual(".actionOther")||"אחר") : labelOf(ACTIONS, action, true);
+  const actionEn = action==="other" ? (manual(".actionOther")||"Other") : labelOf(ACTIONS, action, false);
+  const contractor = contractorSel==="other" ? (manual(".contractorOther")||"אחר") : contractorSel;
+  const locationHe = [placeHe, areaHe, sectionHe].filter(Boolean).join(" · ");
+  const locationEn = [placeEn, areaEn, sectionEn].filter(Boolean).join(" · ");
+  // Legacy-compatible location code, e.g. station_concourse_3.
+  const location = place==="station" && section && section!=="other" ? `station_${area}_${section}`
+    : place==="station" ? `station_${area}` : `${place}_${area}`;
+  return {
+    place, area, section, action, contractor,
+    placeLabel: placeHe, areaLabel: areaHe, sectionLabel: sectionHe,
+    location, locationLabel: locationHe, locationLabelEn: locationEn,
+    work: actionHe, workEn: actionEn,
+    count: Math.max(0, parseInt($(".count", row).value || "0", 10) || 0)
+  };
+}
+
+// ===== Equipment: one row per type+location, quantity chips 1-6 =====
+function addEquipmentRow(type="forklift", location="station", quantity=1, owner=""){
   const row=document.createElement("div"); row.className="diary-equipment-row equipmentRow";
   row.innerHTML=`<div class="diary-equipment-icon" aria-hidden="true">${EQUIPMENT_ICONS[type]||"🚜"}</div>
   <div class="diary-equipment-fields">
     <div><label>סוג ציוד</label><select class="eqType">${EQUIPMENT.map(([v,he])=>`<option value="${v}" ${v===type?"selected":""}>${he}</option>`).join("")}</select></div>
     <div><label>מיקום</label><select class="eqLoc">${EQUIPMENT_LOCATIONS.map(([v,he])=>`<option value="${v}" ${v===location?"selected":""}>${he}</option>`).join("")}</select></div>
+    <div class="diary-eq-qty-wrap"><label>כמות</label>
+      <div class="diary-qty-chips" role="group" aria-label="כמות">
+        ${Array.from({length:MAX_QTY},(_,i)=>`<button type="button" class="diary-qty-chip${i+1===quantity?" active":""}" data-qty="${i+1}">${i+1}</button>`).join("")}
+      </div></div>
+    <div class="diary-eq-owner-wrap" ${type==="crane"?"":"hidden"}><label>מי הזמין את המנוף? *</label>
+      <div class="diary-qty-chips diary-owner-chips" role="group" aria-label="מזמין המנוף">
+        ${CRANE_OWNERS.map(([v,he])=>`<button type="button" class="diary-qty-chip diary-owner-chip${v===owner?" active":""}" data-owner="${esc(v)}">${he}</button>`).join("")}
+      </div></div>
   </div>
   <button type="button" class="diary-remove-btn removeEquipment">מחק</button>`;
-  row.querySelector(".eqType").addEventListener("change",e=>{ row.querySelector(".diary-equipment-icon").textContent=EQUIPMENT_ICONS[e.target.value]||"🚜"; });
-  row.querySelector(".removeEquipment").onclick=()=>{row.remove();recalc();};
+  row.dataset.quantity = quantity;
+  row.dataset.owner = owner;
+  $(".eqType",row).addEventListener("change",e=>{
+    $(".diary-equipment-icon",row).textContent=EQUIPMENT_ICONS[e.target.value]||"🚜";
+    $(".diary-eq-owner-wrap",row).hidden = e.target.value!=="crane";
+    if(e.target.value!=="crane") row.dataset.owner="";
+    recalc();
+  });
+  $$(".diary-qty-chip[data-qty]",row).forEach(b=> b.onclick=()=>{
+    row.dataset.quantity=b.dataset.qty;
+    $$(".diary-qty-chip[data-qty]",row).forEach(x=>x.classList.toggle("active",x===b));
+    recalc();
+  });
+  $$(".diary-owner-chip",row).forEach(b=> b.onclick=()=>{
+    row.dataset.owner=b.dataset.owner;
+    $$(".diary-owner-chip",row).forEach(x=>x.classList.toggle("active",x===b));
+    row.classList.remove("diary-invalid");
+    recalc();
+  });
+  $(".removeEquipment",row).onclick=()=>{row.remove();recalc();};
   row.addEventListener("input",recalc); row.addEventListener("change",recalc);
   $("#equipment").appendChild(row);
+  return row;
 }
 function renderEquipmentQuick(){
   const box=$("#equipmentQuick"); if(!box || box.children.length) return;
@@ -124,35 +268,50 @@ function renderEquipmentQuick(){
     const b=document.createElement("button");
     b.type="button"; b.className="diary-equipment-quick-btn eq-color-"+i;
     b.innerHTML=`<span aria-hidden="true">${EQUIPMENT_ICONS[v]||"🚜"}</span> ${he}`;
-    b.onclick=()=>{ addEquipmentRow(v,"station"); recalc(); };
+    b.onclick=()=>{
+      // Pressing a type that already has a row at the station does not
+      // add a duplicate — it jumps to that row to pick the quantity.
+      const existing = $$("#equipment .equipmentRow").find(r=>$(".eqType",r).value===v && $(".eqLoc",r).value==="station");
+      const row = existing || addEquipmentRow(v,"station");
+      row.scrollIntoView({behavior:"smooth", block:"center"});
+      row.classList.add("diary-flash");
+      setTimeout(()=>row.classList.remove("diary-flash"), 900);
+      recalc();
+    };
     box.appendChild(b);
   });
 }
+
 function readForm(){
-  const contractors = $$("#contractors [data-contractor]").map(card => {
-    const details = $$(".detailRow", card).map(row => ({
-      location: $(".loc", row).value,
-      work: $(".work", row).value.trim(),
-      count: Math.max(0, parseInt($(".count", row).value || "0", 10) || 0)
-    })).filter(d => d.count > 0 || d.work);
-    return {name: card.dataset.contractor, details, total: details.reduce((s,d)=>s+d.count,0)};
-  });
-  const equipment = $$("#equipment .equipmentRow").map(row=>({type:$(".eqType",row).value, location:$(".eqLoc",row).value}));
+  const entries = $$("#entries .entryRow").map(readEntry).filter(e=>e.count>0);
+  // Group by contractor for the message / history / CSV (legacy shape).
+  const byContractor = new Map();
+  for(const e of entries){
+    if(!byContractor.has(e.contractor)) byContractor.set(e.contractor, {name:e.contractor, details:[], total:0});
+    const c = byContractor.get(e.contractor);
+    c.details.push(e); c.total += e.count;
+  }
+  const contractors = [...byContractor.values()];
+  const equipment = $$("#equipment .equipmentRow").map(row=>({
+    type:$(".eqType",row).value, location:$(".eqLoc",row).value,
+    quantity: Math.min(MAX_QTY, Math.max(1, parseInt(row.dataset.quantity||"1",10)||1)),
+    ...( $(".eqType",row).value==="crane" ? {owner: row.dataset.owner||""} : {} )
+  }));
   return {
     date: $("#date").value, shift: $("#shift").value,
-    contractors, equipment, inspectors, notes: $("#notes").value.trim(),
-    total: contractors.reduce((s,c)=>s+c.total,0),
+    entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(),
+    total: entries.reduce((s,e)=>s+e.count,0),
     savedBy: session.name, savedAt: new Date().toISOString()
   };
 }
 
 function recalc(){
   const d = readForm();
-  $$("#contractors [data-contractor]").forEach((card,i)=> $(".cTotal",card).textContent = d.contractors[i].total);
   $("#grandTotal").textContent = d.total;
   $("#inspectors").textContent = inspectors;
   if($("#summaryInspectors")) $("#summaryInspectors").textContent = inspectors;
-  if($("#summaryEquipment")) $("#summaryEquipment").textContent = (d.equipment||[]).length;
+  if($("#summaryEquipment")) $("#summaryEquipment").textContent =
+    (d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
   const msg = buildMessage(d);
   $("#message").textContent = msg;
   $("#waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
@@ -160,13 +319,16 @@ function recalc(){
 
 function buildMessage(d){
   const he = lang === "he";
-  const lines = [he ? `יומן עבודה — תת״ק קפלן — ${fmtDate(d.date)} — ${shift}`
-                    : `Daily work log — Kaplan UGS — ${fmtDate(d.date)} — ${shift}`];
+  const shiftLabel = d.shift==="night" ? (he?"לילה":"Night shift") : (he?"בוקר":"Day shift");
+  const lines = [he ? `יומן עבודה — תת״ק קפלן — ${fmtDate(d.date)} — ${shiftLabel}`
+                    : `Daily work log — Kaplan UGS — ${fmtDate(d.date)} — ${shiftLabel}`];
   for(const c of d.contractors){
-    if(!c.total && !c.details.length) continue;
+    if(!c.total) continue;
     lines.push(`${c.name}: ${c.total}`);
     for(const det of c.details){
-      lines.push(`  • ${locationLabel(det.location, he)}${det.work?` — ${det.work}`:""}: ${det.count}`);
+      const loc = he ? (det.locationLabel||det.location) : (det.locationLabelEn||det.location);
+      const work = he ? det.work : (det.workEn||det.work);
+      lines.push(`  • ${loc}${work?` — ${work}`:""}: ${det.count}`);
     }
   }
   if(d.equipment?.length){
@@ -174,7 +336,9 @@ function buildMessage(d){
     for(const eq of d.equipment){
       const t=EQUIPMENT.find(([v])=>v===eq.type)||EQUIPMENT[0];
       const loc=EQUIPMENT_LOCATIONS.find(([v])=>v===eq.location)||EQUIPMENT_LOCATIONS[0];
-      lines.push(`  • ${he?t[1]:t[2]} — ${he?loc[1]:loc[2]}`);
+      const qty = eq.quantity && eq.quantity>1 ? ` ×${eq.quantity}` : "";
+      const owner = eq.owner ? (he?` (הזמין: ${eq.owner})`:` (ordered by: ${eq.owner})`) : "";
+      lines.push(`  • ${he?t[1]:t[2]}${qty} — ${he?loc[1]:loc[2]}${owner}`);
     }
   }
   lines.push(he ? `פקחי תנועה: ${d.inspectors}` : `Traffic inspectors: ${d.inspectors}`);
@@ -183,19 +347,45 @@ function buildMessage(d){
   return lines.join("\n");
 }
 
+// Mandatory fields: traffic inspectors, and crane owner when a crane
+// is listed. Returns an error string, or "" when valid.
+function validate(d){
+  if(!d.date) return "חסר תאריך.";
+  if(!d.entries.length) return "יש למלא לפחות שורת עבודה אחת עם מספר פועלים.";
+  const craneRow = $$("#equipment .equipmentRow").find(r=>$(".eqType",r).value==="crane" && !r.dataset.owner);
+  if(craneRow){
+    craneRow.classList.add("diary-invalid");
+    craneRow.scrollIntoView({behavior:"smooth", block:"center"});
+    return "למנוף חובה לבחור מי הזמין אותו — CSCEC או אלקטרה.";
+  }
+  if(!inspectors){
+    const card = $("#inspectorsCard");
+    card.classList.add("diary-invalid");
+    card.scrollIntoView({behavior:"smooth", block:"center"});
+    return "חובה למלא מספר פקחי תנועה.";
+  }
+  return "";
+}
+
 async function loadDiaries(){
   const rows = await Store.list("diary");
   diaries = rows.filter(r=>r.kind==="diary").map(r=>({id:r.id, ...r.payload}));
   renderHistory();
 }
 
+function equipmentLabel(eq){
+  const t=EQUIPMENT.find(([v])=>v===eq.type);
+  const loc=EQUIPMENT_LOCATIONS.find(([v])=>v===eq.location);
+  return (t?t[1]:eq.type) + (eq.quantity>1?` ×${eq.quantity}`:"")
+    + " — " + (loc?loc[1]:eq.location) + (eq.owner?` (הזמין: ${eq.owner})`:"");
+}
 function renderHistory(){
   if(session.role !== "main") return;
   $("#historyCard").hidden = false;
   $("#history").innerHTML = diaries.length ? diaries.map(d=>`
     <div class="diary-history-item"><strong>${fmtDate(d.date)}</strong> · ${esc(d.savedBy||"")} · סה״כ ${d.total||0} פועלים · ${d.inspectors||0} פקחים
     <div class="muted small">${(d.contractors||[]).filter(c=>c.total).map(c=>`${esc(c.name)}: ${c.total}`).join(" · ")}</div>
-    ${d.equipment?.length?`<div class="muted small">ציוד: ${d.equipment.map(eq=>{const t=EQUIPMENT.find(([v])=>v===eq.type);const loc=EQUIPMENT_LOCATIONS.find(([v])=>v===eq.location);return esc((t?t[1]:eq.type)+" — "+(loc?loc[1]:eq.location));}).join(" · ")}</div>`:""}
+    ${d.equipment?.length?`<div class="muted small">ציוד: ${d.equipment.map(eq=>esc(equipmentLabel(eq))).join(" · ")}</div>`:""}
     <button class="red" data-del="${d.id}">מחק יומן</button></div>`).join("")
     : `<p class="muted">אין יומנים שמורים עדיין.</p>`;
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
@@ -207,8 +397,9 @@ function renderHistory(){
 async function saveDiary(ev){
   ev.preventDefault();
   const d = readForm();
-  if(!d.date){ $("#formError").textContent = "חסר תאריך."; return; }
-  $("#formError").textContent = "";
+  const err = validate(d);
+  $("#formError").textContent = err;
+  if(err) return;
   try{
     await Store.upsert("diary", "diary", uid(), d);
     alert("היומן נשמר ומרוכז אצל אורון.");
@@ -217,11 +408,11 @@ async function saveDiary(ev){
 }
 
 function exportCsv(){
-  const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","מיקום","עבודה","פועלים","פקחי תנועה","סה״כ"]];
+  const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
   for(const d of diaries) for(const c of d.contractors||[]) for(const det of c.details||[])
-    rows.push([d.date,d.shift,d.savedBy,c.name,locationLabel(det.location,true),det.work,det.count,d.inspectors,d.total]);
+    rows.push([d.date,d.shift,d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
   for(const d of diaries) for(const eq of d.equipment||[])
-    rows.push([d.date,d.shift,d.savedBy,"ציוד",eq.location,(EQUIPMENT.find(([v])=>v===eq.type)||[])[1]||eq.type,"",d.inspectors,d.total]);
+    rows.push([d.date,d.shift,d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
   downloadCsv("yoman-avoda.csv", rows);
 }
 
@@ -233,7 +424,7 @@ async function showApp(){
   renderEquipmentQuick();
   if(!session) return;
   $("#who").textContent = `${session.name} · ${session.role==="main"?"משתמש ראשי":"משתמש משני"}`;
-  if(!$("#contractors").children.length) contractorNames.forEach(n=> $("#contractors").appendChild(contractorCard(n)));
+  if(!$("#entries").children.length) addEntry();
   $("#date").value ||= todayISO();
   recalc();
   if(session.role === "main"){ try{ await loadDiaries(); }catch(e){ $("#formError").textContent = e.message; } }
@@ -242,11 +433,19 @@ async function showApp(){
 $("#loginBtn").onclick = login;
 $("#switchBtn").onclick = () => { session = null; setSession("diary", null); showApp(); };
 $("#refreshBtn").onclick = () => session?.role==="main" ? loadDiaries() : recalc();
-$("#inspPlus").onclick = () => { inspectors++; recalc(); };
+$("#inspPlus").onclick = () => { inspectors++; $("#inspectorsCard").classList.remove("diary-invalid"); recalc(); };
 $("#inspMinus").onclick = () => { inspectors = Math.max(0, inspectors-1); recalc(); };
+$("#addEntryBtn").onclick = () => { addEntry(); recalc(); };
 $("#addContractorBtn").onclick = () => {
   const name = $("#extraName").value.trim(); if(!name) return;
-  $("#contractors").appendChild(contractorCard(name)); $("#extraName").value=""; recalc();
+  if(!CONTRACTORS.includes(name) && !extraContractors.includes(name)) extraContractors.push(name);
+  // Refresh every entry's contractor select, keeping current choices.
+  $$("#entries .entryRow").forEach(row=>{
+    const sel = $(".contractor", row), cur = sel.value;
+    sel.innerHTML = contractorOptions(cur);
+    sel.value = cur;
+  });
+  $("#extraName").value=""; recalc();
 };
 $("#addEquipmentBtn").onclick=()=>{addEquipmentRow();recalc();};
 $("#diaryForm").addEventListener("input", recalc);
@@ -254,7 +453,18 @@ $("#diaryForm").addEventListener("change", recalc);
 $("#diaryForm").addEventListener("submit", saveDiary);
 $("#langHe").onclick = () => { lang="he"; $("#langHe").classList.add("active"); $("#langEn").classList.remove("active"); recalc(); };
 $("#langEn").onclick = () => { lang="en"; $("#langEn").classList.add("active"); $("#langHe").classList.remove("active"); recalc(); };
-$("#copyBtn").onclick = async () => { await navigator.clipboard.writeText($("#message").textContent); $("#copyBtn").textContent="הועתק"; setTimeout(()=>$("#copyBtn").textContent="העתק",1500); };
+function guardSend(ev){
+  const err = validate(readForm());
+  $("#formError").textContent = err;
+  if(err){ ev.preventDefault(); return false; }
+  return true;
+}
+$("#waBtn").addEventListener("click", guardSend);
+$("#copyBtn").onclick = async (ev) => {
+  if(!guardSend(ev)) return;
+  await navigator.clipboard.writeText($("#message").textContent);
+  $("#copyBtn").textContent="הועתק"; setTimeout(()=>$("#copyBtn").textContent="העתק",1500);
+};
 $("#exportBtn").onclick = exportCsv;
 $$("#shiftPills [data-shift]").forEach(b=> b.onclick = () => {
   $("#shift").value = b.dataset.shift;

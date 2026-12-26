@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>יומן עבודה — תת״ק קפלן</title>
-<link rel="stylesheet" href="common.css?v=200">
+<link rel="stylesheet" href="common.css?v=201">
 </head>
 <body class="diary-page">
 <div class="diary-shell">
@@ -66,8 +66,12 @@
         </div>
       </div>
 
-      <h2 class="diary-section-title">פועלים לפי קבלן</h2>
-      <div id="contractors"></div>
+      <h2 class="diary-section-title">עבודות ופועלים</h2>
+      <p class="muted small">בכל שורה: תחנה / כניסה ← אזור ← מקטע ← פעולה ← קבלן. «אחר» פותח מילוי ידני. ברירת מחדל אינפרא 2; איטום ותיקון סלארי עוברים לאינפרא 1.</p>
+      <section class="diary-card">
+        <div id="entries"></div>
+        <button type="button" class="diary-secondary-btn diary-wide" id="addEntryBtn">＋ הוסף שורת עבודה</button>
+      </section>
 
       <section class="diary-card">
         <h3 class="diary-card-title">קבלן נוסף</h3>
@@ -79,14 +83,15 @@
 
       <section class="diary-card diary-equipment-card">
         <h2 class="diary-card-title">🚜 ציוד</h2>
-        <p class="muted small">הקש על סוג ציוד להוספה, ובחר מיקום לכל אחד. אפשר כמה מכל סוג.</p>
+        <p class="muted small">הקש על סוג ציוד ובחר כמות 1–6 ומיקום. למנוף חובה לבחור מי הזמין אותו.</p>
         <div class="diary-equipment-quick" id="equipmentQuick"></div>
         <div id="equipment"></div>
         <button type="button" class="diary-secondary-btn diary-wide" id="addEquipmentBtn">＋ הוסף ציוד</button>
       </section>
 
-      <section class="diary-card">
-        <h2 class="diary-card-title">פקחי תנועה</h2>
+      <section class="diary-card" id="inspectorsCard">
+        <h2 class="diary-card-title">פקחי תנועה *</h2>
+        <p class="muted small">חובה למלא — בלי מספר פקחים אי אפשר לשמור או לשלוח.</p>
         <div class="diary-stepper diary-stepper-big">
           <button type="button" class="diary-round-btn" id="inspMinus" aria-label="הפחת פקח">−</button>
           <span class="diary-stepper-num" id="inspectors">0</span>
@@ -128,6 +133,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=99"></script>
-<script src="diary.js?v=100"></script>
+<script src="diary.js?v=201"></script>
 </body>
 </html>
