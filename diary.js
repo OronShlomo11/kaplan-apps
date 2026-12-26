@@ -236,11 +236,17 @@ function readEntry(row){
 
 // ===== Equipment: one row per type+location, quantity chips 1-6 =====
 function addEquipmentRow(type="forklift", location="station", quantity=1, owner=""){
+  // Type is set directly by tapping the equipment tile above — no
+  // second type selection in the row. Only location, quantity and
+  // (for a crane) owner are chosen here.
   const row=document.createElement("div"); row.className="diary-equipment-row equipmentRow";
   row.innerHTML=`<div class="diary-equipment-icon" aria-hidden="true">${EQUIPMENT_ICONS[type]||"🚜"}</div>
   <div class="diary-equipment-fields">
-    <div><label>סוג ציוד</label><select class="eqType">${EQUIPMENT.map(([v,he])=>`<option value="${v}" ${v===type?"selected":""}>${he}</option>`).join("")}</select></div>
-    <div><label>מיקום</label><select class="eqLoc">${EQUIPMENT_LOCATIONS.map(([v,he])=>`<option value="${v}" ${v===location?"selected":""}>${he}</option>`).join("")}</select></div>
+    <div class="diary-eq-title">${esc(labelOf(EQUIPMENT,type))}</div>
+    <input type="hidden" class="eqType" value="${esc(type)}">
+    <div class="diary-eq-loc-wrap"><label>מיקום</label>
+      <input type="hidden" class="eqLoc" value="${esc(location)}">
+      <div class="diary-chips eqLocChips" role="group" aria-label="מיקום הציוד"></div></div>
     <div class="diary-eq-qty-wrap"><label>כמות</label>
       <div class="diary-qty-chips" role="group" aria-label="כמות">
         ${Array.from({length:MAX_QTY},(_,i)=>`<button type="button" class="diary-qty-chip${i+1===quantity?" active":""}" data-qty="${i+1}">${i+1}</button>`).join("")}
@@ -252,13 +258,13 @@ function addEquipmentRow(type="forklift", location="station", quantity=1, owner=
   </div>
   <button type="button" class="diary-remove-btn removeEquipment">מחק</button>`;
   row.dataset.quantity = quantity;
-  row.dataset.owner = owner;
-  $(".eqType",row).addEventListener("change",e=>{
-    $(".diary-equipment-icon",row).textContent=EQUIPMENT_ICONS[e.target.value]||"🚜";
-    $(".diary-eq-owner-wrap",row).hidden = e.target.value!=="crane";
-    if(e.target.value!=="crane") row.dataset.owner="";
-    recalc();
-  });
+  row.dataset.owner = type==="crane" ? owner : "";
+  const eqLoc = $(".eqLoc",row);
+  function renderEqLoc(){
+    renderChips($(".eqLocChips",row), EQUIPMENT_LOCATIONS.map(([v,he])=>[v,he]), eqLoc.value,
+      v=>{ eqLoc.value=v; renderEqLoc(); recalc(); });
+  }
+  renderEqLoc();
   $$(".diary-qty-chip[data-qty]",row).forEach(b=> b.onclick=()=>{
     row.dataset.quantity=b.dataset.qty;
     $$(".diary-qty-chip[data-qty]",row).forEach(x=>x.classList.toggle("active",x===b));
@@ -456,7 +462,6 @@ $("#addContractorBtn").onclick = () => {
   $$("#entries .entryRow").forEach(row=> row._renderContractor && row._renderContractor());
   $("#extraName").value=""; recalc();
 };
-$("#addEquipmentBtn").onclick=()=>{addEquipmentRow();recalc();};
 $("#diaryForm").addEventListener("input", recalc);
 $("#diaryForm").addEventListener("change", recalc);
 $("#diaryForm").addEventListener("submit", saveDiary);

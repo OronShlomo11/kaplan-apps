@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>יומן עבודה — תת״ק קפלן</title>
-<link rel="stylesheet" href="common.css?v=202">
+<link rel="stylesheet" href="common.css?v=203">
 </head>
 <body class="diary-page">
 <div class="diary-shell">
@@ -45,10 +45,7 @@
           <button type="button" data-shift="day" class="active">☀️ בוקר</button>
           <button type="button" data-shift="night">🌙 לילה</button>
         </div>
-        <select id="shift" hidden aria-hidden="true" tabindex="-1">
-          <option value="day">בוקר</option>
-          <option value="night">לילה</option>
-        </select>
+        <input type="hidden" id="shift" value="day">
       </section>
 
       <div class="diary-summary" aria-live="polite">
@@ -86,7 +83,6 @@
         <p class="muted small">הקש על סוג ציוד ובחר כמות 1–6 ומיקום. למנוף חובה לבחור מי הזמין אותו.</p>
         <div class="diary-equipment-quick" id="equipmentQuick"></div>
         <div id="equipment"></div>
-        <button type="button" class="diary-secondary-btn diary-wide" id="addEquipmentBtn">＋ הוסף ציוד</button>
       </section>
 
       <section class="diary-card" id="inspectorsCard">
@@ -133,6 +129,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=99"></script>
-<script src="diary.js?v=202"></script>
+<script src="diary.js?v=203"></script>
 </body>
 </html>
