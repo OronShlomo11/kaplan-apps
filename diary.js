@@ -169,8 +169,16 @@ let diaryView = "home";
     .map(s=>s.getAttribute("src")).find(s=>/(^|\/)diary\.js/.test(s||""));
   const v = src && new URLSearchParams(src.split("?")[1]||"").get("v");
   if(el && v) el.textContent = "גרסה v" + v;
-  document.getElementById("appVersionBadge")?.remove();
-  document.body.style.setProperty("padding-top","0","important");
+  // Keep only the left pill anchored in the banner (Oron 27/12/2026).
+  // common.js creates its right-side badge on DOMContentLoaded, after
+  // this script runs, so remove it then as well — not just right now.
+  const dropCommonBadge = ()=>{
+    document.getElementById("appVersionBadge")?.remove();
+    document.body.style.setProperty("padding-top","0","important");
+  };
+  dropCommonBadge();
+  if(document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", dropCommonBadge, {once:true});
 })();
 const extraContractors = [];
 
