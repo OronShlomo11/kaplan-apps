@@ -14,7 +14,9 @@
 .diary-history-item.expanded{outline:2px solid #f5c400}
 .diary-history-entry{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
 .diary-history-photo{width:72px;height:72px;object-fit:cover;border-radius:12px}
-.diary-history-actions{display:flex;gap:10px;margin-top:10px}
+.diary-history-actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.diary-history-item{cursor:pointer}
+.diary-home-state{font-weight:800;color:#0b3d66;margin:8px 2px}
 @media(max-width:560px){.diary-staff-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -47,6 +49,8 @@
         <button class="diary-ghost-btn" id="switchBtn" type="button">החלף משתמש</button>
       </span>
     </div>
+    <p class="diary-home-state" id="homeState">יומן עבודה חדש</p>
+    <button class="diary-ghost-btn" id="cancelEditBtn" type="button" hidden>ביטול עריכה — חזרה למסך בית</button>
 
     <form id="diaryForm">
       <section class="diary-card">
@@ -238,6 +242,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=221"></script>
-<script src="diary.js?v=225"></script>
+<script src="diary.js?v=226"></script>
 </body>
 </html>

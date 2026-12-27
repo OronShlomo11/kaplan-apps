@@ -127,6 +127,7 @@ const MAX_QTY = 6;
 
 let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
+let historyOpen = true, expandedDiaryId = null;
 const extraContractors = [];
 
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
@@ -776,41 +777,55 @@ function diarySummaryData(d){
     total:d.total ?? subcontractorTotal+staffPresence.length};
 }
 function renderHistory(){
-  $("#historyCard").hidden = false;
+  $("#historyCard").hidden = !historyOpen;
   if($("#exportBtn")) $("#exportBtn").hidden = session.role!=="main";
-  const title=$("#historyTitle"); if(title) title.textContent = session.role==="main" ? "כל היומנים" : "יומנים קודמים — לחץ להגדלה ועריכה";
+  const title=$("#historyTitle"); if(title) title.textContent = "יומנים שמורים — לחץ על יומן לפתיחה";
   $("#history").innerHTML = diaries.length ? diaries.map(raw=>{
     const d=diarySummaryData(raw);
     const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
-    return `<div class="diary-history-item" data-diary-card="${d.id}">
-    <button type="button" class="diary-history-head" data-expand="${d.id}" aria-expanded="false">
+    const isOpen = expandedDiaryId===d.id;
+    return `<div class="diary-history-item${isOpen?" expanded":""}" data-diary-card="${d.id}">
+    <button type="button" class="diary-history-head" data-expand="${d.id}" aria-expanded="${isOpen}">
       <strong>${fmtDate(d.date)} · ${d.shift==="night"?"לילה":"בוקר"}</strong>
       <span>קבלני משנה ${d.subcontractorTotal} · אלקטרה ${d.electraTotal} · פקחים ${d.inspectors||0} · צמ״ה ${eqTotal}</span>
-      <span class="muted small">נשמר על ידי ${esc(d.savedBy||"")} · לחץ להגדלה</span>
+      <span class="muted small">נשמר על ידי ${esc(d.savedBy||"")} · לחץ לפתיחה — ערוך / מחק / ייצא</span>
     </button>
-    <div class="diary-history-detail" hidden>
+    <div class="diary-history-detail"${isOpen?"":" hidden"}>
       <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
       ${(d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span>${esc(e.locationLabel||e.location||"")} · ${esc(e.work||"")} · ${esc(e.contractor||"")} · ${e.count||0} פועלים${e.volume?` · ${e.volume} קוב`:""}</span></div>`).join("")}
       ${d.notes?`<p class="muted small">הערות: ${esc(d.notes)}</p>`:""}
       ${d.aconex?`<p class="muted small">Aconex: ${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
       <div class="diary-history-actions">
         <button type="button" class="diary-edit-btn" data-edit="${d.id}">✏️ ערוך יומן</button>
+        <button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא יומן</button>
         ${session.role==="main"?`<button type="button" class="red" data-del="${d.id}">מחק יומן</button>`:""}
       </div>
     </div></div>`;}).join("")
     : `<p class="muted">אין יומנים שמורים עדיין.</p>`;
-  $$("#history [data-expand]").forEach(b=> b.onclick=()=>{
-    const card=b.closest("[data-diary-card]"), detail=$(".diary-history-detail",card);
+  const toggleDiary = (card) => {
+    const detail=$(".diary-history-detail",card), head=$("[data-expand]",card);
     const open=detail.hidden;
+    expandedDiaryId = open ? card.dataset.diaryCard : null;
     $$("#history .diary-history-detail").forEach(x=>x.hidden=true);
     $$("#history [data-expand]").forEach(x=>x.setAttribute("aria-expanded","false"));
-    detail.hidden=!open; b.setAttribute("aria-expanded",String(open));
+    $$("#history .diary-history-item").forEach(x=>x.classList.remove("expanded"));
+    detail.hidden=!open; head.setAttribute("aria-expanded",String(open));
     card.classList.toggle("expanded",open);
     if(open) card.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+  $$("#history [data-expand]").forEach(b=> b.onclick=()=>toggleDiary(b.closest("[data-diary-card]")));
+  // Touching anywhere on a saved diary card opens it (buttons keep
+  // their own action).
+  $$("#history [data-diary-card]").forEach(card=> card.onclick=(ev)=>{
+    if(ev.target.closest("button, a, input, select, textarea, label")) return;
+    toggleDiary(card);
   });
   $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
+  $$("#history [data-export]").forEach(b=> b.onclick = () => exportCsv(b.dataset.export));
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
     if(!confirm("למחוק את היומן?")) return;
+    if(expandedDiaryId===b.dataset.del) expandedDiaryId=null;
+    if(editingDiaryId===b.dataset.del) resetToHome();
     await Store.remove("diary", b.dataset.del); await loadDiaries();
   });
 }
@@ -843,7 +858,37 @@ function editDiary(id){
   setAconex(d.aconex);
   const saveBtn = $(".diary-save-btn");
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
-  $("#formError").textContent = "עורך יומן שמור מ־" + fmtDate(d.date) + ". שמירה תעדכן את אותו יומן.";
+  historyOpen = false; $("#historyCard").hidden = true;
+  if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = false;
+  if($("#homeState")) $("#homeState").textContent = "✏️ עורך יומן שמור מ־" + fmtDate(d.date) + " — שמירה תעדכן אותו ותחזיר למסך בית";
+  $("#formError").textContent = "";
+  recalc();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+// Clean home screen: a brand-new diary, nothing left mid-process.
+// Saved diaries stay behind the "יומנים שמורים" button.
+function resetToHome(){
+  editingDiaryId = null;
+  expandedDiaryId = null;
+  historyOpen = false;
+  if($("#historyCard")) $("#historyCard").hidden = true;
+  const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
+  if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = true;
+  if($("#homeState")) $("#homeState").textContent = "יומן עבודה חדש";
+  $("#entries").innerHTML = "";
+  $("#equipment").innerHTML = "";
+  inspectors = 0;
+  $$(".staffPresence").forEach(x=>x.checked=false);
+  $("#notes").value = "";
+  if($("#extraName")) $("#extraName").value = "";
+  setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
+  $("#date").value = todayISO();
+  $("#shift").value = "day";
+  $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift==="day"));
+  lang = "he";
+  $("#langHe")?.classList.add("active"); $("#langEn")?.classList.remove("active");
+  $("#formError").textContent = "";
   recalc();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -857,34 +902,21 @@ async function saveDiary(ev){
   try{
     await Store.upsert("diary", "diary", editingDiaryId || uid(), d);
     alert(editingDiaryId ? "היומן עודכן." : "היומן נשמר ומרוכז אצל אורון.");
-    editingDiaryId = null;
-    const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
-    // Back to a clean home screen: clear everything filled in.
-    $("#entries").innerHTML = "";
-    $("#equipment").innerHTML = "";
-    inspectors = 0;
-    $$(".staffPresence").forEach(x=>x.checked=false);
-    $("#notes").value = "";
-    setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
-    $("#date").value = todayISO();
-    $("#shift").value = "day";
-    $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift==="day"));
-    $("#formError").textContent = "";
-    recalc();
-    window.scrollTo({top:0, behavior:"smooth"});
-    await loadDiaries();
+    try{ await loadDiaries(); }catch(e){}
+    resetToHome();
   }catch(e){ $("#formError").textContent = "השמירה נכשלה: " + e.message; }
 }
 
-function exportCsv(){
+function exportCsv(diaryId){
+  const list = typeof diaryId==="string" ? diaries.filter(d=>d.id===diaryId) : diaries;
   const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
-  for(const d of diaries) for(const c of d.contractors||[]) for(const det of c.details||[])
+  for(const d of list) for(const c of d.contractors||[]) for(const det of c.details||[])
     rows.push([d.date,d.shift,d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
-  for(const raw of diaries){ const d=diarySummaryData(raw);
+  for(const raw of list){ const d=diarySummaryData(raw);
     rows.push([d.date,d.shift,d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
-  for(const d of diaries) for(const eq of d.equipment||[])
+  for(const d of list) for(const eq of d.equipment||[])
     rows.push([d.date,d.shift,d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
-  downloadCsv("yoman-avoda.csv", rows);
+  downloadCsv(list.length===1 ? `yoman-${list[0].date}.csv` : "yoman-avoda.csv", rows);
 }
 
 async function showApp(){
@@ -951,7 +983,7 @@ $("#copyBtn").onclick = async (ev) => {
   await navigator.clipboard.writeText($("#message").textContent);
   $("#copyBtn").textContent="הועתק"; setTimeout(()=>$("#copyBtn").textContent="העתק",1500);
 };
-$("#exportBtn").onclick = exportCsv;
+$("#exportBtn").onclick = () => exportCsv();
 $$("#shiftPills [data-shift]").forEach(b=> b.onclick = () => {
   $("#shift").value = b.dataset.shift;
   $$("#shiftPills [data-shift]").forEach(x=>x.classList.toggle("active", x===b));
@@ -961,7 +993,8 @@ syncBanner($("#sync"));
 showApp();
 setInterval(()=>{ if(session) loadDiaries().catch(()=>{}); }, 60000);
 
-document.getElementById("savedBtn")?.addEventListener("click",()=>{const c=document.getElementById("historyCard");c.hidden=false;c.scrollIntoView({behavior:"smooth"});});
+document.getElementById("savedBtn")?.addEventListener("click",()=>{historyOpen=true;const c=document.getElementById("historyCard");c.hidden=false;c.scrollIntoView({behavior:"smooth"});});
+document.getElementById("cancelEditBtn")?.addEventListener("click",resetToHome);
 
 $$(".staffPresence").forEach(x=>{ x.disabled=session?.role!=="main"; x.addEventListener("change",recalc); });
 $("#copyAnatBtn")?.addEventListener("click",async()=>{
