@@ -13,6 +13,18 @@ async function sha256(text){
 
 // Storage: Supabase REST when config.js is filled; otherwise localStorage
 // on this device only (clearly labelled in the UI as not synced).
+//
+// The live table's check constraint (supabase/schema.sql) only allows
+// app in ('diary','qa'). Dashboard records — support_request from the
+// floating help button, plus checklist/schedule — were saved with
+// app="dashboard" and Postgres rejected every insert, which is why the
+// help form showed "השליחה נכשלה". They are therefore stored in the 'qa'
+// bucket, distinguished by kind; the QA/diary UIs filter by kind, so
+// these rows never appear there. list("dashboard") reads them back from
+// that bucket (kind-filtered, so defect photos are not re-downloaded),
+// plus any real app="dashboard" rows if the constraint is ever widened.
+const DASH_KINDS = ["support_request", "checklist", "schedule"];
+const bucketOf = app => app === "dashboard" ? "qa" : app;
 const Store = {
   get configured(){ return !!(window.APP_CONFIG?.supabaseUrl && window.APP_CONFIG?.supabaseAnonKey); },
   headers(extra={}){ const k=window.APP_CONFIG.supabaseAnonKey; const h={apikey:k, "Content-Type":"application/json", ...extra}; if(!k.startsWith("sb_")) h.Authorization=`Bearer ${k}`; return h; },
@@ -20,21 +32,40 @@ const Store = {
   localKey(app){ return `github-apps:${app}`; },
   localAll(app){ try{ return JSON.parse(localStorage.getItem(this.localKey(app))||"[]"); }catch{ return []; } },
   localSave(app, rows){ localStorage.setItem(this.localKey(app), JSON.stringify(rows)); },
+  async fail(res, what){
+    let detail = "";
+    try{ const b = await res.json(); detail = b.message || b.hint || b.code || ""; }catch{}
+    throw new Error(`Supabase ${what} failed (${res.status})${detail ? ": " + detail : ""}`);
+  },
   async list(app){
-    if(!this.configured) return this.localAll(app);
-    const res = await fetch(`${this.base()}?app=eq.${encodeURIComponent(app)}&select=*&order=created_at.desc`, {headers:this.headers()});
-    if(!res.ok) throw new Error(`Supabase load failed (${res.status})`);
-    return res.json();
+    if(!this.configured){
+      if(app !== "dashboard") return this.localAll(app);
+      const seen = new Set(), rows = [];
+      for(const r of [...this.localAll("dashboard"),
+                      ...this.localAll("qa").filter(r=>DASH_KINDS.includes(r.kind))])
+        if(!seen.has(r.id)){ seen.add(r.id); rows.push(r); }
+      return rows;
+    }
+    const filter = app === "dashboard"
+      ? `or=(app.eq.dashboard,and(app.eq.qa,kind.in.(${DASH_KINDS.join(",")})))`
+      : `app=eq.${encodeURIComponent(app)}`;
+    const res = await fetch(`${this.base()}?${filter}&select=*&order=created_at.desc`, {headers:this.headers()});
+    if(!res.ok) await this.fail(res, "load");
+    const rows = await res.json();
+    if(app !== "dashboard") return rows;
+    const seen = new Set();
+    return rows.filter(r=>!seen.has(r.id) && seen.add(r.id));
   },
   async upsert(app, kind, id, payload){
-    const row = {id, app, kind, payload, updated_at:new Date().toISOString()};
+    const bucket = bucketOf(app);
+    const row = {id, app:bucket, kind, payload, updated_at:new Date().toISOString()};
     if(!this.configured){
-      const rows = this.localAll(app).filter(r=>r.id!==id);
+      const rows = this.localAll(bucket).filter(r=>r.id!==id);
       rows.unshift({created_at:new Date().toISOString(), ...row});
-      this.localSave(app, rows); return row;
+      this.localSave(bucket, rows); return row;
     }
     const res = await fetch(this.base(), {method:"POST", headers:this.headers({Prefer:"resolution=merge-duplicates,return=representation"}), body:JSON.stringify(row)});
-    if(!res.ok) throw new Error(`Supabase save failed (${res.status})`);
+    if(!res.ok) await this.fail(res, "save");
     return (await res.json())[0];
   },
   async remove(app, id){
@@ -219,9 +250,10 @@ document.addEventListener("dragstart", e=>e.preventDefault());
 // ── Floating help button (all apps) ─────────────────────────────────────
 // Draggable "עזרה" button that does not block the main screen: tap opens
 // a request form (תוספת / בעיה / עזרה), drag moves it and the position is
-// remembered on this device. Requests are saved to Supabase as
-// app="dashboard", kind="support_request", status "pending" — nothing is
-// implemented automatically; Oron approves first.
+// remembered on this device. Requests are saved via Store as
+// kind="support_request", status "pending" (see bucketOf above for why
+// they land in the 'qa' bucket) — nothing is implemented automatically;
+// Oron approves first in the dashboard "בקשות" tab.
 (function helpFab(){
   if(document.getElementById("helpFab")) return;
   const page = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/,"");
@@ -310,7 +342,6 @@ document.addEventListener("dragstart", e=>e.preventDefault());
           <h2>עזרה / בקשה</h2>
           <button type="button" class="help-close" aria-label="סגור">✕</button>
         </div>
-        <p class="help-note">הבקשה נשמרת ונשלחת לאישור של אורון — שום דבר לא מתבצע אוטומטית.</p>
         <div class="help-types" role="radiogroup" aria-label="סוג הבקשה">
           <button type="button" class="help-type" data-type="feature" role="radio" aria-checked="true">➕ בקשת תוספת</button>
           <button type="button" class="help-type" data-type="problem" role="radio" aria-checked="false">⚠️ בעיה</button>
@@ -318,8 +349,8 @@ document.addEventListener("dragstart", e=>e.preventDefault());
         </div>
         <label class="help-label" for="helpText">מה צריך?</label>
         <textarea id="helpText" rows="4" placeholder="לדוגמה: אני רוצה להוסיף ככה וככה… / נתקלתי בבעיה כש…"></textarea>
-        <label class="help-label" for="helpName">שם</label>
-        <input id="helpName" type="text" autocomplete="name" placeholder="השם שלך">
+        <label class="help-label" for="helpName">שם *</label>
+        <input id="helpName" type="text" autocomplete="name" placeholder="השם שלך" required aria-required="true">
         <p class="help-meta">${esc(appName)}${versionOf() ? " · גרסה " + esc(versionOf()) : ""}</p>
         <p class="help-status" role="status"></p>
         <div class="help-actions">
@@ -352,11 +383,12 @@ document.addEventListener("dragstart", e=>e.preventDefault());
       const name = $q("#helpName").value.trim();
       const status = $q(".help-status");
       if(!text){ status.textContent = "צריך לכתוב מה הבקשה."; status.className = "help-status err"; $q("#helpText").focus(); return; }
+      if(!name){ status.textContent = "צריך למלא שם."; status.className = "help-status err"; $q("#helpName").focus(); return; }
       const sendBtn = $q(".help-send");
       sendBtn.disabled = true;
       status.textContent = "שולח…"; status.className = "help-status";
       const payload = {
-        type, text, name: name || sessionName() || "לא צוין",
+        type, text, name,
         app: page, appName, version: versionOf(),
         status: "pending", createdAt: new Date().toISOString(),
         userAgent: navigator.userAgent
