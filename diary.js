@@ -158,6 +158,13 @@ function addEntry(preset = {}){
       <button type="button" class="diary-edit-btn editEntry">ערוך</button>
       <button type="button" class="diary-remove-btn removeEntrySummary">מחק</button>
     </div>
+    <div class="diary-photo-row">
+      <label class="diary-photo-btn">📷 צרף / צלם תמונה
+        <input class="entryPhoto" type="file" accept="image/*" capture="environment" hidden>
+      </label>
+      <img class="entryPhotoPreview" alt="תמונת משימה" hidden>
+      <button type="button" class="diary-remove-btn removePhoto" hidden>הסר תמונה</button>
+    </div>
     <div class="diary-cascade">
       <div class="diary-step diary-contractor-step"><label>1 · קבלן</label>
         <input type="hidden" class="contractor" value="${DEFAULT_CONTRACTOR}">
@@ -192,13 +199,6 @@ function addEntry(preset = {}){
         <button type="button" class="diary-round-btn diary-round-plus countPlus" aria-label="הוסף פועל">+</button>
       </span>
       <button type="button" class="diary-remove-btn removeEntry">מחק</button>
-    </div>
-    <div class="diary-photo-row">
-      <label class="diary-photo-btn">📷 צרף / צלם תמונה
-        <input class="entryPhoto" type="file" accept="image/*" capture="environment" hidden>
-      </label>
-      <img class="entryPhotoPreview" alt="תמונת משימה" hidden>
-      <button type="button" class="diary-remove-btn removePhoto" hidden>הסר תמונה</button>
     </div>
     <div class="diary-volume-row" hidden>
       <span class="diary-count-label">כמה קוב בטון?</span>
