@@ -60,7 +60,13 @@ const ELEMENTS = {
   grounding:{he:"הארקות", en:"Grounding", sections:[]}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
-const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],other:["אחר","Other"]};
+// Defect types (27/12/2026): exactly these six, in this order.
+// Keys rebar/waterproofing/grounding/formwork are kept from before, so old
+// defects in those types now display under the new names (עבודות ברזל / טפסנות).
+const CATEGORIES={rebar:["עבודות ברזל","Rebar Works"],cracks:["סדקים","Cracks"],waterproofing:["איטום","Waterproofing"],grounding:["הארקות","Grounding"],piping:["צנרת","Piping"],formwork:["טפסנות","Formwork"]};
+// Removed types stay display-only for old defects (card + export), never selectable.
+const LEGACY_CATEGORIES={concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],other:["אחר","Other"],headwall:["הד וואל","Headwall"]};
+const categoryLabel = cat => CATEGORIES[cat] || LEGACY_CATEGORIES[cat] || LEGACY_CATEGORIES.other;
 const SOURCES = {plan:["תוכנית","Plan / Drawings"], ssr:["SSR פיקוח עליון","SSR (Supervision)"], other:["אחר","Other"], no_plan:["אחר","Other"], supervision:["SSR פיקוח עליון","SSR (Supervision)"]};
 const SOURCE_OPTIONS=["plan","ssr","other"];
 // Free-text location terms are typed in Hebrew (e.g. יריעות איטום), so the
@@ -96,6 +102,7 @@ const SITE_TERMS_EN = [
   ["דרומיים","South"],["דרומיות","South"],["דרומית","South"],["דרומי","South"],["דרום","South"],
   ["מערביים","West"],["מערביות","West"],["מערבית","West"],["מערבי","West"],["מערב","West"],
   ["מזרחיים","East"],["מזרחיות","East"],["מזרחית","East"],["מזרחי","East"],["מזרח","East"],
+  ["עבודות ברזל","Rebar Works"],["טפסנות","Formwork"],
   ["ברזל חיזוק","Reinforcement"],["מוטות ברזל","Rebar"],["מוט ברזל","Rebar"],["רשת ברזל","Reinforcement mesh"],
   ["חפיפת ברזל","Rebar overlap"],["חפיפה","Overlap"],["עיגון","Anchorage"],["ווים","Hooks"],["קרסים","Hooks"],
   ["קלמרות","Shear links"],["חישוקים","Stirrups"],["מרווחים","Spacers"],["כיסוי בטון","Concrete cover"],
@@ -167,7 +174,7 @@ async function translateDescriptionHeToEn(text){
 // --- Autocorrect suggestions: never change text silently, user taps a suggestion ---
 const SPELL_FIXES = {
   "ברזלל":"ברזל","ברזלם":"ברזל","איטומ":"איטום","איתום":"איטום","הארקוט":"הארקות","הרקות":"הארקות",
-  "הארקהה":"הארקה","בטונ":"בטון","תבנייות":"תבניות","תבניותת":"תבניות","קונקורסס":"קונקורס","מקטא":"מקטע",
+  "הארקהה":"הארקה","בטונ":"בטון","תבנייות":"תבניות","תבניותת":"תבניות","תפסנות":"טפסנות","טפסנוט":"טפסנות","קונקורסס":"קונקורס","מקטא":"מקטע",
   "מקטעיםם":"מקטעים","כניסא":"כניסה","לסקופ":"לסקוב","קפלנ":"קפלן","טוסקניני":"טוסקניני","עמודימ":"עמודים",
   "חפיפא":"חפיפה","כיסויי":"כיסוי","סדקימ":"סדקים","יציקא":"יציקה","אשפרהה":"אשפרה","צנרט":"צנרת",
   "צינורות":"צינורות","פתחימ":"פתחים","מדרגוט":"מדרגות","חדרר":"חדר","קירר":"קיר","רצפא":"רצפה","תקרא":"תקרה",
@@ -499,6 +506,11 @@ function renderList(){
     const repairDesc = en() ? (d.repair?.description || "") : (d.repair?.descriptionHe || d.repair?.description || "");
     const returnNote = en() ? (d.lastReturn?.noteEn || d.lastReturn?.note || "") : (d.lastReturn?.note || "");
     const expanded = expandedId === d.id;
+    // Edit select: the six current types; an old defect in a removed type keeps
+    // its own type as an extra option, so saving an edit never retypes it silently.
+    const editCategory = editDraft?.category ?? d.category;
+    const editCategories = Object.entries(CATEGORIES).filter(([v])=>!isElco() || v==="grounding");
+    if(!isElco() && editCategory && !CATEGORIES[editCategory]) editCategories.unshift([editCategory, categoryLabel(editCategory)]);
     return `<article class="qa-defect${expanded?" qa-defect-expanded":""}" data-defect-id="${d.id}">
       <div class="qa-defect-main" data-toggle="${d.id}" role="button" tabindex="0">
         ${photos[0] ? `<img class="qa-thumb" src="${photos[0]}" alt="">` : `<div class="qa-thumb qa-thumb-empty">📷</div>`}
@@ -508,7 +520,7 @@ function renderList(){
             <span class="qa-badge ${d.status}">${d.status==="awaiting" ? (en()?"Awaiting inspection":"ממתין לבדיקה") : d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed ✓":"סגור ✓")}</span>
           </div>
           <p class="qa-defect-desc">${esc(desc)}</p>
-          <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(en() ? translateSiteTerms(d.sourceDetail) : d.sourceDetail)}`:""}</p>
+          <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc(categoryLabel(d.category)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(en() ? translateSiteTerms(d.sourceDetail) : d.sourceDetail)}`:""}</p>
           ${ageChip(d)}
         </div>
       </div>
@@ -564,7 +576,7 @@ function renderList(){
             <button type="button" class="secondary editRetranslate" style="width:100%;margin:6px 0">תרגם מחדש לאנגלית</button>
             <label>סוג הליקוי</label>
             <select class="editCategory" ${isElco()?"disabled":""}>
-              ${Object.entries(CATEGORIES).filter(([v])=>!isElco() || v==="grounding").map(([v,l])=>`<option value="${v}" ${(editDraft?.category ?? d.category)===v?"selected":""}>${l[0]}</option>`).join("")}
+              ${editCategories.map(([v,l])=>`<option value="${v}" ${editCategory===v?"selected":""}>${l[0]}</option>`).join("")}
             </select>
             <label>מקור</label>
             <select class="editSource">
@@ -933,7 +945,7 @@ async function exportCsv(lang){
   };
   exportDefects.forEach(d=>{
     const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
-      (CATEGORIES[d.category]||CATEGORIES.other)[i],
+      categoryLabel(d.category)[i],
       isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description,
       ...Array(maxOpenPhotos).fill(""),
       ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail):""),
@@ -1010,7 +1022,7 @@ function exportPdf(lang){
       ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
       : "";
     const photo = photosOf(d)[0], cPhoto = closurePhotosOf(d)[0];
-    return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
+    return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc(categoryLabel(d.category)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
   }).join("");
   const w=window.open("","_blank");
   if(!w) return;
