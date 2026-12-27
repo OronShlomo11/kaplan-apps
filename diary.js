@@ -1386,10 +1386,13 @@ document.getElementById("diaryBackBtn")?.addEventListener("click",()=>{
 // a short right-to-left drag like in WhatsApp, or left-to-right.
 // Home and login are already the first screen — the drag does nothing there.
 let diarySwipe = null;
-// WhatsApp-style drag: the screen follows the finger and fades out
-// (translate + opacity + slight shrink) while dragging; releasing
-// past ~38px completes the back step with a fade-out / fade-in,
-// releasing short springs the screen back into place.
+// WhatsApp-style drag: the screen moves faster than the finger
+// (x1.45) and fades out while dragging, so by the time the finger
+// reaches 3/4 of the screen width the screen is already fully off
+// (translated past the edge, opacity 0). In practice the back step
+// auto-completes at 60% of the width, without waiting for release;
+// releasing past ~38px also completes it, releasing short springs
+// the screen back into place.
 const diaryReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const diarySwipeEls = ()=>[document.querySelector(".diary-shell"), document.getElementById("bottomBar")].filter(Boolean);
 function diaryCanSwipeBack(){
@@ -1399,12 +1402,19 @@ function diaryCanSwipeBack(){
 }
 function diarySwipeVisual(dx){
   if(diaryReducedMotion.matches) return;
-  const p = Math.min(Math.abs(dx) / 170, 1); // fade progress
+  const w = window.innerWidth || 390;
+  const p = Math.min(Math.abs(dx) / (w * 0.75), 1); // fully faded at 3/4 width
   diarySwipeEls().forEach(el=>{
     el.classList.add("swipe-dragging");
-    el.style.transform = `translateX(${dx}px) scale(${1 - p * 0.035})`;
-    el.style.opacity = String(1 - p * 0.55);
+    el.style.transform = `translateX(${dx * 1.45}px) scale(${1 - p * 0.04})`;
+    el.style.opacity = String(Math.max(0, 1 - p));
   });
+}
+function diarySwipeInstant(){
+  return diaryReducedMotion.matches
+    || (diaryView === "form" && !!editingDiaryId)
+    || !$("#equipmentModal").hidden || !$("#entryModal").hidden
+    || !!document.getElementById("helpOverlay");
 }
 function diarySwipeReset(animate){
   diarySwipeEls().forEach(el=>{
@@ -1421,10 +1431,7 @@ function diarySwipeFinish(dx){
   const dir = dx < 0 ? -1 : 1;
   // No fade-out before a confirm dialog or over an open sheet —
   // spring back first, then let diaryGoBack decide.
-  const instant = diaryReducedMotion.matches
-    || (diaryView === "form" && !!editingDiaryId)
-    || !$("#equipmentModal").hidden || !$("#entryModal").hidden
-    || !!document.getElementById("helpOverlay");
+  const instant = diarySwipeInstant();
   const done = ()=>{
     diarySwipeReset(false);
     if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
@@ -1441,7 +1448,7 @@ function diarySwipeFinish(dx){
     el.classList.remove("swipe-dragging");
     el.classList.add("swipe-settling");
     void el.offsetWidth;
-    el.style.transform = `translateX(${dir * Math.min(window.innerWidth * 0.55, 320)}px) scale(.96)`;
+    el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.05}px) scale(.96)`;
     el.style.opacity = "0";
   });
   setTimeout(done, 190);
@@ -1466,6 +1473,7 @@ document.addEventListener("touchmove", e=>{
   const t = [...e.touches].find(c=>c.identifier === diarySwipe.id);
   if(!t) return;
   const dx = t.clientX - diarySwipe.x, dy = t.clientY - diarySwipe.y;
+  if(diarySwipe.committed){ e.preventDefault(); return; } // already going back
   if(!diarySwipe.locked){
     // Vertical scroll wins — hand the gesture back to the browser.
     if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){ diarySwipe = null; return; }
@@ -1474,10 +1482,19 @@ document.addEventListener("touchmove", e=>{
   }
   e.preventDefault();
   diarySwipeVisual(dx);
+  // Dragged far enough — complete the back step now, mid-drag, so
+  // the screen is gone well before the finger reaches the edge.
+  // (Not over a sheet / confirm / reduced motion: those wait for release.)
+  if(!diarySwipeInstant() && Math.abs(dx) >= (window.innerWidth || 390) * 0.6
+    && Math.abs(dy) <= 70 && Math.abs(dx) >= Math.abs(dy) * 1.35){
+    diarySwipe.committed = true;
+    diarySwipeFinish(dx);
+  }
 }, {passive:false});
 document.addEventListener("touchend", e=>{
   if(!diarySwipe) return;
   const start = diarySwipe; diarySwipe = null;
+  if(start.committed){ e.preventDefault(); return; } // finished mid-drag; swallow click
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
   if(!t){ diarySwipeReset(true); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
@@ -1486,7 +1503,10 @@ document.addEventListener("touchend", e=>{
   if(isSwipeBack){ e.preventDefault(); diarySwipeFinish(dx); }
   else if(start.locked){ e.preventDefault(); diarySwipeReset(true); } // spring back, swallow click
 }, {passive:false});
-document.addEventListener("touchcancel", ()=>{ diarySwipe = null; diarySwipeReset(true); }, {passive:true});
+document.addEventListener("touchcancel", ()=>{
+  if(diarySwipe?.committed){ diarySwipe = null; return; } // let the finish play out
+  diarySwipe = null; diarySwipeReset(true);
+}, {passive:true});
 document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
   if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
   resetToHome();

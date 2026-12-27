@@ -1094,10 +1094,13 @@ function qaGoBack(){
   return false;
 }
 let qaSwipe = null;
-// WhatsApp-style drag: the screen follows the finger and fades out
-// (translate + opacity + slight shrink) while dragging; releasing
-// past ~38px completes the back step with a fade-out / fade-in,
-// releasing short springs the screen back into place.
+// WhatsApp-style drag: the screen moves faster than the finger
+// (x1.45) and fades out while dragging, so by the time the finger
+// reaches 3/4 of the screen width the screen is already fully off
+// (translated past the edge, opacity 0). In practice the back step
+// auto-completes at 60% of the width, without waiting for release;
+// releasing past ~38px also completes it, releasing short springs
+// the screen back into place.
 const qaShell = document.querySelector(".qa-shell");
 const qaReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function qaCanSwipeBack(){
@@ -1106,10 +1109,15 @@ function qaCanSwipeBack(){
 }
 function qaSwipeVisual(dx){
   if(!qaShell || qaReducedMotion.matches) return;
-  const p = Math.min(Math.abs(dx) / 170, 1); // fade progress
+  const w = window.innerWidth || 390;
+  const p = Math.min(Math.abs(dx) / (w * 0.75), 1); // fully faded at 3/4 width
   qaShell.classList.add("swipe-dragging");
-  qaShell.style.transform = `translateX(${dx}px) scale(${1 - p * 0.035})`;
-  qaShell.style.opacity = String(1 - p * 0.55);
+  qaShell.style.transform = `translateX(${dx * 1.45}px) scale(${1 - p * 0.04})`;
+  qaShell.style.opacity = String(Math.max(0, 1 - p));
+}
+function qaSwipeInstant(){
+  return !qaShell || qaReducedMotion.matches
+    || !$("#exportLangOverlay").hidden || !!document.getElementById("helpOverlay");
 }
 function qaSwipeReset(animate){
   if(!qaShell) return;
@@ -1123,8 +1131,7 @@ function qaSwipeReset(animate){
 }
 function qaSwipeFinish(dx){
   const dir = dx < 0 ? -1 : 1;
-  const instant = !qaShell || qaReducedMotion.matches
-    || !$("#exportLangOverlay").hidden || !!document.getElementById("helpOverlay");
+  const instant = qaSwipeInstant();
   const done = ()=>{
     qaSwipeReset(false);
     if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
@@ -1138,7 +1145,7 @@ function qaSwipeFinish(dx){
   qaShell.classList.remove("swipe-dragging");
   qaShell.classList.add("swipe-settling");
   void qaShell.offsetWidth;
-  qaShell.style.transform = `translateX(${dir * Math.min(window.innerWidth * 0.55, 320)}px) scale(.96)`;
+  qaShell.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.05}px) scale(.96)`;
   qaShell.style.opacity = "0";
   setTimeout(done, 190);
 }
@@ -1162,6 +1169,7 @@ document.addEventListener("touchmove", e=>{
   const t = [...e.touches].find(c=>c.identifier === qaSwipe.id);
   if(!t) return;
   const dx = t.clientX - qaSwipe.x, dy = t.clientY - qaSwipe.y;
+  if(qaSwipe.committed){ e.preventDefault(); return; } // already going back
   if(!qaSwipe.locked){
     // Vertical scroll wins — hand the gesture back to the browser.
     if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){ qaSwipe = null; return; }
@@ -1170,10 +1178,19 @@ document.addEventListener("touchmove", e=>{
   }
   e.preventDefault();
   qaSwipeVisual(dx);
+  // Dragged far enough — complete the back step now, mid-drag, so
+  // the screen is gone well before the finger reaches the edge.
+  // (Not over a sheet / reduced motion: those wait for release.)
+  if(!qaSwipeInstant() && Math.abs(dx) >= (window.innerWidth || 390) * 0.6
+    && Math.abs(dy) <= 70 && Math.abs(dx) >= Math.abs(dy) * 1.35){
+    qaSwipe.committed = true;
+    qaSwipeFinish(dx);
+  }
 }, {passive:false});
 document.addEventListener("touchend", e=>{
   if(!qaSwipe) return;
   const start = qaSwipe; qaSwipe = null;
+  if(start.committed){ e.preventDefault(); return; } // finished mid-drag; swallow click
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
   if(!t){ qaSwipeReset(true); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
@@ -1182,7 +1199,10 @@ document.addEventListener("touchend", e=>{
   if(isSwipeBack){ e.preventDefault(); qaSwipeFinish(dx); }
   else if(start.locked){ e.preventDefault(); qaSwipeReset(true); } // spring back, swallow click
 }, {passive:false});
-document.addEventListener("touchcancel", ()=>{ qaSwipe = null; qaSwipeReset(true); }, {passive:true});
+document.addEventListener("touchcancel", ()=>{
+  if(qaSwipe?.committed){ qaSwipe = null; return; } // let the finish play out
+  qaSwipe = null; qaSwipeReset(true);
+}, {passive:true});
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
 attachAllSpellHelp();
 syncBanner($("#sync"));
