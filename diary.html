@@ -21,7 +21,7 @@
 <body class="diary-page">
 <div class="diary-shell">
 <header class="diary-header">
-  <span class="diary-version" id="diaryVersion">גרסה v236</span>
+  <span class="diary-version" id="diaryVersion">גרסה v237</span>
   <h1>יומן עבודה</h1>
   <p>תת״ק קפלן</p>
 </header>
@@ -72,7 +72,7 @@
         <span class="diary-home-chevron" aria-hidden="true">‹</span>
       </button>
       <div id="todayDiaries" class="diary-today" hidden></div>
-      <p class="muted small diary-home-hint">יומן של היום הוא ראשון וניתן לעריכה לכולם עד 13:00. ב־13:00 הוא ננעל, יורד ממסך הבית ועובר ליומנים השמורים, ורק אורון יכול לערוך אותו. אחרי שמירה חוזרים לכאן, למסך הבית.</p>
+      <p class="muted small diary-home-hint">יומן של היום הוא ראשון וניתן לעריכה לכולם עד 12:00. ב־12:00 הוא ננעל, יורד ממסך הבית ועובר ליומנים השמורים, ורק אורון יכול לערוך אותו. אחרי שמירה חוזרים לכאן, למסך הבית.</p>
     </section>
 
     <div id="diaryFormView" hidden>
@@ -199,7 +199,6 @@
     <section class="diary-card">
       <h2 class="diary-card-title">סיכום ברור לענת</h2>
       <pre id="anatSummary" class="diary-anat-pre"></pre>
-      <button id="copyAnatBtn" class="diary-secondary-btn diary-wide" type="button">העתק סיכום לענת</button>
       <button id="anatExcelBtn" class="diary-secondary-btn diary-wide" type="button" hidden>⬇️ סיכום לענת באקסל</button>
     </section>
 
@@ -221,7 +220,7 @@
         <h2 class="diary-card-title" id="historyTitle">יומנים שמורים</h2>
         <span class="diary-history-count" id="historyCount"></span>
       </div>
-      <p class="muted small diary-history-hint">לחץ על יומן כדי לפתוח אותו. יומן של היום הוא ראשון וניתן לעריכה לכולם עד 13:00; מ־13:00 הוא נעול ורק אורון יכול לערוך. מחיקה וייצוא — לאדמין בלבד.</p>
+      <p class="muted small diary-history-hint">לחץ על יומן כדי לפתוח אותו. יומן של היום הוא ראשון וניתן לעריכה לכולם עד 12:00; מ־12:00 הוא נעול ורק אורון יכול לערוך. מחיקה וייצוא — לאדמין בלבד.</p>
       <input id="historySearch" type="search" placeholder="חיפוש: תאריך, קבלן, מיקום, מי שמר…" aria-label="חיפוש ביומנים שמורים">
       <button id="exportBtn" class="diary-secondary-btn diary-history-export" type="button">⬇️ ייצוא כל היומנים לאקסל (CSV)</button>
       <div id="history"></div>
@@ -284,6 +283,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=232"></script>
-<script src="diary.js?v=236"></script>
+<script src="diary.js?v=237"></script>
 </body>
 </html>

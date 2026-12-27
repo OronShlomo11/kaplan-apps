@@ -129,8 +129,8 @@ let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
 let historyOpen = false, expandedDiaryId = null;
 // Diary states (Oron 27/12/2026): today's diary is "ראשון"
-// (preliminary) until 13:00 Israel time — anyone can open and fix
-// it, and it sits on the home screen. At 13:00 it locks, leaves
+// (preliminary) until 12:00 Israel time — anyone can open and fix
+// it, and it sits on the home screen. At 12:00 it locks, leaves
 // the home screen for the saved diaries, and only admin Oron can
 // edit it. Past diaries stay locked the same way. Every save
 // bumps the diary's own version (גרסה 1, 2, 3...).
@@ -159,11 +159,11 @@ function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.t
 // Edit / delete / export of saved diaries: admin Oron only.
 function isAdmin(){ return session?.role==="main" && isMainName(session.name||""); }
 function diaryVersionOf(d){ return Math.max(1, parseInt(d?.diaryVersion,10)||1); }
-// ראשון (preliminary) = dated today before 13:00 Israel time, or a
+// ראשון (preliminary) = dated today before 12:00 Israel time, or a
 // future date prepared ahead: still editable by everyone. From
-// 13:00 on its day — and for any past date — it is locked and
+// 12:00 on its day — and for any past date — it is locked and
 // only admin Oron can edit it.
-const DIARY_LOCK_MINUTES = 13 * 60; // 13:00 Asia/Jerusalem
+const DIARY_LOCK_MINUTES = 12 * 60; // 12:00 Asia/Jerusalem
 function israelNowParts(now = new Date()){
   const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jerusalem",
     year:"numeric",month:"2-digit",day:"2-digit",
@@ -182,9 +182,9 @@ function isDiaryOpen(d, now = new Date()){
 function canEditDiary(d){ return !!session && (isAdmin() || isDiaryOpen(d)); }
 function diaryStateLabel(d){
   if(isDiaryOpen(d))
-    return d.date === todayISO() ? "🟢 ראשון — ניתן לעריכה עד 13:00"
+    return d.date === todayISO() ? "🟢 ראשון — ניתן לעריכה עד 12:00"
       : "🟢 ראשון — ניתן לעריכה";
-  return d.date === todayISO() ? "🔒 נעול מ־13:00 — רק אורון יכול לערוך"
+  return d.date === todayISO() ? "🔒 נעול מ־12:00 — רק אורון יכול לערוך"
     : "🔒 נעול — רק אורון יכול לערוך";
 }
 // A half-filled diary is a draft: going home and back must not wipe
@@ -216,15 +216,15 @@ function updateHome(){
     ? `צפייה ביומנים שכבר נשמרו · אחרון: ${fmtDate(diaries[0].date)}`
     : "צפייה ביומנים שכבר נשמרו";
 }
-// Today's ראשון diary sits on the home screen until 13:00: tap
+// Today's ראשון diary sits on the home screen until 12:00: tap
 // it to open it, or press ערוך to fix it right away (everyone).
-// From 13:00 it is locked, so it leaves home and lives only in
+// From 12:00 it is locked, so it leaves home and lives only in
 // the saved diaries (the 60s refresh re-renders this by itself).
 function renderTodayDiaries(){
   const box=$("#todayDiaries"); if(!box) return;
   const today=diaries.filter(d=>d.date===todayISO() && isDiaryOpen(d));
   box.hidden = !today.length;
-  box.innerHTML = today.length ? `<h3 class="diary-today-title">יומן היום — ראשון, ניתן לעריכה עד 13:00</h3>` +
+  box.innerHTML = today.length ? `<h3 class="diary-today-title">יומן היום — ראשון, ניתן לעריכה עד 12:00</h3>` +
     today.map(raw=>{
       const d=diarySummaryData(raw);
       return `<div class="diary-today-card">
@@ -1298,10 +1298,6 @@ document.getElementById("historySearch")?.addEventListener("input",ev=>{
 });
 
 $$(".staffPresence").forEach(x=>{ x.disabled=session?.role!=="main"; x.addEventListener("change",recalc); });
-$("#copyAnatBtn")?.addEventListener("click",async()=>{
-  await navigator.clipboard.writeText($("#anatSummary").textContent);
-  $("#copyAnatBtn").textContent="הועתק"; setTimeout(()=>$("#copyAnatBtn").textContent="העתק סיכום לענת",1500);
-});
 
 setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
 $$(".aconexPermanent").forEach(x=>x.addEventListener("change",recalc));
