@@ -586,3 +586,11 @@ body.diary-editing .diary-save-btn{outline:3px solid #0b3d66;outline-offset:2px}
 .diary-version-pill{background:#e8eff5;color:#0b3d66;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:800}
 .diary-locked-note{flex:1 1 100%;background:#eceff3;color:#5b7183;border-radius:12px;padding:11px 14px;font-size:14.5px;font-weight:700;text-align:center}
 @media(max-width:420px){.diary-today-main strong{font-size:16.5px}.diary-today-edit{padding:11px 16px}}
+
+/* ===== Diary v235: activities visible + Anat Excel ===== */
+.diary-activity-preview{display:block;margin-top:9px;background:#f4f7fa;border:1px solid #e1eaf1;border-radius:12px;padding:8px 11px;font-size:14px;font-weight:700;color:#12212e;line-height:1.55}
+.diary-activity-preview>span{display:block;overflow-wrap:anywhere}
+.diary-activity-none{color:#5b7183;font-weight:600}
+.diary-today-main .diary-activity-preview{margin-top:7px}
+.diary-anat-excel-btn{margin-top:10px}
+#anatExcelBtn{margin-top:8px}

@@ -208,6 +208,7 @@ function renderTodayDiaries(){
         <button type="button" class="diary-today-main" data-today-open="${d.id}">
           <strong>${d.shift==="night"?"🌙 לילה":"☀️ בוקר"} · סה״כ ${d.total} עובדים</strong>
           <small>גרסה ${diaryVersionOf(d)} · נשמר על ידי ${esc(d.savedBy||"—")} · לחץ לפתיחה</small>
+          ${diaryActivities(d).length?`<span class="diary-activity-preview">${diaryActivities(d).map(e=>`<span>• ${esc(entryActivityText(e))}</span>`).join("")}</span>`:""}
         </button>
         <button type="button" class="diary-today-edit" data-today-edit="${d.id}">✏️ ערוך</button>
       </div>`;
@@ -867,18 +868,56 @@ function equipmentLabel(eq){
   return (t?t[1]:eq.type) + (eq.quantity>1?` ×${eq.quantity}`:"")
     + " — " + (loc?loc[1]:eq.location) + (eq.owner?` (הזמין: ${eq.owner})`:"");
 }
+
+// Activities must be visible in saved diaries, not buried under the
+// Anat summary. Legacy entries may carry only codes (place/area/
+// section/action) without Hebrew labels, so derive the labels here.
+function entryLocationLabel(e){
+  if(e.locationLabel) return e.locationLabel;
+  const placeHe = e.place==="other" ? (e.placeOther||e.placeLabel||"אחר") : labelOf(PLACES, e.place||"", true);
+  const areaHe = e.area==="other" ? (e.areaOther||e.areaLabel||"אחר")
+    : labelOf(areasFor(e.place||"station"), e.area||"", true);
+  const sectionHe = e.section==="other" ? (e.sectionOther||e.sectionLabel||"אחר")
+    : (e.section ? `${e.area==="sidewall"?"קיר":"מקטע"} ${e.section}` : (e.sectionLabel||""));
+  const parts=[placeHe||e.placeLabel, areaHe||e.areaLabel, sectionHe].filter(Boolean);
+  return parts.length ? parts.join(" · ") : (e.location||"");
+}
+function entryWorkLabel(e){
+  if(e.work) return e.work;
+  if(e.action==="other") return e.actionOther||"אחר";
+  return labelOf(ACTIONS, e.action||"", true) || "";
+}
+function entryActivityText(e){
+  // e.g. "3 פועלים בקונקורס · מקטע 1 — ברזל (CSCEC אינפרא 2)"
+  const loc=entryLocationLabel(e), work=entryWorkLabel(e);
+  return `${e.count||0} פועלים${loc?` ב${loc}`:""}${work?` — ${work}`:""}${e.volume?` · ${e.volume} קוב`:""}${e.contractor?` (${e.contractor})`:""}`;
+}
+function diaryActivities(d){
+  return (diarySummaryData(d).entries||[]).filter(e=>(e.count||0)>0);
+}
+
 function diarySummaryData(d){
   const entries=(d.entries?.length?d.entries:(d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det,contractor:c.name}))))
     .filter(e=>e.contractor!=="אלקטרה");
   const subcontractorTotal=d.subcontractorTotal ?? entries.reduce((s,e)=>s+(e.count||0),0);
   let staffPresence=d.staffPresence||[];
   if(!staffPresence.length && d.staffTemplate) staffPresence=STAFF.map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
-  return {...d, entries, contractors:(d.contractors||[]).filter(c=>c.name!=="אלקטרה"), subcontractorTotal, staffPresence, electraTotal:staffPresence.length,
+  let contractors=(d.contractors||[]).filter(c=>c.name!=="אלקטרה");
+  if(!contractors.length && entries.length){
+    const by=new Map();
+    for(const e of entries){
+      if(!by.has(e.contractor)) by.set(e.contractor,{name:e.contractor,details:[],total:0});
+      const c=by.get(e.contractor); c.details.push(e); c.total+=e.count||0;
+    }
+    contractors=[...by.values()];
+  }
+  return {...d, entries, contractors, subcontractorTotal, staffPresence, electraTotal:staffPresence.length,
     total:d.total ?? subcontractorTotal+staffPresence.length};
 }
 function renderHistory(){
   $("#historyCard").hidden = !historyOpen;
   if($("#exportBtn")) $("#exportBtn").hidden = !isAdmin();
+  if($("#anatExcelBtn")) $("#anatExcelBtn").hidden = !isAdmin();
   const q = historyQuery.trim();
   const visible = diaries.filter(raw=>{
     if(!q) return true;
@@ -912,6 +951,7 @@ function renderHistory(){
       <span class="diary-history-stats">
         ${stat(d.subcontractorTotal,"קבלני משנה")}${stat(d.electraTotal,"אלקטרה")}${stat(d.inspectors||0,"פקחים")}${stat(eqTotal,"צמ״ה")}
       </span>
+      ${diaryActivities(d).length?`<span class="diary-activity-preview">${diaryActivities(d).map(e=>`<span>• ${esc(entryActivityText(e))}</span>`).join("")}</span>`:`<span class="diary-activity-preview diary-activity-none">אין פעילויות ביומן הזה</span>`}
       <span class="diary-history-meta">נשמר על ידי ${esc(d.savedBy||"—")}${d.lastEditedBy&&d.lastEditedBy!==d.savedBy?` · נערך אחרון על ידי ${esc(d.lastEditedBy)}`:""}${isEditing?" · ✏️ בעריכה עכשיו":""} · ${isOpen?"לחץ לסגירה":"לחץ לפתיחה"}</span>
     </button>
     <div class="diary-history-detail"${isOpen?"":" hidden"}>
@@ -922,10 +962,11 @@ function renderHistory(){
         <button type="button" class="red diary-history-del" data-del="${d.id}">מחק</button>`:""}
         <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
       </div>
+      <h3 class="diary-history-sub">פעילויות (${diaryActivities(d).length})</h3>
+      ${diaryActivities(d).length ? diaryActivities(d).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span class="diary-history-entry-text"><strong>${esc(entryActivityText(e))}</strong><small>${esc(e.contractor||"")} · ${esc(entryLocationLabel(e))}${entryWorkLabel(e)?` · ${esc(entryWorkLabel(e))}`:""}${e.volume?` · ${e.volume} קוב`:""}</small></span><span class="diary-history-count-pill">${e.count||0} פועלים</span></div>`).join("") : `<p class="muted small">אין פעילויות ביומן הזה.</p>`}
       <h3 class="diary-history-sub">סיכום לענת</h3>
       <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
-      <h3 class="diary-history-sub">עבודות (${(d.entries||[]).length})</h3>
-      ${(d.entries||[]).length ? (d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span class="diary-history-entry-text"><strong>${esc(e.contractor||"")}</strong><small>${esc(e.locationLabel||e.location||"")}${e.work?` · ${esc(e.work)}`:""}${e.volume?` · ${e.volume} קוב`:""}</small></span><span class="diary-history-count-pill">${e.count||0} פועלים</span></div>`).join("") : `<p class="muted small">אין שורות עבודה ביומן הזה.</p>`}
+      ${isAdmin()?`<button type="button" class="diary-secondary-btn diary-wide diary-anat-excel-btn" data-anat-excel="${d.id}">⬇️ סיכום לענת באקסל</button>`:""}
       ${(d.staffPresence||[]).length?`<h3 class="diary-history-sub">נוכחות אלקטרה</h3><div class="diary-history-chips">${d.staffPresence.map(x=>`<span class="diary-history-chip">${esc(x.name)} — ${esc(x.role||"")}</span>`).join("")}</div>`:""}
       ${(d.equipment||[]).length?`<h3 class="diary-history-sub">ציוד / צמ״ה</h3><div class="diary-history-chips">${d.equipment.map(eq=>`<span class="diary-history-chip">${esc(equipmentLabel(eq))}</span>`).join("")}</div>`:""}
       ${d.notes?`<h3 class="diary-history-sub">הערות</h3><p class="diary-history-notes">${esc(d.notes)}</p>`:""}
@@ -955,6 +996,7 @@ function renderHistory(){
   $$("#history [data-close]").forEach(b=> b.onclick = () => toggleDiary(b.closest("[data-diary-card]"), false));
   $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
   $$("#history [data-export]").forEach(b=> b.onclick = () => exportCsv(b.dataset.export));
+  $$("#history [data-anat-excel]").forEach(b=> b.onclick = () => exportAnatExcel(b.dataset.anatExcel));
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
     if(!isAdmin()) return;
     if(!confirm("למחוק את היומן?")) return;
@@ -1084,6 +1126,66 @@ function exportCsv(diaryId){
   downloadCsv(list.length===1 ? `yoman-${list[0].date}.csv` : "yoman-avoda.csv", rows);
 }
 
+
+// סיכום לענת באקסל — same shape as her כ"א לפי מקטעים table:
+// מנהל פרויקט | מהנדס ביצוע | תאריך | תתי מקטעי G | עובדים (אלקטרה
+// נוכחים) | פועלי קבלני משנה | פקחי תנועה | כלי צמ"ה | סה"כ (=E+F+G).
+// A second sheet lists the day's activities, so nothing is hidden.
+async function exportAnatExcel(diaryId){
+  if(!isAdmin()) return;
+  const raw = typeof diaryId==="string" ? diaries.find(d=>d.id===diaryId) : readForm();
+  if(!raw) return;
+  const d = diarySummaryData(raw);
+  const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
+  try{
+    if(!window.ExcelJS){
+      await new Promise((res,rej)=>{ const sc=document.createElement("script");
+        sc.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+        sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+    }
+    const wb=new ExcelJS.Workbook();
+    const ws=wb.addWorksheet("כ\"א לפי מקטעים",{views:[{rightToLeft:true}]});
+    ws.columns=[{width:18},{width:18},{width:14},{width:16},{width:12},{width:18},{width:16},{width:14},{width:20}];
+    const title=ws.addRow(["קו ירוק - אינפרא 02 - כ\"א לפי מקטעים"]);
+    ws.mergeCells(title.number,1,title.number,9);
+    title.font={bold:true,size:14,color:{argb:"FF0B3D66"}};
+    title.alignment={horizontal:"center",vertical:"middle"};
+    const head=ws.addRow(["מנהל פרויקט","מהנדס ביצוע","תאריך","תתי מקטעי G","עובדים","פועלי קבלני משנה","פקחי תנועה","כלי צמ\"ה","סה\"כ עובדים במקטע"]);
+    head.font={bold:true,color:{argb:"FFFFFFFF"}};
+    head.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0B2A4A"}};
+    head.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+    head.height=32;
+    const row=ws.addRow(["Lidan Shahar","Oron Shlomo",d.date,"G3-2.2 תחנת קפלן",
+      d.electraTotal,d.subcontractorTotal,d.inspectors||0,eqTotal,
+      {formula:"E3+F3+G3",result:d.electraTotal+d.subcontractorTotal+(d.inspectors||0)}]);
+    row.alignment={horizontal:"center",vertical:"middle"};
+    row.height=24;
+    const note=ws.addRow([`משמרת ${d.shift==="night"?"לילה":"בוקר"} · עובדי אלקטרה נוכחים: ${(d.staffPresence||[]).map(x=>x.name).join(", ")||"—"}`]);
+    ws.mergeCells(note.number,1,note.number,9);
+    note.font={color:{argb:"FF5B7183"},size:11};
+    // Activities sheet — every work row of the diary.
+    const act=wb.addWorksheet("פעילויות",{views:[{rightToLeft:true}]});
+    act.columns=[{width:52},{width:20},{width:34},{width:18},{width:14},{width:14}];
+    const ah=act.addRow(["פעילות","קבלן","מיקום","עבודה","פועלים","קוב בטון"]);
+    ah.font={bold:true,color:{argb:"FFFFFFFF"}};
+    ah.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0B2A4A"}};
+    ah.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+    for(const e of diaryActivities(d))
+      act.addRow([entryActivityText(e),e.contractor||"",entryLocationLabel(e),entryWorkLabel(e),e.count||0,e.volume||""]);
+    const credit=act.addRow(["Developed by Oron Shlomo"]);
+    act.mergeCells(credit.number,1,credit.number,6);
+    credit.getCell(1).alignment={horizontal:"center"};
+    credit.getCell(1).font={color:{argb:"FF5B7183"},size:10};
+    ws.oddFooter={center:{text:"Developed by Oron Shlomo"}};
+    act.oddFooter={center:{text:"Developed by Oron Shlomo"}};
+    const buf=await wb.xlsx.writeBuffer();
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+    a.download=`דיווח יומי לענת ${String(d.date||"").split("-").reverse().join(".")}.xlsx`;
+    a.click(); URL.revokeObjectURL(a.href);
+  }catch(e){ alert("ייצוא האקסל נכשל: "+e.message); }
+}
+
 async function showApp(){
   $("#login").hidden = !!session;
   $("#app").hidden = !session;
@@ -1151,6 +1253,7 @@ $("#copyBtn").onclick = async (ev) => {
   $("#copyBtn").textContent="הועתק"; setTimeout(()=>$("#copyBtn").textContent="העתק",1500);
 };
 $("#exportBtn").onclick = () => exportCsv();
+if($("#anatExcelBtn")) $("#anatExcelBtn").onclick = () => exportAnatExcel();
 $$("#shiftPills [data-shift]").forEach(b=> b.onclick = () => {
   $("#shift").value = b.dataset.shift;
   $$("#shiftPills [data-shift]").forEach(x=>x.classList.toggle("active", x===b));
