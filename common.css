@@ -795,8 +795,8 @@ html[dir="ltr"] .app-back-btn{padding:6px 12px 6px 16px}
    (or left-to-right) drag reliably means "back". Inputs keep
    manipulation for text handling; #helpFab keeps touch-action:none. */
 body.qa-page,body.diary-page,
-body.qa-page button,body.qa-page a,body.qa-page label,body.qa-page [role="button"],
-body.diary-page button,body.diary-page a,body.diary-page label,body.diary-page [role="button"]{
+body.qa-page *:not(input):not(textarea):not(select):not([contenteditable]):not(#helpFab),
+body.diary-page *:not(input):not(textarea):not(select):not([contenteditable]):not(#helpFab){
   touch-action:pan-y pinch-zoom}
 
 /* Swipe-back fade (QA + diary, WhatsApp-style): while dragging, JS
@@ -804,10 +804,10 @@ body.diary-page button,body.diary-page a,body.diary-page label,body.diary-page [
    inline, no transition); on release .swipe-settling animates the
    fade-out / spring-back / fade-in. */
 body.qa-page,body.diary-page{overflow-x:hidden}
-.qa-shell.swipe-dragging,.diary-shell.swipe-dragging,.diary-bottom-bar.swipe-dragging{
+.qa-shell.swipe-dragging,.qa-bottom-bar.swipe-dragging,.diary-shell.swipe-dragging,.diary-bottom-bar.swipe-dragging{
   transition:none!important;will-change:transform,opacity}
-.qa-shell.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{
-  transition:transform .24s cubic-bezier(.22,.9,.3,1),opacity .24s ease!important;
+.qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{
+  transition:transform .26s cubic-bezier(.22,.9,.3,1),opacity .26s ease!important;
   will-change:transform,opacity}
 @media(prefers-reduced-motion:reduce){
-  .qa-shell.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{transition:none!important}}
+  .qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{transition:none!important}}

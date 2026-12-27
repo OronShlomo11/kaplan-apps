@@ -1386,13 +1386,12 @@ document.getElementById("diaryBackBtn")?.addEventListener("click",()=>{
 // a short right-to-left drag like in WhatsApp, or left-to-right.
 // Home and login are already the first screen — the drag does nothing there.
 let diarySwipe = null;
-// WhatsApp-style drag: the screen moves faster than the finger
-// (x1.45) and fades out while dragging, so by the time the finger
-// reaches 3/4 of the screen width the screen is already fully off
-// (translated past the edge, opacity 0). In practice the back step
-// auto-completes at 60% of the width, without waiting for release;
-// releasing past ~38px also completes it, releasing short springs
-// the screen back into place.
+// WhatsApp-style interactive back drag: the screen follows the
+// finger 1:1 (like WhatsApp / iOS) and fades as it goes, so by
+// 3/4 of the width it is essentially gone. It completes on
+// release past ~28% of the width, on a quick flick, or by itself
+// once dragged past half the screen — never only at the very
+// end. Releasing short springs the screen back into place.
 const diaryReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const diarySwipeEls = ()=>[document.querySelector(".diary-shell"), document.getElementById("bottomBar")].filter(Boolean);
 function diaryCanSwipeBack(){
@@ -1403,11 +1402,11 @@ function diaryCanSwipeBack(){
 function diarySwipeVisual(dx){
   if(diaryReducedMotion.matches) return;
   const w = window.innerWidth || 390;
-  const p = Math.min(Math.abs(dx) / (w * 0.75), 1); // fully faded at 3/4 width
+  const p = Math.min(Math.abs(dx) / (w * 0.75), 1); // gone by 3/4 width
   diarySwipeEls().forEach(el=>{
     el.classList.add("swipe-dragging");
-    el.style.transform = `translateX(${dx * 1.45}px) scale(${1 - p * 0.04})`;
-    el.style.opacity = String(Math.max(0, 1 - p));
+    el.style.transform = `translateX(${dx}px)`;
+    el.style.opacity = String(1 - 0.92 * Math.pow(p, 1.5));
   });
 }
 function diarySwipeInstant(){
@@ -1448,7 +1447,7 @@ function diarySwipeFinish(dx){
     el.classList.remove("swipe-dragging");
     el.classList.add("swipe-settling");
     void el.offsetWidth;
-    el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.05}px) scale(.96)`;
+    el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.02}px)`;
     el.style.opacity = "0";
   });
   setTimeout(done, 190);
@@ -1462,11 +1461,11 @@ document.addEventListener("touchstart", e=>{
     diarySwipe = null; return;
   }
   for(let el = target; el && el !== document.body; el = el.parentElement){
-    if(el.scrollWidth > el.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(el).overflowX)){
+    if(el.scrollWidth > el.clientWidth + 24 && /auto|scroll/.test(getComputedStyle(el).overflowX)){
       diarySwipe = null; return;
     }
   }
-  diarySwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now(), locked:false};
+  diarySwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now(), locked:false, pts:[{x:t.clientX, at:Date.now()}]};
 }, {passive:true});
 document.addEventListener("touchmove", e=>{
   if(!diarySwipe || e.touches.length !== 1) return;
@@ -1476,17 +1475,19 @@ document.addEventListener("touchmove", e=>{
   if(diarySwipe.committed){ e.preventDefault(); return; } // already going back
   if(!diarySwipe.locked){
     // Vertical scroll wins — hand the gesture back to the browser.
-    if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){ diarySwipe = null; return; }
-    if(Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    if(Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2){ diarySwipe = null; return; }
+    if(Math.abs(dx) <= 6 || Math.abs(dx) < Math.abs(dy)) return;
     diarySwipe.locked = true;
   }
   e.preventDefault();
+  diarySwipe.pts.push({x:t.clientX, at:Date.now()});
+  if(diarySwipe.pts.length > 8) diarySwipe.pts.shift();
   diarySwipeVisual(dx);
   // Dragged far enough — complete the back step now, mid-drag, so
   // the screen is gone well before the finger reaches the edge.
   // (Not over a sheet / confirm / reduced motion: those wait for release.)
-  if(!diarySwipeInstant() && Math.abs(dx) >= (window.innerWidth || 390) * 0.6
-    && Math.abs(dy) <= 70 && Math.abs(dx) >= Math.abs(dy) * 1.35){
+  if(!diarySwipeInstant() && Math.abs(dx) >= (window.innerWidth || 390) * 0.5
+    && Math.abs(dx) >= Math.abs(dy)){
     diarySwipe.committed = true;
     diarySwipeFinish(dx);
   }
@@ -1498,8 +1499,15 @@ document.addEventListener("touchend", e=>{
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
   if(!t){ diarySwipeReset(true); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
-  const isSwipeBack = Math.abs(dx) >= 38 && Math.abs(dy) <= 55
-    && Math.abs(dx) >= Math.abs(dy) * 1.35 && Date.now() - start.at <= 1800;
+  const w = window.innerWidth || 390;
+  // Flick velocity over the last ~120ms, like WhatsApp: a short
+  // quick swipe back counts even if it did not travel far.
+  const now = Date.now(), pts = (start.pts || []).filter(p=>now - p.at <= 140);
+  const vel = pts.length > 1 && now > pts[0].at
+    ? (t.clientX - pts[0].x) / (now - pts[0].at) : 0;
+  const isSwipeBack = start.locked && Math.abs(dx) >= Math.abs(dy) * 0.8
+    && (Math.abs(dx) >= Math.max(90, w * 0.28)
+      || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === Math.sign(dx)));
   if(isSwipeBack){ e.preventDefault(); diarySwipeFinish(dx); }
   else if(start.locked){ e.preventDefault(); diarySwipeReset(true); } // spring back, swallow click
 }, {passive:false});
