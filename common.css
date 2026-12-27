@@ -804,6 +804,23 @@ body.diary-page *:not(input):not(textarea):not(select):not([contenteditable]):no
    inline, no transition); on release .swipe-settling animates the
    fade-out / spring-back / fade-in. */
 body.qa-page,body.diary-page{overflow-x:hidden}
+/* Previous screen revealed behind the drag (WhatsApp-style): a fixed,
+   non-interactive clone of the screen we are going back to, sitting
+   under the current shell. JS parallaxes it in from the revealed side
+   and undims it as the drag progresses, so the destination is already
+   visible while the finger is still down — not a blank fade. */
+.swipe-underlay{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  box-sizing:border-box;padding-top:calc(34px + env(safe-area-inset-top));
+  will-change:transform,filter}
+.swipe-underlay *{animation:none!important;transition:none!important}
+.swipe-underlay.swipe-settling{
+  transition:transform .26s cubic-bezier(.22,.9,.3,1),filter .26s ease!important}
+/* The current screen must be opaque while it slides, or the underlay
+   would show through it before it has moved. */
+.qa-shell.swipe-dragging,.qa-shell.swipe-settling{position:relative;z-index:1;background:#eef1f4;
+  box-shadow:0 0 32px rgba(11,42,61,.35)}
+.diary-shell.swipe-dragging,.diary-shell.swipe-settling{position:relative;z-index:1;background:#f4f7fa;
+  box-shadow:0 0 32px rgba(11,42,61,.35)}
 .qa-shell.swipe-dragging,.qa-bottom-bar.swipe-dragging,.diary-shell.swipe-dragging,.diary-bottom-bar.swipe-dragging{
   transition:none!important;will-change:transform,opacity}
 .qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{

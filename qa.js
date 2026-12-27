@@ -1123,21 +1123,102 @@ function qaCanSwipeBack(){
   return !!session && (view === "list" || view === "new"
     || !$("#exportLangOverlay").hidden || !!document.getElementById("helpOverlay"));
 }
+
+let qaUnderlay = null;
+// Build the previous screen as a fixed clone under the current one,
+// so dragging reveals where "back" actually goes (WhatsApp-style),
+// with parallax + dim that resolve as the drag progresses.
+function qaBuildUnderlay(){
+  if(qaUnderlay || qaSwipeInstant()) return;
+  const shell = qaShell;
+  if(!shell) return;
+  const clone = shell.cloneNode(true);
+  clone.classList.remove("swipe-dragging","swipe-settling");
+  clone.removeAttribute("style");
+  const sec = id => clone.querySelector("#" + id);
+  let prevScroll = window.scrollY || 0;
+  if(view === "list" && editingId){
+    clone.querySelector(".editForm")?.remove();
+  } else if(view === "list" && expandedId){
+    clone.querySelector(".qa-defect-detail")?.remove();
+    clone.querySelector(".qa-defect-expanded")?.classList.remove("qa-defect-expanded");
+  } else { // list / new -> home
+    if(sec("homeView")) sec("homeView").hidden = false;
+    if(sec("listView")) sec("listView").hidden = true;
+    if(sec("newForm")) sec("newForm").hidden = true;
+    if(sec("qaBackRow")) sec("qaBackRow").hidden = true;
+    prevScroll = 0;
+  }
+  clone.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+  clone.querySelectorAll("input,textarea,select,button,a").forEach(el=>{
+    el.setAttribute("tabindex","-1"); el.setAttribute("aria-hidden","true");
+  });
+  clone.style.marginTop = prevScroll ? `-${prevScroll}px` : "";
+  const wrap = document.createElement("div");
+  wrap.className = "swipe-underlay";
+  wrap.setAttribute("aria-hidden","true");
+  if("inert" in wrap) wrap.inert = true;
+  wrap.appendChild(clone);
+  if(view === "list"){
+    const bar = document.getElementById("bottomBar");
+    if(bar && !bar.hidden){
+      const barClone = bar.cloneNode(true);
+      barClone.removeAttribute("id");
+      barClone.classList.remove("swipe-dragging","swipe-settling");
+      barClone.removeAttribute("style");
+      barClone.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      wrap.appendChild(barClone);
+    }
+  }
+  document.body.prepend(wrap);
+  qaUnderlay = wrap;
+}
+function qaUnderlayVisual(dx){
+  if(!qaUnderlay) return;
+  qaUnderlay.classList.remove("swipe-settling");
+  const w = window.innerWidth || 390;
+  const p = Math.min(Math.abs(dx) / w, 1);
+  const dir = dx < 0 ? -1 : 1;
+  // Parallax: starts shifted toward the revealed side, settles at 0;
+  // dimmed at first, full brightness when the drag completes.
+  qaUnderlay.style.transform = `translateX(${-dir * (1 - p) * w * 0.28}px)`;
+  qaUnderlay.style.filter = `brightness(${0.72 + 0.28 * p})`;
+}
+function qaRemoveUnderlay(){
+  if(qaUnderlay){ qaUnderlay.remove(); qaUnderlay = null; }
+}
+function qaSettleUnderlay(toPlace, dx){
+  if(!qaUnderlay) return;
+  const w = window.innerWidth || 390;
+  const dir = dx < 0 ? -1 : 1;
+  qaUnderlay.classList.add("swipe-settling");
+  void qaUnderlay.offsetWidth;
+  qaUnderlay.style.transform = toPlace ? "translateX(0px)"
+    : `translateX(${-dir * w * 0.28}px)`;
+  qaUnderlay.style.filter = toPlace ? "brightness(1)" : "brightness(0.72)";
+}
 function qaSwipeVisual(dx){
   if(!qaShell || qaReducedMotion.matches) return;
-  const w = window.innerWidth || 390;
-  const p = Math.min(Math.abs(dx) / (w * 0.75), 1); // gone by 3/4 width
+  // Current screen stays opaque and follows the finger 1:1; the
+  // previous screen is revealed behind it (parallax + undim).
+  qaBuildUnderlay();
   qaSwipeEls().forEach(el=>{
     el.classList.add("swipe-dragging");
     el.style.transform = `translateX(${dx}px)`;
-    el.style.opacity = String(1 - 0.92 * Math.pow(p, 1.5));
+    el.style.opacity = "1";
   });
+  qaUnderlayVisual(dx);
 }
 function qaSwipeInstant(){
   return !qaShell || qaReducedMotion.matches
     || !$("#exportLangOverlay").hidden || !!document.getElementById("helpOverlay");
 }
-function qaSwipeReset(animate){
+function qaSwipeReset(animate, dx){
+  if(animate && qaUnderlay){
+    qaSettleUnderlay(false, dx || 1);
+    const stale = qaUnderlay;
+    setTimeout(()=>{ if(qaUnderlay === stale) qaRemoveUnderlay(); }, 280);
+  } else if(!animate) qaRemoveUnderlay();
   qaSwipeEls().forEach(el=>{
     el.classList.remove("swipe-dragging");
     if(animate && !qaReducedMotion.matches){
@@ -1152,15 +1233,11 @@ function qaSwipeFinish(dx){
   const dir = dx < 0 ? -1 : 1;
   const instant = qaSwipeInstant();
   const done = ()=>{
+    // The underlay already IS the destination screen, in place and
+    // undimmed — swap in the real one with no extra fade-in.
+    qaRemoveUnderlay();
     qaSwipeReset(false);
     if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
-    if(!instant){ // new screen fades / slides in from the other side
-      qaSwipeEls().forEach(el=>{
-        el.style.transform = `translateX(${-dir * 26}px)`;
-        el.style.opacity = ".35";
-      });
-      requestAnimationFrame(()=>requestAnimationFrame(()=>qaSwipeReset(true)));
-    }
   };
   if(instant){ done(); return; }
   qaSwipeEls().forEach(el=>{
@@ -1168,9 +1245,10 @@ function qaSwipeFinish(dx){
     el.classList.add("swipe-settling");
     void el.offsetWidth;
     el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.02}px)`;
-    el.style.opacity = "0";
+    el.style.opacity = "1";
   });
-  setTimeout(done, 190);
+  qaSettleUnderlay(true, dx);
+  setTimeout(done, 260);
 }
 document.addEventListener("touchstart", e=>{
   if(e.touches.length !== 1){ qaSwipe = null; return; }
@@ -1202,6 +1280,7 @@ document.addEventListener("touchmove", e=>{
   e.preventDefault();
   qaSwipe.pts.push({x:t.clientX, at:Date.now()});
   if(qaSwipe.pts.length > 8) qaSwipe.pts.shift();
+  qaSwipe.lastDx = dx;
   qaSwipeVisual(dx);
   // Dragged far enough — complete the back step now, mid-drag, so
   // the screen is gone well before the finger reaches the edge.
@@ -1217,7 +1296,7 @@ document.addEventListener("touchend", e=>{
   const start = qaSwipe; qaSwipe = null;
   if(start.committed){ e.preventDefault(); return; } // finished mid-drag; swallow click
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
-  if(!t){ qaSwipeReset(true); return; }
+  if(!t){ qaSwipeReset(true, start.lastDx || 1); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
   const w = window.innerWidth || 390;
   // Flick velocity over the last ~120ms, like WhatsApp: a short
@@ -1229,11 +1308,11 @@ document.addEventListener("touchend", e=>{
     && (Math.abs(dx) >= Math.max(90, w * 0.28)
       || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === Math.sign(dx)));
   if(isSwipeBack){ e.preventDefault(); qaSwipeFinish(dx); }
-  else if(start.locked){ e.preventDefault(); qaSwipeReset(true); } // spring back, swallow click
+  else if(start.locked){ e.preventDefault(); qaSwipeReset(true, dx); } // spring back, swallow click
 }, {passive:false});
 document.addEventListener("touchcancel", ()=>{
   if(qaSwipe?.committed){ qaSwipe = null; return; } // let the finish play out
-  qaSwipe = null; qaSwipeReset(true);
+  const lastDx = qaSwipe?.lastDx || 1; qaSwipe = null; qaSwipeReset(true, lastDx);
 }, {passive:true});
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
 attachAllSpellHelp();

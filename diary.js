@@ -1399,15 +1399,90 @@ function diaryCanSwipeBack(){
     || !$("#equipmentModal").hidden || !$("#entryModal").hidden
     || !!document.getElementById("helpOverlay"));
 }
+
+let diaryUnderlay = null;
+// Build the previous screen as a fixed clone under the current one,
+// so dragging reveals where "back" actually goes (WhatsApp-style),
+// with parallax + dim that resolve as the drag progresses.
+function diaryBuildUnderlay(){
+  if(diaryUnderlay || diarySwipeInstant()) return;
+  const shell = document.querySelector(".diary-shell");
+  if(!shell) return;
+  const clone = shell.cloneNode(true);
+  clone.classList.remove("swipe-dragging","swipe-settling");
+  clone.removeAttribute("style");
+  const sec = id => clone.querySelector("#" + id);
+  let prevScroll = window.scrollY || 0;
+  if(diaryView === "saved" && expandedDiaryId){
+    clone.querySelectorAll(".diary-history-detail").forEach(el=>el.hidden = true);
+    clone.querySelectorAll(".diary-history-item.expanded").forEach(el=>el.classList.remove("expanded"));
+  } else { // form / saved -> home
+    if(sec("homeView")) sec("homeView").hidden = false;
+    if(sec("diaryFormView")) sec("diaryFormView").hidden = true;
+    if(sec("savedView")) sec("savedView").hidden = true;
+    if(sec("historyCard")) sec("historyCard").hidden = true;
+    if(sec("diaryBackRow")) sec("diaryBackRow").hidden = true;
+    prevScroll = 0;
+  }
+  clone.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+  clone.querySelectorAll("input,textarea,select,button,a").forEach(el=>{
+    el.setAttribute("tabindex","-1"); el.setAttribute("aria-hidden","true");
+  });
+  clone.style.marginTop = prevScroll ? `-${prevScroll}px` : "";
+  const wrap = document.createElement("div");
+  wrap.className = "swipe-underlay";
+  wrap.setAttribute("aria-hidden","true");
+  if("inert" in wrap) wrap.inert = true;
+  wrap.appendChild(clone);
+  if(false){
+    const bar = document.getElementById("bottomBar");
+    if(bar && !bar.hidden){
+      const barClone = bar.cloneNode(true);
+      barClone.removeAttribute("id");
+      barClone.classList.remove("swipe-dragging","swipe-settling");
+      barClone.removeAttribute("style");
+      barClone.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      wrap.appendChild(barClone);
+    }
+  }
+  document.body.prepend(wrap);
+  diaryUnderlay = wrap;
+}
+function diaryUnderlayVisual(dx){
+  if(!diaryUnderlay) return;
+  diaryUnderlay.classList.remove("swipe-settling");
+  const w = window.innerWidth || 390;
+  const p = Math.min(Math.abs(dx) / w, 1);
+  const dir = dx < 0 ? -1 : 1;
+  // Parallax: starts shifted toward the revealed side, settles at 0;
+  // dimmed at first, full brightness when the drag completes.
+  diaryUnderlay.style.transform = `translateX(${-dir * (1 - p) * w * 0.28}px)`;
+  diaryUnderlay.style.filter = `brightness(${0.72 + 0.28 * p})`;
+}
+function diaryRemoveUnderlay(){
+  if(diaryUnderlay){ diaryUnderlay.remove(); diaryUnderlay = null; }
+}
+function diarySettleUnderlay(toPlace, dx){
+  if(!diaryUnderlay) return;
+  const w = window.innerWidth || 390;
+  const dir = dx < 0 ? -1 : 1;
+  diaryUnderlay.classList.add("swipe-settling");
+  void diaryUnderlay.offsetWidth;
+  diaryUnderlay.style.transform = toPlace ? "translateX(0px)"
+    : `translateX(${-dir * w * 0.28}px)`;
+  diaryUnderlay.style.filter = toPlace ? "brightness(1)" : "brightness(0.72)";
+}
 function diarySwipeVisual(dx){
   if(diaryReducedMotion.matches) return;
-  const w = window.innerWidth || 390;
-  const p = Math.min(Math.abs(dx) / (w * 0.75), 1); // gone by 3/4 width
+  // Current screen stays opaque and follows the finger 1:1; the
+  // previous screen is revealed behind it (parallax + undim).
+  diaryBuildUnderlay();
   diarySwipeEls().forEach(el=>{
     el.classList.add("swipe-dragging");
     el.style.transform = `translateX(${dx}px)`;
-    el.style.opacity = String(1 - 0.92 * Math.pow(p, 1.5));
+    el.style.opacity = "1";
   });
+  diaryUnderlayVisual(dx);
 }
 function diarySwipeInstant(){
   return diaryReducedMotion.matches
@@ -1415,7 +1490,12 @@ function diarySwipeInstant(){
     || !$("#equipmentModal").hidden || !$("#entryModal").hidden
     || !!document.getElementById("helpOverlay");
 }
-function diarySwipeReset(animate){
+function diarySwipeReset(animate, dx){
+  if(animate && diaryUnderlay){
+    diarySettleUnderlay(false, dx || 1);
+    const stale = diaryUnderlay;
+    setTimeout(()=>{ if(diaryUnderlay === stale) diaryRemoveUnderlay(); }, 280);
+  } else if(!animate) diaryRemoveUnderlay();
   diarySwipeEls().forEach(el=>{
     el.classList.remove("swipe-dragging");
     if(animate && !diaryReducedMotion.matches){
@@ -1432,15 +1512,11 @@ function diarySwipeFinish(dx){
   // spring back first, then let diaryGoBack decide.
   const instant = diarySwipeInstant();
   const done = ()=>{
+    // The underlay already IS the destination screen, in place and
+    // undimmed — swap in the real one with no extra fade-in.
+    diaryRemoveUnderlay();
     diarySwipeReset(false);
     if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
-    if(!instant){ // new screen fades / slides in from the other side
-      diarySwipeEls().forEach(el=>{
-        el.style.transform = `translateX(${-dir * 26}px)`;
-        el.style.opacity = ".35";
-      });
-      requestAnimationFrame(()=>requestAnimationFrame(()=>diarySwipeReset(true)));
-    }
   };
   if(instant){ diarySwipeReset(true); done(); return; }
   diarySwipeEls().forEach(el=>{
@@ -1448,9 +1524,10 @@ function diarySwipeFinish(dx){
     el.classList.add("swipe-settling");
     void el.offsetWidth;
     el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.02}px)`;
-    el.style.opacity = "0";
+    el.style.opacity = "1";
   });
-  setTimeout(done, 190);
+  diarySettleUnderlay(true, dx);
+  setTimeout(done, 260);
 }
 document.addEventListener("touchstart", e=>{
   if(e.touches.length !== 1){ diarySwipe = null; return; }
@@ -1482,6 +1559,7 @@ document.addEventListener("touchmove", e=>{
   e.preventDefault();
   diarySwipe.pts.push({x:t.clientX, at:Date.now()});
   if(diarySwipe.pts.length > 8) diarySwipe.pts.shift();
+  diarySwipe.lastDx = dx;
   diarySwipeVisual(dx);
   // Dragged far enough — complete the back step now, mid-drag, so
   // the screen is gone well before the finger reaches the edge.
@@ -1497,7 +1575,7 @@ document.addEventListener("touchend", e=>{
   const start = diarySwipe; diarySwipe = null;
   if(start.committed){ e.preventDefault(); return; } // finished mid-drag; swallow click
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
-  if(!t){ diarySwipeReset(true); return; }
+  if(!t){ diarySwipeReset(true, start.lastDx || 1); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
   const w = window.innerWidth || 390;
   // Flick velocity over the last ~120ms, like WhatsApp: a short
@@ -1509,11 +1587,11 @@ document.addEventListener("touchend", e=>{
     && (Math.abs(dx) >= Math.max(90, w * 0.28)
       || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === Math.sign(dx)));
   if(isSwipeBack){ e.preventDefault(); diarySwipeFinish(dx); }
-  else if(start.locked){ e.preventDefault(); diarySwipeReset(true); } // spring back, swallow click
+  else if(start.locked){ e.preventDefault(); diarySwipeReset(true, dx); } // spring back, swallow click
 }, {passive:false});
 document.addEventListener("touchcancel", ()=>{
   if(diarySwipe?.committed){ diarySwipe = null; return; } // let the finish play out
-  diarySwipe = null; diarySwipeReset(true);
+  const lastDx = diarySwipe?.lastDx || 1; diarySwipe = null; diarySwipeReset(true, lastDx);
 }, {passive:true});
 document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
   if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
