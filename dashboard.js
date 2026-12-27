@@ -4,7 +4,7 @@
 const MAIN_HASH = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"; // קוד דשבורד
 const MAIN_NAME = "אורון שלמה";
 const num = v => parseFloat(v) || 0;
-let diaries = [], defects = [], checklists = [], schedule = [];
+let diaries = [], defects = [], checklists = [], schedule = [], supportRequests = [];
 
 // לו״ז CSCEC: תחנה 18/12/2026, כניסות 26/12/2026, מצגת/לו״ז דו־שבועי ותיקוני ישיבה 27/12/2026.
 // במקום שיש סתירה בין מקורות היא מסומנת "לבדיקה", לא הוכרעה כאן.
@@ -48,7 +48,8 @@ let calView = "month", calFilter = "all", selectedDay = todayISO();
 let taskState = {}; try{ taskState = JSON.parse(localStorage.getItem("dashboard:taskState")||"{}"); }catch{}
 let materials = {}; try{ materials = JSON.parse(localStorage.getItem("dashboard:materials")||"{}"); }catch{}
 let activeTab = localStorage.getItem("dashboard:tab") || "overview";
-const TABS = ["overview","schedule","execution","quality","accounts"];
+const TABS = ["overview","requests","schedule","execution","quality","accounts"];
+let reqFilter = "all"; // all | pending | approved | rejected
 function setTab(name){
   if(!TABS.includes(name)) name = "overview";
   activeTab = name; localStorage.setItem("dashboard:tab", name);
@@ -76,18 +77,22 @@ const byContractor = () => {
 };
 
 async function loadAll(){
-  const [dRows,qRows,cRows,sRows] = await Promise.all([
-    Store.list("diary"), Store.list("qa"), Store.list("dashboard"), Store.list("dashboard")
+  const [dRows,qRows,dashRows] = await Promise.all([
+    Store.list("diary"), Store.list("qa"), Store.list("dashboard")
   ]).catch(async e => { // dashboard kind עדיין לא קיים — לא חוסם
     const [d,q] = await Promise.all([Store.list("diary"), Store.list("qa")]);
-    return [d,q,[],[]];
+    return [d,q,[]];
   });
   diaries = dRows.filter(r=>r.kind==="diary").map(r=>({id:r.id,...r.payload}))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   defects = qRows.filter(r=>r.kind==="defect").map(r=>({id:r.id,...r.payload}));
-  checklists = cRows.filter(r=>r.kind==="checklist").map(r=>({id:r.id,...r.payload}));
-  schedule = sRows.filter(r=>r.kind==="schedule").map(r=>({id:r.id,...r.payload}))
+  checklists = dashRows.filter(r=>r.kind==="checklist").map(r=>({id:r.id,...r.payload}));
+  schedule = dashRows.filter(r=>r.kind==="schedule").map(r=>({id:r.id,...r.payload}))
     .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  // בקשות מהכפתור הצף (common.js): app="dashboard", kind="support_request"
+  supportRequests = dashRows.filter(r=>r.kind==="support_request")
+    .map(r=>({id:r.id, rowCreatedAt:r.created_at, ...r.payload}))
+    .sort((a,b)=>String(b.createdAt||b.rowCreatedAt||"").localeCompare(String(a.createdAt||a.rowCreatedAt||"")));
 }
 
 function kpi(label,value,sub=""){
@@ -300,6 +305,75 @@ function renderMaterials(){
 }
 
 
+// ── בקשות עזרה/תוספת מהכפתור הצף ─────────────────────────────────────
+// שום דבר לא מתבצע אוטומטית: אורון רואה כאן כל בקשה, מאשר או דוחה,
+// וההחלטה נשמרת חזרה לאותה רשומה (status + מי החליט ומתי).
+const REQ_TYPES = {feature:"➕ בקשת תוספת", problem:"⚠️ בעיה", help:"❓ עזרה"};
+const REQ_STATUS = {pending:"ממתינה לאישור", approved:"אושרה ✓", rejected:"נדחתה"};
+const reqStatus = r => REQ_STATUS[r.status] ? r.status : "pending";
+const pendingRequests = () => supportRequests.filter(r=>reqStatus(r)==="pending");
+function fmtDateTime(iso){
+  if(!iso) return "";
+  const d = new Date(iso);
+  if(isNaN(d)) return String(iso);
+  return new Intl.DateTimeFormat("he-IL",{timeZone:"Asia/Jerusalem",
+    day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(d);
+}
+function renderRequests(){
+  const badge = $("#badgeRequests");
+  const pending = pendingRequests().length;
+  if(badge){ badge.hidden = !pending; badge.textContent = pending; }
+  const counts = {all:supportRequests.length, pending,
+    approved:supportRequests.filter(r=>reqStatus(r)==="approved").length,
+    rejected:supportRequests.filter(r=>reqStatus(r)==="rejected").length};
+  const shown = supportRequests
+    .filter(r=>reqFilter==="all" || reqStatus(r)===reqFilter)
+    .slice().sort((a,b)=>(reqStatus(a)==="pending"?0:1)-(reqStatus(b)==="pending"?0:1)
+      || String(b.createdAt||b.rowCreatedAt||"").localeCompare(String(a.createdAt||a.rowCreatedAt||"")));
+  const filterBtn = (val,label)=>`<button type="button" data-reqfilter="${val}" class="${reqFilter===val?"on":""}">${label} (${counts[val]})</button>`;
+  const row = r=>{
+    const st = reqStatus(r);
+    const decided = st!=="pending" && (r.decidedAt || r.decidedBy)
+      ? `<p class="req-decided">${esc(REQ_STATUS[st])}${r.decidedBy?` על ידי ${esc(r.decidedBy)}`:""}${r.decidedAt?` · ${esc(fmtDateTime(r.decidedAt))}`:""}</p>` : "";
+    const actions = st==="pending"
+      ? `<button type="button" class="approve" data-reqdecide="approved" data-reqid="${esc(r.id)}">אשר ✓</button>
+         <button type="button" class="reject" data-reqdecide="rejected" data-reqid="${esc(r.id)}">דחה</button>`
+      : `<button type="button" data-reqdecide="pending" data-reqid="${esc(r.id)}">פתח מחדש</button>`;
+    return `<article class="req ${st}">
+      <div class="req-head">
+        <span class="req-type">${esc(REQ_TYPES[r.type] || r.type || "בקשה")}</span>
+        <span class="req-status ${st}">${esc(REQ_STATUS[st])}</span>
+        <span class="req-meta">${esc(r.name || "לא צוין שם")} · ${esc(r.appName || r.app || "")}${r.version?` · גרסה ${esc(r.version)}`:""} · ${esc(fmtDateTime(r.createdAt || r.rowCreatedAt))}</span>
+      </div>
+      <p class="req-text">${esc(r.text || "")}</p>
+      ${decided}
+      <div class="req-actions">${actions}</div>
+    </article>`;
+  };
+  $("#requestsCard").innerHTML = card(`בקשות מהצוות (${supportRequests.length})`,
+    `<p class="empty" style="margin-top:0">בקשות תוספת, בעיות ועזרה מהכפתור הצף באפליקציות. שום דבר לא מתבצע אוטומטית — רק אחרי אישור שלך.</p>
+     <div class="req-filters">${filterBtn("all","הכול")}${filterBtn("pending","ממתינות")}${filterBtn("approved","אושרו")}${filterBtn("rejected","נדחו")}</div>
+     ${shown.length ? `<div class="req-list">${shown.map(row).join("")}</div>`
+       : empty(supportRequests.length ? "אין בקשות בסינון הזה" : "עדיין אין בקשות — כשתישלח בקשה מהכפתור הצף היא תופיע כאן")}`);
+}
+async function decideRequest(id, status, btn){
+  const r = supportRequests.find(x=>x.id===id); if(!r) return;
+  if(btn) btn.disabled = true;
+  const {id:_id, rowCreatedAt:_rc, ...payload} = r;
+  if(status === "pending"){ delete payload.decidedAt; delete payload.decidedBy; }
+  else { payload.decidedAt = new Date().toISOString(); payload.decidedBy = MAIN_NAME; }
+  payload.status = status;
+  try{
+    await Store.upsert("dashboard","support_request",id,payload);
+    await refresh();
+    $("#status").textContent = status==="approved" ? "הבקשה אושרה ✓"
+      : status==="rejected" ? "הבקשה נדחתה" : "הבקשה נפתחה מחדש";
+  }catch(e){
+    if(btn) btn.disabled = false;
+    $("#status").textContent = "שמירת ההחלטה נכשלה: " + e.message;
+  }
+}
+
 // ניתוח מהיר בסקירה: רק המספרים שדורשים החלטה, בלי להעמיס את המסך.
 function renderInsights(){
   const md = monthDiaries();
@@ -317,6 +391,7 @@ function renderInsights(){
   const top = byContractor()[0];
   const topShare = top && monthWorkers() ? Math.round(top.workers/monthWorkers()*100) : 0;
   const focus = awaiting ? `מחכים לאישורך: ${awaiting} תיקוני קבלן בבקרת איכות`
+    : pendingRequests().length ? `מחכות לאישורך: ${pendingRequests().length} בקשות מהצוות — בטאב בקשות`
     : checks ? `${checks} סתירות לו״ז לבדיקה בשבועיים הקרובים`
     : nextCast ? `היציקה הבאה: ${nextCast.title} · ${fmtDate(nextCast.start)}`
     : "אין פעולה דחופה — המצב תקין";
@@ -355,6 +430,7 @@ function render(){
   renderTasks();
   renderAlerts();
   renderInsights();
+  renderRequests();
   renderTaskAlerts();
   renderCalendar();
   renderDay();
@@ -433,6 +509,8 @@ const monthInspectorDays = () => monthDiaries().reduce((s,d)=>s+num(d.inspectors
 
 function buildAlerts(){
   const today = todayISO(), out = [];
+  const reqs = pendingRequests();
+  if(reqs.length) out.push({sev:"orange",ico:"🙋",text:`${reqs.length} בקשות מהצוות ממתינות לאישור שלך — בטאב בקשות`});
   const old = defects.filter(d=>d.status==="open" && ageDays(defectDate(d))>7);
   if(old.length) out.push({sev:"red",ico:"🔴",text:`${old.length} ליקויים פתוחים מעל 7 ימים — הישן ביותר ${Math.max(...old.map(d=>ageDays(defectDate(d))))} ימים`});
   const wait = defects.filter(d=>d.status==="awaiting");
@@ -475,6 +553,7 @@ function renderSearch(){
   const casts = diaries.flatMap(d=>castingsOf(d).map(e=>({...e,date:d.date})))
     .filter(e=>match(e.locationLabel||"",e.work||"",e.contractor||""));
   const dias = diaries.filter(d=>match(d.date,d.savedBy||"",diaryEntries(d).map(e=>e.contractor).join(" ")));
+  const reqs = supportRequests.filter(r=>match(r.text||"",r.name||"",r.appName||"",REQ_TYPES[r.type]||""));
   const group = (title,rows)=> rows.length?`<div class="search-group"><h3>${title} (${rows.length})</h3><ul class="rows">${rows.join("")}</ul></div>`:"";
   box.hidden = false;
   box.innerHTML = `<section class="card"><div class="card-head"><h2>תוצאות חיפוש: ${esc(query)}</h2>
@@ -482,7 +561,8 @@ function renderSearch(){
     (group("משימות לו״ז", tasks.slice(0,10).map(t=>`<li><span>${hl(t.title)}<br><small>${fmtDate(t.start)} · ${esc(t.source)}</small></span></li>`)) +
      group("ליקויים", defs.slice(0,10).map(d=>`<li><span>ליקוי ${esc(d.number??"")} · ${hl(d.description||"")}<br><small>${esc(d.locationLabel||"")} · ${esc(d.status||"")}</small></span></li>`)) +
      group("יציקות", casts.slice(0,10).map(e=>`<li><span>${hl(e.locationLabel||e.work||"יציקה")}<br><small>${fmtDate(e.date)} · ${num(e.volume)} קוב</small></span></li>`)) +
-     group("יומנים", dias.slice(0,10).map(d=>`<li><span>${fmtDate(d.date)} · ${num(d.total)} עובדים · ${num(d.inspectors)} פקחים</span><small>${esc(d.savedBy||"")}</small></li>`))
+     group("יומנים", dias.slice(0,10).map(d=>`<li><span>${fmtDate(d.date)} · ${num(d.total)} עובדים · ${num(d.inspectors)} פקחים</span><small>${esc(d.savedBy||"")}</small></li>`)) +
+     group("בקשות", reqs.slice(0,10).map(r=>`<li><span>${esc(REQ_TYPES[r.type]||"בקשה")} · ${hl(r.text||"")}<br><small>${esc(r.name||"")} · ${esc(REQ_STATUS[reqStatus(r)])} · ${esc(fmtDateTime(r.createdAt||r.rowCreatedAt))}</small></span></li>`))
      || empty("לא נמצאו תוצאות")) + `</section>`;
   $("#clearSearchBtn")?.addEventListener("click", ()=>{ query=""; $("#searchInput").value=""; renderSearch(); });
 }
@@ -576,7 +656,7 @@ function renderHelp(){
     <li><span><kbd>/</kbd> חיפוש</span><span><kbd>Esc</kbd> ניקוי חיפוש</span></li>
     <li><span><kbd>R</kbd> רענון</span><span><kbd>A</kbd> הפק חשבון</span></li>
     <li><span><kbd>P</kbd> הדפסה / PDF</span><span><kbd>?</kbd> עזרה</span></li>
-    <li><span><kbd>1</kbd>–<kbd>5</kbd> מעבר בין טאבים</span><span><kbd>←</kbd><kbd>→</kbd> חודש קודם / הבא</span></li>
+    <li><span><kbd>1</kbd>–<kbd>6</kbd> מעבר בין טאבים (2 = בקשות)</span><span><kbd>←</kbd><kbd>→</kbd> חודש קודם / הבא</span></li>
     </ul></section>`;
 }
 
@@ -613,6 +693,7 @@ function showApp(){
   $("#month").value = month;
   setTab(activeTab);
   renderTasks(); // לו״ז מקומי — מוצג מיד, גם לפני טעינת הנתונים
+  renderRequests();
   refresh();
 }
 document.addEventListener("DOMContentLoaded", ()=>{
@@ -644,9 +725,13 @@ document.addEventListener("DOMContentLoaded", ()=>{
     else if(e.key === "?") renderHelp();
     else if(e.key === "ArrowRight") shiftMonth(-1);
     else if(e.key === "ArrowLeft") shiftMonth(1);
-    else if(/^[1-5]$/.test(e.key)) setTab(TABS[+e.key-1]);
+    else if(/^[1-6]$/.test(e.key)) setTab(TABS[+e.key-1]);
   });
   document.addEventListener("click", async e=>{
+    const rf = e.target.closest("[data-reqfilter]");
+    if(rf){ reqFilter = rf.dataset.reqfilter; renderRequests(); return; }
+    const rd = e.target.closest("[data-reqdecide]");
+    if(rd){ await decideRequest(rd.dataset.reqid, rd.dataset.reqdecide, rd); return; }
     const day = e.target.closest("[data-day]");
     if(day){ selectedDay = day.dataset.day; month = selectedDay.slice(0,7); $("#month").value = month;
       renderCalendar(); renderDay(); $("#dayCard").scrollIntoView({behavior:"smooth"}); return; }

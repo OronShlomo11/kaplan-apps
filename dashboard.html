@@ -173,7 +173,27 @@ h1{font-size:25px;letter-spacing:-.02em}
 .insight span{color:#5b7183;font-size:13px}
 .focus-line{margin:0 0 12px;padding:12px 16px;border-radius:14px;background:#fff3bf;color:#5c4a00;font-weight:700}
 @media(max-width:640px){.tab{padding:10px 12px;font-size:14px}.wrap{padding:12px 10px 32px}}
-@media print{.tabs{display:none!important}.panel[hidden]{display:block!important}}
+/* בקשות עזרה/תוספת מהכפתור הצף — ממתינות לאישור אורון */
+.req-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.req-filters button.on{background:linear-gradient(90deg,#0077b6,#00b4a2);color:#fff;font-weight:800}
+.req-list{display:grid;gap:12px}
+.req{padding:16px;border-radius:16px;background:rgba(255,255,255,.9);
+ border:1px solid rgba(11,90,140,.14);border-inline-start:5px solid #ffb703}
+.req.approved{border-inline-start-color:#00b4a2}.req.rejected{border-inline-start-color:#e63946;opacity:.75}
+.req-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.req-type,.req-status{border-radius:999px;padding:3px 11px;font-weight:800;font-size:13px}
+.req-type{background:#dff4ff;color:#074b5a}
+.req-status.pending{background:#ffe873;color:#5c4a00}
+.req-status.approved{background:#d9f7e3;color:#0c5a2e}
+.req-status.rejected{background:#ffe0e0;color:#7a1f1f}
+.req-meta{color:#5b7183;font-size:13px}
+.req-text{white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.55;margin:6px 0}
+.req-decided{color:#38607a;font-size:13px;margin-top:8px}
+.req-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.req-actions .approve{background:linear-gradient(90deg,#00b4a2,#0077b6);color:#fff;font-weight:800}
+.req-actions .reject{background:rgba(255,255,255,.8);color:#c0392b;box-shadow:inset 0 0 0 1px rgba(192,57,43,.45);font-weight:700}
+.req-actions button:disabled{opacity:.55}
+@media print{.tabs,.req-actions,.req-filters{display:none!important}.panel[hidden]{display:block!important}}
 </style>
 </head>
 <body>
@@ -218,6 +238,7 @@ h1{font-size:25px;letter-spacing:-.02em}
     <div id="helpCard" hidden></div>
     <nav class="tabs" role="tablist" aria-label="אזורי הדשבורד">
       <button type="button" class="tab on" role="tab" aria-selected="true" data-tab="overview">סקירה<span class="badge" id="badgeOverview" hidden></span></button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="requests">בקשות<span class="badge" id="badgeRequests" hidden></span></button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="schedule">לו״ז</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="execution">ביצוע</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="quality">איכות<span class="badge" id="badgeQuality" hidden></span></button>
@@ -229,6 +250,9 @@ h1{font-size:25px;letter-spacing:-.02em}
       <div id="alertsCard"></div>
       <div id="tasksCard"></div>
       <div id="taskAlertsCard"></div>
+    </section>
+    <section class="panel" id="panel-requests" role="tabpanel" hidden>
+      <div id="requestsCard"></div>
     </section>
     <section class="panel" id="panel-schedule" role="tabpanel" hidden>
       <div id="calendarCard"></div>
@@ -267,6 +291,6 @@ h1{font-size:25px;letter-spacing:-.02em}
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=235"></script>
-<script src="dashboard.js?v=11"></script>
+<script src="dashboard.js?v=12"></script>
 </body>
 </html>
