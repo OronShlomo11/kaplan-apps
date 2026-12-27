@@ -215,3 +215,165 @@ document.addEventListener("dragstart", e=>e.preventDefault());
   window.addEventListener("pageshow", e=>{ if(e.persisted) check(false); }); // iOS bfcache restore
   window.addEventListener("focus", ()=>check(false));
 })();
+
+// ── Floating help button (all apps) ─────────────────────────────────────
+// Draggable "עזרה" button that does not block the main screen: tap opens
+// a request form (תוספת / בעיה / עזרה), drag moves it and the position is
+// remembered on this device. Requests are saved to Supabase as
+// app="dashboard", kind="support_request", status "pending" — nothing is
+// implemented automatically; Oron approves first.
+(function helpFab(){
+  if(document.getElementById("helpFab")) return;
+  const page = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/,"");
+  const APP_NAMES = {diary:"יומן עבודה", qa:"בקרת איכות", dashboard:"דשבורד", index:"דף האפליקציות"};
+  const appName = APP_NAMES[page] || page;
+  const versionOf = () => {
+    const srcs = [...document.querySelectorAll("script[src]")].map(s=>s.getAttribute("src")||"");
+    const own = srcs.find(s=>new RegExp("(^|/)"+page+"\\.js").test(s)) || srcs.find(s=>/(^|\/)common\.js/.test(s)) || "";
+    const v = new URLSearchParams(own.split("?")[1]||"").get("v");
+    return v ? "v"+v : "";
+  };
+  const sessionName = () => {
+    for(const app of [page,"diary","qa","dashboard"]){
+      const s = getSession(app);
+      if(s?.name) return s.name;
+    }
+    return "";
+  };
+
+  const fab = document.createElement("button");
+  fab.id = "helpFab";
+  fab.type = "button";
+  fab.setAttribute("aria-label","עזרה ובקשות — לחיצה לפתיחה, גרירה להזזה");
+  fab.title = "עזרה / בקשה (אפשר לגרור)";
+  fab.innerHTML = '<span class="help-fab-icon" aria-hidden="true">?</span><span class="help-fab-label">עזרה</span>';
+  document.body.appendChild(fab);
+
+  // Position: remembered per device, clamped inside the viewport.
+  const POS_KEY = "helpFab:pos";
+  const clampPos = (x,y) => {
+    const r = fab.getBoundingClientRect();
+    return {
+      x: Math.min(Math.max(6, x), Math.max(6, innerWidth - r.width - 6)),
+      y: Math.min(Math.max(6, y), Math.max(6, innerHeight - r.height - 6))
+    };
+  };
+  const place = (x,y) => { const p = clampPos(x,y); fab.style.left = p.x+"px"; fab.style.top = p.y+"px"; fab.style.right = "auto"; fab.style.bottom = "auto"; return p; };
+  try{
+    const saved = JSON.parse(localStorage.getItem(POS_KEY)||"null");
+    if(saved && isFinite(saved.x) && isFinite(saved.y)) place(saved.x, saved.y);
+  }catch{}
+  addEventListener("resize", ()=>{
+    if(fab.style.left) place(parseFloat(fab.style.left), parseFloat(fab.style.top));
+  });
+
+  // Drag vs tap: movement under the threshold is a tap (opens the form).
+  let drag = null, suppressClickUntil = 0;
+  fab.addEventListener("pointerdown", e=>{
+    const r = fab.getBoundingClientRect();
+    drag = {id:e.pointerId, startX:e.clientX, startY:e.clientY, baseX:r.left, baseY:r.top, moved:false};
+    fab.setPointerCapture(e.pointerId);
+  });
+  fab.addEventListener("pointermove", e=>{
+    if(!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+    if(!drag.moved && Math.hypot(dx,dy) < 7) return;
+    drag.moved = true;
+    fab.classList.add("dragging");
+    place(drag.baseX + dx, drag.baseY + dy);
+  });
+  const endDrag = e=>{
+    if(!drag || e.pointerId !== drag.id) return;
+    if(drag.moved){
+      suppressClickUntil = Date.now() + 350;
+      const r = fab.getBoundingClientRect();
+      try{ localStorage.setItem(POS_KEY, JSON.stringify({x:r.left, y:r.top})); }catch{}
+    }
+    drag = null;
+    fab.classList.remove("dragging");
+  };
+  fab.addEventListener("pointerup", endDrag);
+  fab.addEventListener("pointercancel", endDrag);
+  fab.addEventListener("click", ()=>{
+    if(Date.now() < suppressClickUntil) return;
+    openHelp();
+  });
+
+  function openHelp(){
+    if(document.getElementById("helpOverlay")) return;
+    const overlay = document.createElement("div");
+    overlay.id = "helpOverlay";
+    overlay.className = "help-overlay";
+    overlay.innerHTML = `
+      <div class="help-sheet" role="dialog" aria-modal="true" aria-label="עזרה ובקשות">
+        <div class="help-sheet-head">
+          <h2>עזרה / בקשה</h2>
+          <button type="button" class="help-close" aria-label="סגור">✕</button>
+        </div>
+        <p class="help-note">הבקשה נשמרת ונשלחת לאישור של אורון — שום דבר לא מתבצע אוטומטית.</p>
+        <div class="help-types" role="radiogroup" aria-label="סוג הבקשה">
+          <button type="button" class="help-type" data-type="feature" role="radio" aria-checked="true">➕ בקשת תוספת</button>
+          <button type="button" class="help-type" data-type="problem" role="radio" aria-checked="false">⚠️ בעיה</button>
+          <button type="button" class="help-type" data-type="help" role="radio" aria-checked="false">❓ עזרה</button>
+        </div>
+        <label class="help-label" for="helpText">מה צריך?</label>
+        <textarea id="helpText" rows="4" placeholder="לדוגמה: אני רוצה להוסיף ככה וככה… / נתקלתי בבעיה כש…"></textarea>
+        <label class="help-label" for="helpName">שם</label>
+        <input id="helpName" type="text" autocomplete="name" placeholder="השם שלך">
+        <p class="help-meta">${esc(appName)}${versionOf() ? " · גרסה " + esc(versionOf()) : ""}</p>
+        <p class="help-status" role="status"></p>
+        <div class="help-actions">
+          <button type="button" class="help-send">שליחת בקשה</button>
+          <button type="button" class="help-cancel">ביטול</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const $q = s => overlay.querySelector(s);
+    let type = "feature";
+    const paintTypes = () => overlay.querySelectorAll(".help-type").forEach(b=>{
+      const on = b.dataset.type === type;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", on);
+    });
+    paintTypes();
+    overlay.querySelectorAll(".help-type").forEach(b=> b.onclick = ()=>{ type = b.dataset.type; paintTypes(); });
+    $q("#helpName").value = sessionName();
+    const close = ()=> overlay.remove();
+    $q(".help-close").onclick = close;
+    $q(".help-cancel").onclick = close;
+    overlay.addEventListener("click", e=>{ if(e.target === overlay) close(); });
+    document.addEventListener("keydown", function escKey(e){
+      if(e.key === "Escape"){ close(); document.removeEventListener("keydown", escKey); }
+    });
+    setTimeout(()=> $q("#helpText").focus(), 60);
+
+    $q(".help-send").onclick = async ()=>{
+      const text = $q("#helpText").value.trim();
+      const name = $q("#helpName").value.trim();
+      const status = $q(".help-status");
+      if(!text){ status.textContent = "צריך לכתוב מה הבקשה."; status.className = "help-status err"; $q("#helpText").focus(); return; }
+      const sendBtn = $q(".help-send");
+      sendBtn.disabled = true;
+      status.textContent = "שולח…"; status.className = "help-status";
+      const payload = {
+        type, text, name: name || sessionName() || "לא צוין",
+        app: page, appName, version: versionOf(),
+        status: "pending", createdAt: new Date().toISOString(),
+        userAgent: navigator.userAgent
+      };
+      try{
+        await Store.upsert("dashboard", "support_request", uid(), payload);
+        status.textContent = Store.configured
+          ? "הבקשה נשלחה ✓ אורון יראה אותה ויאשר לפני ביצוע."
+          : "הבקשה נשמרה במכשיר הזה בלבד (אין חיבור לשרת).";
+        status.className = "help-status ok";
+        $q("#helpText").value = "";
+        setTimeout(close, 1600);
+      }catch(err){
+        sendBtn.disabled = false;
+        status.textContent = "השליחה נכשלה — בדוק חיבור ונסה שוב. הטקסט לא אבד.";
+        status.className = "help-status err";
+      }
+    };
+  }
+})();

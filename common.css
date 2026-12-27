@@ -725,3 +725,53 @@ body>.wrap .bar-fill,body>.wrap .daybar .col{transition:width var(--motion-slow)
 body.qa-page button,body.diary-page button,body>.wrap button,body>.wrap .open-app{
   transition:transform var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard),opacity var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard)}
 body.qa-page button:active,body.diary-page button:active,body>.wrap button:active,body>.wrap .open-app:active{transform:scale(.98)}
+
+/* ── Floating help button + request sheet (all apps) ── */
+#helpFab{
+  position:fixed;left:14px;bottom:calc(88px + env(safe-area-inset-bottom));
+  z-index:99990;width:54px;height:54px;min-height:54px;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  border-radius:50%;border:1px solid rgba(255,255,255,.55);
+  background:rgba(11,42,61,.62);color:#fff;cursor:grab;touch-action:none;
+  box-shadow:0 6px 20px rgba(0,0,0,.28);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:transform var(--motion-fast,.37s) ease,background-color var(--motion-fast,.37s) ease,opacity var(--motion-fast,.37s) ease;
+  opacity:.92;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#helpFab:active{transform:scale(.96)}
+#helpFab.dragging{cursor:grabbing;opacity:1;transform:scale(1.06);background:rgba(11,42,61,.85)}
+.help-fab-icon{font-size:21px;font-weight:800;line-height:1}
+.help-fab-label{font-size:10.5px;font-weight:700;line-height:1.15}
+.help-overlay{
+  position:fixed;inset:0;z-index:99995;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(6,24,38,.48);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  animation:ui-fade-in var(--motion-fast,.37s) ease both}
+.help-sheet{
+  width:min(520px,100%);max-height:92dvh;overflow:auto;box-sizing:border-box;
+  background:var(--surface,#fff);color:var(--text,#12212f);
+  border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow:0 -12px 40px rgba(0,0,0,.3);
+  animation:diary-sheet-up var(--motion-slow,.55s) cubic-bezier(.32,.72,.24,1) both}
+@media(min-width:640px){.help-overlay{align-items:center}.help-sheet{border-radius:22px}}
+.help-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.help-sheet-head h2{margin:0;font-size:20px}
+.help-close{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:0;background:rgba(11,42,61,.08);font-size:16px;cursor:pointer}
+.help-note{margin:8px 0 14px;font-size:14px;opacity:.75;line-height:1.45}
+.help-types{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.help-type{flex:1 1 auto;width:auto;min-height:46px;padding:10px 12px;border-radius:999px;
+  border:1.5px solid rgba(11,42,61,.22);background:transparent;font-size:15px;font-weight:700;cursor:pointer}
+.help-type.on{background:#0b6e8c;border-color:#0b6e8c;color:#fff}
+.help-label{display:block;font-weight:700;font-size:14.5px;margin:10px 0 6px}
+.help-sheet textarea,.help-sheet input{
+  width:100%;box-sizing:border-box;min-height:48px;padding:12px 14px;font-size:16px;
+  border:1.5px solid rgba(11,42,61,.22);border-radius:14px;background:rgba(255,255,255,.7);color:inherit}
+.help-sheet textarea{resize:vertical;line-height:1.45}
+.help-meta{margin:10px 0 0;font-size:13px;opacity:.65}
+.help-status{min-height:22px;margin:8px 0 0;font-size:14.5px;font-weight:600}
+.help-status.ok{color:#137547}.help-status.err{color:#b3261e}
+.help-actions{display:flex;gap:10px;margin-top:12px}
+.help-send{flex:2;width:auto;min-height:52px;padding:13px 16px;border:0;border-radius:999px;
+  background:#ffd60a;color:#0b2a3d;font-size:16px;font-weight:800;cursor:pointer}
+.help-send:disabled{opacity:.55}
+.help-cancel{flex:1;width:auto;min-height:52px;padding:13px 16px;border-radius:999px;
+  border:1.5px solid rgba(11,42,61,.25);background:transparent;font-size:16px;font-weight:700;cursor:pointer}
+@media print{#helpFab,.help-overlay{display:none!important}}
