@@ -77,7 +77,7 @@ const CRANE_OWNERS = [["CSCEC","CSCEC"],["אלקטרה","אלקטרה"]]; // מ�
 const MAX_QTY = 6;
 
 let session = getSession("diary");
-let inspectors = 0, lang = "he", diaries = [];
+let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
 const extraContractors = [];
 
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
@@ -319,7 +319,9 @@ function addEntry(preset = {}){
   renderAction();
   applyDefaultContractor();
   if(preset.contractor){
-    contractor.value = normalizeContractor(preset.contractor);
+    const pc = normalizeContractor(preset.contractor);
+    if(CONTRACTORS.includes(pc)) contractor.value = pc;
+    else { contractor.value = "other"; $(".contractorOther",row).value = pc; }
     if(preset.contractorManual) row.dataset.contractorManual = "1";
     renderContractor();
   }
@@ -637,12 +639,35 @@ function renderHistory(){
     <div class="diary-history-item"><strong>${fmtDate(d.date)}</strong> · ${esc(d.savedBy||"")} · סה״כ ${d.total||0} פועלים · ${d.inspectors||0} פקחים
     <div class="muted small">${(d.contractors||[]).filter(c=>c.total).map(c=>`${esc(c.name)}: ${c.total}`).join(" · ")}</div>
     ${d.equipment?.length?`<div class="muted small">ציוד: ${d.equipment.map(eq=>esc(equipmentLabel(eq))).join(" · ")}</div>`:""}
-    <button class="red" data-del="${d.id}">מחק יומן</button></div>`).join("")
+    <button type="button" class="diary-edit-btn" data-edit="${d.id}">ערוך יומן</button> <button class="red" data-del="${d.id}">מחק יומן</button></div>`).join("")
     : `<p class="muted">אין יומנים שמורים עדיין.</p>`;
+  $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
     if(!confirm("למחוק את היומן?")) return;
     await Store.remove("diary", b.dataset.del); await loadDiaries();
   });
+}
+
+function editDiary(id){
+  const d = diaries.find(x=>x.id===id);
+  if(!d) return;
+  editingDiaryId = id;
+  $("#date").value = d.date || todayISO();
+  $("#shift").value = d.shift === "night" ? "night" : "day";
+  $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift===$("#shift").value));
+  $("#entries").innerHTML = "";
+  const entries = d.entries?.length ? d.entries
+    : (d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det, contractor:c.name})));
+  for(const e of entries) addEntry({...e, contractorManual:true});
+  $("#equipment").innerHTML = "";
+  for(const eq of d.equipment||[]) addEquipmentRow(eq.type, eq.location, eq.quantity||1, eq.owner||"");
+  inspectors = d.inspectors || 0;
+  $("#notes").value = d.notes || "";
+  const saveBtn = $(".diary-save-btn");
+  if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
+  $("#formError").textContent = "עורך יומן שמור מ־" + fmtDate(d.date) + ". שמירה תעדכן את אותו יומן.";
+  recalc();
+  window.scrollTo({top:0, behavior:"smooth"});
 }
 
 async function saveDiary(ev){
@@ -652,8 +677,10 @@ async function saveDiary(ev){
   $("#formError").textContent = err;
   if(err) return;
   try{
-    await Store.upsert("diary", "diary", uid(), d);
-    alert("היומן נשמר ומרוכז אצל אורון.");
+    await Store.upsert("diary", "diary", editingDiaryId || uid(), d);
+    alert(editingDiaryId ? "היומן עודכן." : "היומן נשמר ומרוכז אצל אורון.");
+    editingDiaryId = null;
+    const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
     if(session.role === "main") await loadDiaries();
   }catch(e){ $("#formError").textContent = "השמירה נכשלה: " + e.message; }
 }
