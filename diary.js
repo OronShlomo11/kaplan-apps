@@ -127,7 +127,21 @@ const MAX_QTY = 6;
 
 let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
-let historyOpen = true, expandedDiaryId = null;
+let historyOpen = false, expandedDiaryId = null;
+let historyQuery = "";
+// Version number must be visible in the diary header itself (static pill
+// in diary.html), not only via common.js — a cached old common.js meant
+// no badge at all. Sync the pill to the diary.js actually loaded and
+// drop the common.js floating badge + its reserved strip to avoid two.
+(function showDiaryVersion(){
+  const el = document.getElementById("diaryVersion");
+  const src = [...document.querySelectorAll("script[src]")]
+    .map(s=>s.getAttribute("src")).find(s=>/(^|\/)diary\.js/.test(s||""));
+  const v = src && new URLSearchParams(src.split("?")[1]||"").get("v");
+  if(el && v) el.textContent = "גרסה v" + v;
+  document.getElementById("appVersionBadge")?.remove();
+  document.body.style.setProperty("padding-top","0","important");
+})();
 const extraContractors = [];
 
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
@@ -781,47 +795,77 @@ function diarySummaryData(d){
 function renderHistory(){
   $("#historyCard").hidden = !historyOpen;
   if($("#exportBtn")) $("#exportBtn").hidden = !isAdmin();
-  const title=$("#historyTitle"); if(title) title.textContent = "יומנים שמורים — לחץ על יומן לפתיחה";
-  $("#history").innerHTML = diaries.length ? diaries.map(raw=>{
+  const q = historyQuery.trim();
+  const visible = diaries.filter(raw=>{
+    if(!q) return true;
+    const d=diarySummaryData(raw);
+    const hay=[fmtDate(d.date), d.date, d.shift==="night"?"לילה":"בוקר", d.savedBy||"",
+      ...(d.entries||[]).flatMap(e=>[e.contractor||"", e.locationLabel||e.location||"", e.work||""]),
+      ...(d.staffPresence||[]).map(x=>x.name)].join(" ");
+    return hay.includes(q);
+  });
+  const countEl=$("#historyCount");
+  if(countEl) countEl.textContent = q
+    ? `${visible.length} מתוך ${diaries.length} יומנים`
+    : diaries.length===1 ? "יומן אחד" : `${diaries.length} יומנים`;
+  $("#history").innerHTML = visible.length ? visible.map(raw=>{
     const d=diarySummaryData(raw);
     const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
     const isOpen = expandedDiaryId===d.id;
-    return `<div class="diary-history-item${isOpen?" expanded":""}" data-diary-card="${d.id}">
+    const isEditing = editingDiaryId===d.id;
+    const stat=(num,label)=>`<span class="diary-history-stat"><strong>${num}</strong><small>${label}</small></span>`;
+    return `<article class="diary-history-item${isOpen?" expanded":""}${isEditing?" editing":""}" data-diary-card="${d.id}">
     <button type="button" class="diary-history-head" data-expand="${d.id}" aria-expanded="${isOpen}">
-      <strong>${fmtDate(d.date)} · ${d.shift==="night"?"לילה":"בוקר"}</strong>
-      <span>קבלני משנה ${d.subcontractorTotal} · אלקטרה ${d.electraTotal} · פקחים ${d.inspectors||0} · צמ״ה ${eqTotal}</span>
-      <span class="muted small">נשמר על ידי ${esc(d.savedBy||"")} · לחץ לפתיחה${isAdmin()?" — ערוך / מחק / ייצא":""}</span>
+      <span class="diary-history-head-main">
+        <strong class="diary-history-date">${fmtDate(d.date)} · ${d.shift==="night"?"🌙 לילה":"☀️ בוקר"}</strong>
+        <span class="diary-history-total">סה״כ ${d.total} עובדים</span>
+      </span>
+      <span class="diary-history-chevron" aria-hidden="true">▾</span>
+      <span class="diary-history-stats">
+        ${stat(d.subcontractorTotal,"קבלני משנה")}${stat(d.electraTotal,"אלקטרה")}${stat(d.inspectors||0,"פקחים")}${stat(eqTotal,"צמ״ה")}
+      </span>
+      <span class="diary-history-meta">נשמר על ידי ${esc(d.savedBy||"—")}${isEditing?" · ✏️ בעריכה עכשיו":""} · ${isOpen?"לחץ לסגירה":"לחץ לפתיחה"}</span>
     </button>
     <div class="diary-history-detail"${isOpen?"":" hidden"}>
-      <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
-      ${(d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span>${esc(e.locationLabel||e.location||"")} · ${esc(e.work||"")} · ${esc(e.contractor||"")} · ${e.count||0} פועלים${e.volume?` · ${e.volume} קוב`:""}</span></div>`).join("")}
-      ${d.notes?`<p class="muted small">הערות: ${esc(d.notes)}</p>`:""}
-      ${d.aconex?`<p class="muted small">Aconex: ${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
       ${isAdmin()?`<div class="diary-history-actions">
-        <button type="button" class="diary-edit-btn" data-edit="${d.id}">✏️ ערוך יומן</button>
-        <button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא יומן</button>
-        <button type="button" class="red" data-del="${d.id}">מחק יומן</button>
-      </div>`:""}
-    </div></div>`;}).join("")
-    : `<p class="muted">אין יומנים שמורים עדיין.</p>`;
-  const toggleDiary = (card) => {
+        <button type="button" class="diary-history-edit" data-edit="${d.id}">✏️ ערוך יומן</button>
+        <button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא</button>
+        <button type="button" class="red diary-history-del" data-del="${d.id}">מחק</button>
+        <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
+      </div>`:`<div class="diary-history-actions">
+        <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
+      </div>`}
+      <h3 class="diary-history-sub">סיכום לענת</h3>
+      <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
+      <h3 class="diary-history-sub">עבודות (${(d.entries||[]).length})</h3>
+      ${(d.entries||[]).length ? (d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span class="diary-history-entry-text"><strong>${esc(e.contractor||"")}</strong><small>${esc(e.locationLabel||e.location||"")}${e.work?` · ${esc(e.work)}`:""}${e.volume?` · ${e.volume} קוב`:""}</small></span><span class="diary-history-count-pill">${e.count||0} פועלים</span></div>`).join("") : `<p class="muted small">אין שורות עבודה ביומן הזה.</p>`}
+      ${(d.staffPresence||[]).length?`<h3 class="diary-history-sub">נוכחות אלקטרה</h3><div class="diary-history-chips">${d.staffPresence.map(x=>`<span class="diary-history-chip">${esc(x.name)} — ${esc(x.role||"")}</span>`).join("")}</div>`:""}
+      ${(d.equipment||[]).length?`<h3 class="diary-history-sub">ציוד / צמ״ה</h3><div class="diary-history-chips">${d.equipment.map(eq=>`<span class="diary-history-chip">${esc(equipmentLabel(eq))}</span>`).join("")}</div>`:""}
+      ${d.notes?`<h3 class="diary-history-sub">הערות</h3><p class="diary-history-notes">${esc(d.notes)}</p>`:""}
+      ${d.aconex?`<h3 class="diary-history-sub">Aconex</h3><p class="muted small">${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
+    </div></article>`;}).join("")
+    : `<p class="muted diary-history-empty">${q?"לא נמצא יומן שמתאים לחיפוש.":"אין יומנים שמורים עדיין."}</p>`;
+  const toggleDiary = (card, force) => {
     const detail=$(".diary-history-detail",card), head=$("[data-expand]",card);
-    const open=detail.hidden;
+    const open = force!==undefined ? force : detail.hidden;
     expandedDiaryId = open ? card.dataset.diaryCard : null;
     $$("#history .diary-history-detail").forEach(x=>x.hidden=true);
     $$("#history [data-expand]").forEach(x=>x.setAttribute("aria-expanded","false"));
     $$("#history .diary-history-item").forEach(x=>x.classList.remove("expanded"));
     detail.hidden=!open; head.setAttribute("aria-expanded",String(open));
     card.classList.toggle("expanded",open);
+    const meta=$(".diary-history-meta",card);
+    if(meta) meta.textContent = meta.textContent.replace(/לחץ (לפתיחה|לסגירה)$/, open?"לחץ לסגירה":"לחץ לפתיחה");
     if(open) card.scrollIntoView({behavior:"smooth",block:"start"});
   };
   $$("#history [data-expand]").forEach(b=> b.onclick=()=>toggleDiary(b.closest("[data-diary-card]")));
   // Touching anywhere on a saved diary card opens it (buttons keep
   // their own action).
   $$("#history [data-diary-card]").forEach(card=> card.onclick=(ev)=>{
-    if(ev.target.closest("button, a, input, select, textarea, label")) return;
+    if(ev.target.closest("button, a, input, select, textarea, label, pre")) return;
     toggleDiary(card);
   });
+  $$("#history [data-close]").forEach(b=> b.onclick = () => toggleDiary(b.closest("[data-diary-card]"), false));
   $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
   $$("#history [data-export]").forEach(b=> b.onclick = () => exportCsv(b.dataset.export));
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
@@ -864,7 +908,12 @@ function editDiary(id){
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
   historyOpen = false; $("#historyCard").hidden = true;
   if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = false;
-  if($("#homeState")) $("#homeState").textContent = "✏️ עורך יומן שמור מ־" + fmtDate(d.date) + " — שמירה תעדכן אותו ותחזיר למסך בית";
+  if($("#savedBtn")) $("#savedBtn").hidden = true;
+  document.body.classList.add("diary-editing");
+  $("#modeBanner")?.classList.add("editing");
+  if($("#homeState")) $("#homeState").innerHTML =
+    "✏️ עורך יומן שמור · " + fmtDate(d.date) + " · " + (d.shift==="night"?"לילה":"בוקר") +
+    "<small>שנה מה שצריך ולחץ «שמור שינויים ביומן» למטה — היומן יתעדכן ותחזור למסך בית נקי.</small>";
   $("#formError").textContent = "";
   recalc();
   window.scrollTo({top:0, behavior:"smooth"});
@@ -879,6 +928,9 @@ function resetToHome(){
   if($("#historyCard")) $("#historyCard").hidden = true;
   const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
   if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = true;
+  if($("#savedBtn")){ $("#savedBtn").hidden = false; $("#savedBtn").textContent = "יומנים שמורים"; }
+  document.body.classList.remove("diary-editing");
+  $("#modeBanner")?.classList.remove("editing");
   if($("#homeState")) $("#homeState").textContent = "יומן עבודה חדש";
   $("#entries").innerHTML = "";
   $("#equipment").innerHTML = "";
@@ -999,8 +1051,19 @@ syncBanner($("#sync"));
 showApp();
 setInterval(()=>{ if(session) loadDiaries().catch(()=>{}); }, 60000);
 
-document.getElementById("savedBtn")?.addEventListener("click",()=>{historyOpen=true;const c=document.getElementById("historyCard");c.hidden=false;c.scrollIntoView({behavior:"smooth"});});
-document.getElementById("cancelEditBtn")?.addEventListener("click",resetToHome);
+document.getElementById("savedBtn")?.addEventListener("click",()=>{
+  historyOpen = !historyOpen;
+  const c=document.getElementById("historyCard"); c.hidden=!historyOpen;
+  document.getElementById("savedBtn").textContent = historyOpen ? "סגור יומנים שמורים" : "יומנים שמורים";
+  if(historyOpen){ renderHistory(); c.scrollIntoView({behavior:"smooth",block:"start"}); }
+});
+document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
+  if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
+  resetToHome();
+});
+document.getElementById("historySearch")?.addEventListener("input",ev=>{
+  historyQuery = ev.target.value; renderHistory();
+});
 
 $$(".staffPresence").forEach(x=>{ x.disabled=session?.role!=="main"; x.addEventListener("change",recalc); });
 $("#copyAnatBtn")?.addEventListener("click",async()=>{
