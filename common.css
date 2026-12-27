@@ -347,3 +347,7 @@ input,select,textarea{font-size:16px}
 .diary-volume-row .volume{width:90px;text-align:center;font-size:18px;padding:8px;border-radius:12px}
 .diary-entry .diary-volume-row{display:none}
 .diary-entry.in-modal .diary-volume-row:not([hidden]){display:flex}
+.diary-entry .diary-photo-row{display:none}
+.diary-entry.in-modal .diary-photo-row{display:flex;align-items:center;gap:10px;padding:12px 4px 2px;flex-wrap:wrap}
+.diary-photo-btn{display:inline-block;padding:12px 18px;border-radius:999px;background:rgba(255,214,64,.9);color:#10233f;font-weight:700;cursor:pointer}
+.entryPhotoPreview{width:84px;height:84px;object-fit:cover;border-radius:14px}

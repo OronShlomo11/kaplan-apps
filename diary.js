@@ -127,6 +127,27 @@ async function login(){
   showApp();
 }
 
+function syncPhoto(row){
+  const has = !!row.dataset.photo;
+  const img = $(".entryPhotoPreview", row);
+  img.hidden = !has; if(has) img.src = row.dataset.photo;
+  $(".removePhoto", row).hidden = !has;
+}
+function compressPhoto(file){
+  return new Promise(resolve=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const scale = Math.min(1, 1280/Math.max(img.width,img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL("image/jpeg",0.8));
+    };
+    img.onerror = ()=>resolve("");
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 // One cascade entry row.
 function addEntry(preset = {}){
   const row = document.createElement("div");
@@ -171,6 +192,13 @@ function addEntry(preset = {}){
         <button type="button" class="diary-round-btn diary-round-plus countPlus" aria-label="הוסף פועל">+</button>
       </span>
       <button type="button" class="diary-remove-btn removeEntry">מחק</button>
+    </div>
+    <div class="diary-photo-row">
+      <label class="diary-photo-btn">📷 צרף / צלם תמונה
+        <input class="entryPhoto" type="file" accept="image/*" capture="environment" hidden>
+      </label>
+      <img class="entryPhotoPreview" alt="תמונת משימה" hidden>
+      <button type="button" class="diary-remove-btn removePhoto" hidden>הסר תמונה</button>
     </div>
     <div class="diary-volume-row" hidden>
       <span class="diary-count-label">כמה קוב בטון?</span>
@@ -281,6 +309,12 @@ function addEntry(preset = {}){
   $(".countPlus", row).onclick = () => { countInput.value = (parseInt(countInput.value||"0",10)||0)+1; recalc(); };
   $(".countMinus", row).onclick = () => { countInput.value = Math.max(0,(parseInt(countInput.value||"0",10)||0)-1); recalc(); };
   $(".removeEntry", row).onclick = () => { row.remove(); recalc(); };
+  $(".entryPhoto", row).addEventListener("change", async ev=>{
+    const file = ev.target.files?.[0]; if(!file) return;
+    row.dataset.photo = await compressPhoto(file);
+    syncPhoto(row); recalc();
+  });
+  $(".removePhoto", row).onclick = ()=>{ delete row.dataset.photo; $(".entryPhoto",row).value=""; syncPhoto(row); recalc(); };
   row.addEventListener("input", recalc);
 
   // Compact one-line summary in the list; the full cascade lives
@@ -288,7 +322,7 @@ function addEntry(preset = {}){
   function renderEntrySummary(){
     const e = readEntry(row);
     $(".diary-entry-summary-text",row).textContent =
-      `${e.locationLabel} · ${e.work}${e.volume?` · ${e.volume} קוב`:""} · ${e.contractor} · ${e.count} פועלים`;
+      `${e.locationLabel} · ${e.work}${e.volume?` · ${e.volume} קוב`:""}${e.photo?" · 📷":""} · ${e.contractor} · ${e.count} פועלים`;
   }
   row._renderSummary = renderEntrySummary;
   $(".editEntry",row).onclick = () => openEntryModal(row, false);
@@ -298,7 +332,7 @@ function addEntry(preset = {}){
     place:place.value, area:area.value, section:section.value,
     action:action.value, contractor:contractor.value,
     contractorManual:row.dataset.contractorManual||"",
-    count:countInput.value, volume:$(".volume",row).value,
+    count:countInput.value, volume:$(".volume",row).value, photo:row.dataset.photo||"",
     placeOther:$(".placeOther",row).value, areaOther:$(".areaOther",row).value,
     sectionOther:$(".sectionOther",row).value, actionOther:$(".actionOther",row).value,
     contractorOther:$(".contractorOther",row).value
@@ -308,7 +342,7 @@ function addEntry(preset = {}){
     action.value=st.action; contractor.value=st.contractor;
     if(st.contractorManual) row.dataset.contractorManual=st.contractorManual;
     else delete row.dataset.contractorManual;
-    countInput.value=st.count; $(".volume",row).value=st.volume||"";
+    countInput.value=st.count; $(".volume",row).value=st.volume||""; if(st.photo) row.dataset.photo=st.photo; else delete row.dataset.photo; syncPhoto(row);
     $(".placeOther",row).value=st.placeOther; $(".areaOther",row).value=st.areaOther;
     $(".sectionOther",row).value=st.sectionOther; $(".actionOther",row).value=st.actionOther;
     $(".contractorOther",row).value=st.contractorOther;
@@ -321,6 +355,7 @@ function addEntry(preset = {}){
   if(preset.sectionOther) $(".sectionOther",row).value = preset.sectionOther;
   if(preset.actionOther) $(".actionOther",row).value = preset.actionOther;
   if(preset.volume) $(".volume",row).value = preset.volume;
+  if(preset.photo){ row.dataset.photo = preset.photo; syncPhoto(row); }
   if(preset.place) place.value = preset.place;
   if(preset.area) area.value = preset.area;
   if(preset.section) section.value = String(preset.section);
@@ -431,6 +466,7 @@ function readEntry(row){
     location, locationLabel: locationHe, locationLabelEn: locationEn,
     work: actionHe, workEn: actionEn,
     volume: action==="casting" ? (parseFloat($(".volume", row).value)||0) : 0,
+    photo: row.dataset.photo || "",
     count: Math.max(0, parseInt($(".count", row).value || "0", 10) || 0)
   };
 }
@@ -593,7 +629,7 @@ function buildMessage(d){
     for(const det of c.details){
       const loc = he ? (det.locationLabel||det.location) : (det.locationLabelEn||det.location);
       const work = he ? det.work : (det.workEn||det.work);
-      const vol = det.volume ? (he?` — ${det.volume} קוב`:` — ${det.volume} m³`) : "";
+      const vol = (det.volume ? (he?` — ${det.volume} קוב`:` — ${det.volume} m³`) : "") + (det.photo ? " 📷" : "");
       lines.push(`  • ${loc}${work?` — ${work}`:""}${vol}: ${det.count}`);
     }
   }
