@@ -1071,6 +1071,56 @@ const goHome = ()=>{ view="home"; expandedId=null; render(); qaSlowScrollTo(0); 
 $("#cancelNewBtn").onclick = goHome;
 $("#cancelNewBtn2").onclick = goHome;
 $("#homeBtn").onclick = goHome;
+
+// Swipe right = back to the previous screen (QA v239):
+// open modal closes, editing returns to the defect, an open defect
+// collapses to the list, list / new-defect form return home.
+// Home and login are already the first screen — swipe does nothing there.
+function qaGoBack(){
+  if(!session) return false;
+  const help = document.getElementById("helpOverlay");
+  if(help){ help.querySelector(".help-close")?.click(); return true; }
+  if(!$("#exportLangOverlay").hidden){ closeExportChooser(); return true; }
+  if(view === "list"){
+    if(editingId){ editingId = null; editDraft = null; render(); return true; }
+    if(expandedId){ expandedId = null; render(); return true; }
+    goHome(); return true;
+  }
+  if(view === "new"){ goHome(); return true; }
+  return false;
+}
+let qaSwipe = null;
+document.addEventListener("touchstart", e=>{
+  if(e.touches.length !== 1){ qaSwipe = null; return; }
+  const t = e.touches[0], target = e.target;
+  // Never hijack typing, the draggable help button, modal sheets, or
+  // anything that scrolls sideways on its own.
+  if(!target.closest || target.closest("input,textarea,select,[contenteditable],#helpFab,.help-sheet,.diary-modal-sheet")){
+    qaSwipe = null; return;
+  }
+  for(let el = target; el && el !== document.body; el = el.parentElement){
+    if(el.scrollWidth > el.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(el).overflowX)){
+      qaSwipe = null; return;
+    }
+  }
+  qaSwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now()};
+}, {passive:true});
+document.addEventListener("touchend", e=>{
+  if(!qaSwipe) return;
+  const start = qaSwipe; qaSwipe = null;
+  const t = [...e.changedTouches].find(c=>c.identifier === start.id);
+  if(!t) return;
+  const dx = t.clientX - start.x, dy = t.clientY - start.y;
+  // A clear rightward swipe: at least 80px right, mostly horizontal,
+  // finished within a second — vertical scrolling never triggers it.
+  const isSwipeRight = dx >= 80 && Math.abs(dy) <= 60
+    && dx >= Math.abs(dy) * 1.8 && Date.now() - start.at <= 1000;
+  if(isSwipeRight){
+    e.preventDefault(); // swallow the click that follows the swipe
+    if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
+  }
+}, {passive:false});
+document.addEventListener("touchcancel", ()=>{ qaSwipe = null; }, {passive:true});
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
 attachAllSpellHelp();
 syncBanner($("#sync"));
