@@ -56,7 +56,7 @@ const ACTIONS = [
 // plain אינפרא 1/2. Waterproofing / slurry repairs default to
 // CSCEC אינפרא 1, everything else to CSCEC אינפרא 2. Manual override wins.
 const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_repair"]);
-const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט", "אבוס", "זייפקס"]; // אין קבלן משנה בשם אלקטרה
+const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט", "אבו ראס", "זייפקס"]; // אין קבלן משנה בשם אלקטרה
 const STAFF = [["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
 // ===== Aconex remarks mechanism =====
 // Permanent remarks 1-6 only (remark 7 was deleted by Oron
@@ -109,7 +109,7 @@ function setAconex(a){
 const DEFAULT_CONTRACTOR = "CSCEC אינפרא 2";
 const INFRA1 = "CSCEC אינפרא 1";
 // Old saved/preset names -> current contractor names.
-const CONTRACTOR_ALIASES = {"אינפרא 1": INFRA1, "אינפרא 2": DEFAULT_CONTRACTOR, "CSCEC": DEFAULT_CONTRACTOR};
+const CONTRACTOR_ALIASES = {"אינפרא 1": INFRA1, "אינפרא 2": DEFAULT_CONTRACTOR, "CSCEC": DEFAULT_CONTRACTOR, "אבוס": "אבו ראס"};
 function normalizeContractor(name){ return CONTRACTOR_ALIASES[name] || name; }
 // Location like QA, two levels (not flattened): first the place —
 // תחנה (Box) / כניסה A לסקוב / B טוסקניני / C קפלן — then the area
