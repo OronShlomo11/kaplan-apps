@@ -97,3 +97,89 @@ document.addEventListener('click',e=>{if(e.target.closest('button')&&navigator.v
 // Admin: Oron Shlomo — deter copying the apps.
 document.addEventListener("contextmenu", e=>{ if(!e.target.closest("input,textarea")) e.preventDefault(); });
 document.addEventListener("dragstart", e=>e.preventDefault());
+
+// ── Auto-update: no new link needed ─────────────────────────────────────
+// GitHub Pages + iOS Safari/home-screen cache the HTML, so a saved link
+// keeps loading old script versions. This checker fetches the page's own
+// HTML bypassing cache, compares the ?v= of its scripts/styles with the
+// ones actually loaded, and if they differ reloads via a version-stamped
+// URL (same path — the saved link/bookmark never changes). Release flow
+// stays as before: bump ?v= in the HTML and upload; users update alone.
+// Auto-reload only on the first check right after opening, before any
+// interaction; later (mid-work) it shows a banner instead of yanking the
+// page and losing unsaved input.
+(function autoUpdate(){
+  if(!/^https?:$/.test(location.protocol)) return;
+  const startedAt = Date.now();
+  let interacted = false, lastCheck = 0, checking = false, bannerHash = "";
+  ["pointerdown","keydown","input","change"].forEach(ev =>
+    document.addEventListener(ev, ()=>{ interacted = true; }, {capture:true, passive:true}));
+
+  const assetVersions = doc => {
+    const map = {};
+    doc.querySelectorAll("script[src], link[rel=stylesheet][href]").forEach(el=>{
+      try{
+        const u = new URL(el.getAttribute("src") || el.getAttribute("href"), location.href);
+        if(u.origin === location.origin && /\.(js|css)$/.test(u.pathname))
+          map[u.pathname] = u.search;
+      }catch{}
+    });
+    return map;
+  };
+  const hashOf = map => {
+    const s = Object.keys(map).sort().map(k=>k+map[k]).join("|");
+    let h = 5381; for(let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i))>>>0;
+    return h.toString(36);
+  };
+  const targetUrl = hash => location.pathname + "?_u=" + hash;
+
+  function showBanner(hash){
+    if(bannerHash === hash || sessionStorage.getItem("autoupdate:dismissed") === hash) return;
+    bannerHash = hash;
+    const bar = document.createElement("div");
+    bar.setAttribute("role","alert");
+    bar.style.cssText = "position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99999;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:rgba(11,42,61,.92);color:#fff;font:600 15px -apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px)";
+    const text = document.createElement("span");
+    text.textContent = "יש גרסה חדשה של האפליקציה";
+    const btn = document.createElement("button");
+    btn.textContent = "עדכן עכשיו";
+    btn.style.cssText = "flex:0 0 auto;border:0;border-radius:999px;padding:9px 16px;background:#ffd60a;color:#0b2a3d;font:700 15px inherit;cursor:pointer";
+    btn.onclick = ()=> location.replace(targetUrl(hash));
+    const x = document.createElement("button");
+    x.textContent = "✕"; x.setAttribute("aria-label","סגור");
+    x.style.cssText = "flex:0 0 auto;border:0;background:transparent;color:#fff;font-size:16px;cursor:pointer;padding:6px";
+    x.onclick = ()=>{ sessionStorage.setItem("autoupdate:dismissed", hash); bar.remove(); bannerHash=""; };
+    bar.append(text, btn, x);
+    (document.body || document.documentElement).appendChild(bar);
+  }
+
+  async function check(first){
+    const now = Date.now();
+    if(checking || (!first && now - lastCheck < 15000)) return;
+    checking = true; lastCheck = now;
+    try{
+      const res = await fetch(location.pathname + "?_fresh=" + now,
+        {cache:"no-store", credentials:"same-origin"});
+      if(!res.ok) return;
+      const fresh = assetVersions(new DOMParser().parseFromString(await res.text(), "text/html"));
+      const loaded = assetVersions(document);
+      const changed = Object.keys(fresh).some(k => fresh[k] !== loaded[k]);
+      if(!changed){ sessionStorage.removeItem("autoupdate:attempted"); return; }
+      const hash = hashOf(fresh);
+      const justOpened = first && !interacted && Date.now() - startedAt < 8000;
+      // Loop guard: already redirected for this exact version set and it
+      // still mismatches (CDN inconsistency) — banner, never a reload loop.
+      if(justOpened && sessionStorage.getItem("autoupdate:attempted") !== hash){
+        sessionStorage.setItem("autoupdate:attempted", hash);
+        location.replace(targetUrl(hash));
+      } else showBanner(hash);
+    }catch{ /* offline / transient — stay silent, next check retries */ }
+    finally{ checking = false; }
+  }
+
+  check(true);
+  setInterval(()=>check(false), 60000);
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) check(false); });
+  window.addEventListener("pageshow", e=>{ if(e.persisted) check(false); }); // iOS bfcache restore
+  window.addEventListener("focus", ()=>check(false));
+})();
