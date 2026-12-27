@@ -1199,24 +1199,31 @@ async function exportPdf(lang){
     w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>.backbar{position:sticky;top:0;display:flex;gap:10px;padding:10px;background:#0b2a4a}.backbar button{flex:1;min-height:52px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#ffd23f;color:#0b2a4a}@media print{.backbar{display:none}}</style></head><body style="font-family:Arial,sans-serif;margin:0">${backBar}<p style="padding:24px">${isEn?"Preparing PDF…":"מכין PDF…"}</p></body></html>`);
     w.document.close();
   }
-  const heads = isEn
-    ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Contractor Repair","Repair Photo","Closure","Closure Photo"]
-    : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","תיקון קבלן","תמונת תיקון","סגירה","תמונת סגירה"];
-  const rows = (await Promise.all(scopedDefects().map(async d=>{
+  // Card per defect, not a 12-column table: iOS Safari ignores
+  // @page landscape, so the table was squeezed into portrait with
+  // one word per line and a blank second page for the credit.
+  const L = isEn
+    ? {defect:"Defect",type:"Type",source:"Source",opened:"Opened",photo:"Defect photo",repair:"Contractor repair",repairPhoto:"Repair photo",closure:"Closure",closurePhoto:"Closure photo",closedBy:"Closed by",count:n=>`${n} defects`}
+    : {defect:"ליקוי",type:"סוג",source:"מקור",opened:"נפתח",photo:"תמונת ליקוי",repair:"תיקון קבלן",repairPhoto:"תמונת תיקון",closure:"סגירה",closurePhoto:"תמונת סגירה",closedBy:"סגר",count:n=>`${n} ליקויים`};
+  const defects = scopedDefects();
+  const photoRow = (label, srcs) => srcs.length
+    ? `<div class="photos"><span>${label}</span>${srcs.map(src=>`<img src="${src}">`).join("")}</div>` : "";
+  const cards = (await Promise.all(defects.map(async d=>{
     const desc = isEn ? polishEnglish(d.descriptionEn || d.description, d.description) : d.description;
     const closeDesc = isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "", d.closure?.description) : (d.closure?.description || "");
-    const status = statusLabel(d, isEn);
-    const repair = d.repair ? `${esc(isEn ? polishEnglish(d.repair.description) : (d.repair.descriptionHe || d.repair.description))}<br><small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small>` : "";
-    const rPhotos = (await exportThumbs(repairPhotosOf(d), repairThumbsOf(d))).map(src=>`<img src="${src}" style="width:90px">`).join(" ");
     const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + (isEn ? polishEnglish(d.sourceDetail, d.sourceDetail) : d.sourceDetail) : "");
-    const opened = `${esc(d.opener)}<br>${fmtDate(d.openedAt)}`;
-    const closure = d.closure
-      ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
-      : "";
-    const photo = (await exportThumbs(photosOf(d), thumbsOf(d)))[0], cPhoto = (await exportThumbs(closurePhotosOf(d), closureThumbsOf(d)))[0];
-    return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc(categoryLabel(d.category)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
+    const repairText = d.repair ? (isEn ? polishEnglish(d.repair.description) : (d.repair.descriptionHe || d.repair.description)) : "";
+    return `<section class="card">
+      <header><b>${L.defect} ${d.number||""}</b><span class="loc">${esc(locationLabel(d, isEn?"en":"he"))}</span><span class="status">${esc(statusLabel(d, isEn))}</span></header>
+      <p class="meta">${L.type}: ${esc(categoryLabel(d.category)[i])} · ${L.source}: ${esc(source)} · ${L.opened}: ${esc(d.opener)} · ${fmtDate(d.openedAt)}</p>
+      <p class="desc">${esc(desc)}</p>
+      ${photoRow(L.photo, await exportThumbs(photosOf(d), thumbsOf(d)))}
+      ${d.repair ? `<p class="sub"><b>${L.repair}:</b> ${esc(repairText)} <small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small></p>${photoRow(L.repairPhoto, await exportThumbs(repairPhotosOf(d), repairThumbsOf(d)))}` : ""}
+      ${d.closure ? `<p class="sub"><b>${L.closure}:</b> ${esc(closeDesc)} <small>${L.closedBy}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small></p>${photoRow(L.closurePhoto, await exportThumbs(closurePhotosOf(d), closureThumbsOf(d)))}` : ""}
+    </section>`;
   }))).join("");
-  const html = `<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;margin:0}h1{padding:0 12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}img{max-width:90px}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}.backbar{position:sticky;top:0;display:flex;gap:10px;padding:10px;background:#0b2a4a;z-index:10}.backbar button{flex:1;min-height:52px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#ffd23f;color:#0b2a4a}@media print{.backbar{display:none}body{margin:8px}}</style></head><body>${backBar}<h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer></body></html>`;
+  const css = `@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;color:#12202e;font-size:13px}h1{font-size:20px;margin:10px 12px 2px}.count{margin:0 12px 10px;color:#5b7183}.card{border:1px solid #c9d4de;border-radius:10px;margin:0 12px 10px;padding:0 0 8px;overflow:hidden;page-break-inside:avoid}.card header{display:flex;gap:10px;align-items:center;background:#0b2a4a;color:#fff;padding:7px 10px}.card header .loc{flex:1}.card header .status{background:#ffd23f;color:#0b2a4a;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px}.meta{margin:7px 10px 0;color:#43586b;font-size:12px}.desc{margin:5px 10px 0;font-size:14px;line-height:1.45}.sub{margin:7px 10px 0;line-height:1.4}.photos{display:flex;gap:8px;align-items:flex-start;margin:7px 10px 0}.photos span{font-size:11px;color:#5b7183;min-width:64px;padding-top:4px}.photos img{height:120px;max-width:31%;object-fit:cover;border-radius:8px}footer{text-align:center;color:#5b7183;padding:4px 0 8px;font-size:11px}.backbar{position:sticky;top:0;display:flex;gap:10px;padding:10px;background:#0b2a4a;z-index:10}.backbar button{flex:1;min-height:52px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#ffd23f;color:#0b2a4a}@media print{.backbar{display:none}h1{margin-top:0}.card,.count{margin-left:0;margin-right:0}h1{margin-left:0;margin-right:0}}`;
+  const html = `<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${css}</style></head><body>${backBar}<h1>${title}</h1><p class="count">${L.count(defects.length)} · ${fmtDate(new Date().toISOString())}</p>${cards}<footer>Developed by Oron Shlomo</footer></body></html>`;
   if(w && !w.closed){
     w.document.open(); w.document.write(html); w.document.close();
     w.focus(); setTimeout(()=>{ try{ w.print(); }catch{} }, 350);
