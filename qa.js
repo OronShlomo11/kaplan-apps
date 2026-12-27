@@ -173,23 +173,23 @@ function renderHome(){
       {num:open, label:"Open defects", sub:"Tap to view", act:()=>goList("open")},
       {num:closed, label:"Closed defects", sub:"Tap to view", act:()=>goList("closed")},
       {num:scoped.length, label:"All defects", sub:"Tap to view", act:()=>goList("all")},
-      {num:"⬇", label:"Export Excel", sub:"With photos", act:()=>{if(!isPreview())exportCsv();}},
-      {num:"⬇", label:"Export PDF", sub:"With photos", act:()=>{if(!isPreview())exportPdf();}}
+      {num:"⬇", label:"Export Excel", sub:"With photos · English / עברית", act:()=>{if(!isPreview())chooseExport("excel");}},
+      {num:"⬇", label:"Export PDF", sub:"With photos · English / עברית", act:()=>{if(!isPreview())chooseExport("pdf");}}
     ];
   } else if(role() === "qa" || role() === "elco"){
     cards = [
       {num:mineOpen, label:"הליקויים שלי", sub:`${mine} סה״כ · הקש לצפייה`, act:()=>goList("mine")},
       {num:open, label:role()==="elco"?"כל ליקויי הארקות":"כל הליקויים", sub:`${scoped.length} סה״כ · הקש לצפייה`, act:()=>goList("all")},
-      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות", act:()=>{if(!isPreview())exportCsv();}},
-      {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות", act:()=>{if(!isPreview())exportPdf();}}
+      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות · עברית / English", act:()=>{if(!isPreview())chooseExport("excel");}},
+      {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות · עברית / English", act:()=>{if(!isPreview())chooseExport("pdf");}}
     ];
   } else {
     cards = [
       {num:open, label:"ליקויים פתוחים", sub:"הקש לצפייה", act:()=>goList("open")},
       {num:closed, label:"ליקויים סגורים", sub:"הקש לצפייה", act:()=>goList("closed")},
       {num:scoped.length, label:"כל הליקויים", sub:"הקש לצפייה", act:()=>goList("all")},
-      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות פתיחה וסגירה", cls:"qa-home-excel", act:()=>{ if(!isPreview()) exportCsv(); }},
-      {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות פתיחה וסגירה", act:()=>{ if(!isPreview()) exportPdf(); }}
+      {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות · עברית / English", cls:"qa-home-excel", act:()=>{ if(!isPreview()) chooseExport("excel"); }},
+      {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות · עברית / English", act:()=>{ if(!isPreview()) chooseExport("pdf"); }}
     ];
   }
   $("#homeCards").innerHTML = cards.map((c,i)=>`
@@ -480,41 +480,73 @@ async function closeDefect(ev, form){
   await loadDefects();
 }
 
-async function exportCsv(){
+// Export language: user picks Hebrew / English for PDF and Excel.
+let pendingExportFormat = null;
+function chooseExport(format){
+  if(isPreview()) return;
+  pendingExportFormat = format;
+  $("#exportLangSub").textContent = en()
+    ? `Export ${format==="pdf" ? "PDF" : "Excel"} in which language?`
+    : `לייצא ל־${format==="pdf" ? "PDF" : "Excel"} באיזו שפה?`;
+  $("#exportLangOverlay").hidden = false;
+}
+function closeExportChooser(){
+  pendingExportFormat = null;
+  $("#exportLangOverlay").hidden = true;
+}
+function runExport(lang){
+  const format = pendingExportFormat;
+  closeExportChooser();
+  if(format === "pdf") exportPdf(lang);
+  else if(format === "excel") exportCsv(lang);
+}
+
+async function exportCsv(lang){
+  const isEn = lang === "en", i = isEn ? 1 : 0;
   if(!window.ExcelJS){
     await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
   }
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("בקרת איכות", {views:[{rightToLeft:true}]});
-  ws.columns = [
-    {header:"ליקוי מספר",width:12},{header:"אזור",width:20},{header:"מיקום / אלמנט",width:34},{header:"סוג ליקוי",width:14},
-    {header:"תיאור",width:42},{header:"תמונת ליקוי",width:24},{header:"מקור",width:16},
-    {header:"פתח",width:14},{header:"תאריך פתיחה",width:14},{header:"סטטוס",width:12},
-    {header:"תיאור סגירה",width:42},{header:"תמונת סגירה",width:24},{header:"סגר",width:14},{header:"תאריך סגירה",width:14}
-  ];
+  const ws = wb.addWorksheet(isEn ? "Quality Control" : "בקרת איכות", {views:[{rightToLeft:!isEn}]});
+  const headers = isEn
+    ? ["Defect No.","Area","Location / Element","Defect Type","Description","Defect Photo","Source","Opened By","Opening Date","Status","Closure Description","Closure Photo","Closed By","Closure Date"]
+    : ["ליקוי מספר","אזור","מיקום / אלמנט","סוג ליקוי","תיאור","תמונת ליקוי","מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה","תמונת סגירה","סגר","תאריך סגירה"];
+  const widths = [12,20,34,14,42,24,16,14,14,12,42,24,14,14];
+  ws.columns = headers.map((header,idx)=>({header, width:widths[idx]}));
   ws.getRow(1).font = {bold:true, color:{argb:"FFFFFFFF"}};
   ws.getRow(1).fill = {type:"pattern", pattern:"solid", fgColor:{argb:"FF0B2A4A"}};
+  ws.getRow(1).alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
   const addPhotos = (photos, col, rowIdx) => {
-    (photos||[]).slice(0,3).forEach((src,i)=>{
+    (photos||[]).slice(0,3).forEach((src,idx)=>{
       const m = String(src).match(/^data:image\/(\w+);base64,(.*)$/); if(!m) return;
       const imgId = wb.addImage({base64:m[2], extension:m[1]==="jpg"?"jpeg":m[1]});
-      ws.addImage(imgId, {tl:{col:col+i*0.55, row:rowIdx-1}, ext:{width:70, height:70}});
+      ws.addImage(imgId, {tl:{col:col+idx*0.55, row:rowIdx-1}, ext:{width:70, height:70}});
     });
   };
   scopedDefects().forEach(d=>{
-    const r = ws.addRow([d.number||"", AREAS[locOf(d).area].he, locationLabel(d,"he"), CATEGORIES[d.category]?.[0]||"", d.description, "",
-      (SOURCES[d.sourceType]?.[0]||d.sourceType)+(d.sourceDetail?" — "+d.sourceDetail:""),
-      d.opener, d.openedAt, d.status==="open"?"פתוח":"סגור",
-      d.closure?.description||"", "", d.closure?.closedBy||"", d.closure?.closedAt||""]);
-    r.height = 78; r.alignment = {vertical:"middle", wrapText:true};
+    const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
+      (CATEGORIES[d.category]||CATEGORIES.other)[i],
+      isEn ? (d.descriptionEn || d.description) : d.description, "",
+      ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+d.sourceDetail:""),
+      d.opener, d.openedAt, d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור"),
+      isEn ? (d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
+      "", d.closure?.closedBy||"", d.closure?.closedAt||""]);
+    r.height = 78; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
     addPhotos(photosOf(d), 5, r.number);
     addPhotos(closurePhotosOf(d), 11, r.number);
   });
+  // Credit at the bottom only
+  const creditRow = ws.addRow(["Developed by Oron Shlomo"]);
+  ws.mergeCells(creditRow.number, 1, creditRow.number, headers.length);
+  creditRow.getCell(1).alignment = {horizontal:"center"};
+  creditRow.getCell(1).font = {color:{argb:"FF5B7183"}, size:10};
+  ws.oddFooter = {center:{text:"Developed by Oron Shlomo"}};
   const buf = await wb.xlsx.writeBuffer();
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
-  a.download="bikoret-eichut.xlsx"; a.click(); URL.revokeObjectURL(a.href);
+  a.download=isEn ? "quality-control.xlsx" : "bikoret-eichut.xlsx"; a.click(); URL.revokeObjectURL(a.href);
 }
+
 
 async function showApp(){
   $("#login").hidden = !!session;
@@ -543,14 +575,35 @@ $("#photo").addEventListener("change", async e=>{
 });
 $$("#statusTabs button").forEach(b=> b.onclick=()=>{ statusFilter=b.dataset.status; expandedId=null; render(); });
 $("#search").addEventListener("input", render);
-$("#exportBtn").onclick = exportCsv;
-function exportPdf(){
-  const rows = scopedDefects().map(d=>`<tr><td>${d.number||""}</td><td>${esc(elementLabel(d))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])}</td><td>${esc(en()?(d.descriptionEn||d.description):d.description)}</td><td>${(d.photos?.[0]||d.photo)?`<img src="${d.photos?.[0]||d.photo}" style="width:90px">`:""}</td><td>${esc(d.opener)}<br>${fmtDate(d.openedAt)}</td><td>${d.status}</td><td>${esc(en()?(d.closure?.descriptionEn||d.closure?.description||""):(d.closure?.description||""))}</td><td>${(d.closure?.photos?.[0]||d.closure?.photo)?`<img src="${d.closure?.photos?.[0]||d.closure?.photo}" style="width:90px">`:""}</td></tr>`).join("");
+$("#exportBtn").onclick = ()=>chooseExport("excel");
+function exportPdf(lang){
+  const isEn = lang === "en", i = isEn ? 1 : 0;
+  const title = isEn ? "Quality Control" : "בקרת איכות";
+  const heads = isEn
+    ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Closure","Closure Photo"]
+    : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","סגירה","תמונת סגירה"];
+  const rows = scopedDefects().map(d=>{
+    const desc = isEn ? (d.descriptionEn || d.description) : d.description;
+    const closeDesc = isEn ? (d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
+    const status = d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור");
+    const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + d.sourceDetail : "");
+    const opened = `${esc(d.opener)}<br>${fmtDate(d.openedAt)}`;
+    const closure = d.closure
+      ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
+      : "";
+    const photo = photosOf(d)[0], cPhoto = closurePhotosOf(d)[0];
+    return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
+  }).join("");
   const w=window.open("","_blank");
-  w.document.write(`<html dir="${en()?"ltr":"rtl"}"><head><title>בקרת איכות</title><style>body{font-family:Arial}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top}th{background:#0b2a4a;color:#fff}</style></head><body><h1>בקרת איכות</h1><p>פותחה על ידי אורון שלמה</p><table><tr><th>#</th><th>${en()?"Location":"מיקום"}</th><th>${en()?"Type":"סוג"}</th><th>${en()?"Description":"תיאור"}</th><th>${en()?"Photo":"תמונה"}</th><th>${en()?"Opened":"נפתח"}</th><th>Status</th><th>${en()?"Closure":"סגירה"}</th><th>${en()?"Closure photo":"תמונת סגירה"}</th></tr>${rows}</table><script>window.onload=()=>window.print()<\/script></body></html>`);
+  if(!w) return;
+  w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}</style></head><body><h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer><script>window.onload=()=>window.print()<\/script></body></html>`);
   w.document.close();
 }
-$("#exportPdfBtn").onclick = exportPdf;
+$("#exportPdfBtn").onclick = ()=>chooseExport("pdf");
+$("#exportLangHe").onclick = ()=>runExport("he");
+$("#exportLangEn").onclick = ()=>runExport("en");
+$("#exportLangClose").onclick = closeExportChooser;
+$("#exportLangOverlay").addEventListener("click", e=>{ if(e.target.id==="exportLangOverlay") closeExportChooser(); });
 $$("#previewTabs button").forEach(b=> b.onclick=()=>{
   preview = b.dataset.view === "main" ? null : b.dataset.view;
   view = "home"; expandedId = null; render();

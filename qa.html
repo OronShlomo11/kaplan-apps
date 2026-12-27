@@ -139,6 +139,23 @@
     </section>
   </main>
 
+  <!-- Export language chooser -->
+  <div id="exportLangOverlay" class="diary-modal-overlay" hidden>
+    <div class="diary-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="exportLangTitle">
+      <div class="diary-modal-head">
+        <h2 id="exportLangTitle">שפת ייצוא / Export language</h2>
+        <button type="button" class="diary-modal-close" id="exportLangClose" aria-label="ביטול / Cancel">✕</button>
+      </div>
+      <div class="diary-modal-body">
+        <p class="muted" id="exportLangSub">באיזו שפה לייצא?</p>
+      </div>
+      <div class="diary-modal-actions">
+        <button type="button" class="diary-modal-save" id="exportLangHe">עברית</button>
+        <button type="button" class="diary-modal-more" id="exportLangEn" dir="ltr">English</button>
+      </div>
+    </div>
+  </div>
+
   <div id="bottomBar" class="qa-bottom-bar" hidden>
     <div class="qa-bottom-inner">
       <button type="button" id="bottomNewBtn" class="qa-big-yellow">＋ פתח ליקוי חדש</button>
@@ -149,6 +166,6 @@
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=220"></script>
-<script src="qa.js?v=220"></script>
+<script src="qa.js?v=221"></script>
 <p style="text-align:center;color:#5b7183;padding:12px;font-size:13px">הבהרה: האפליקציה היא כלי עזר בלבד. לא כל הליקויים מופיעים בה, וייתכנו כפילויות. אין להסתמך עליה בלבד — האחריות לבדיקה באתר. Disclaimer: This app is an aid only. Not all defects are listed, duplicates may occur, and absence from the app does not mean the work is approved. The contractor remains responsible for checking all work on site according to the drawings and specifications.</p><footer style="text-align:center;color:#5b7183;padding:8px;font-size:13px">Developed by Oron Shlomo</footer></body>
 </html>
