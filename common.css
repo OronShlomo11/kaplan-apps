@@ -342,3 +342,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adju
 button,a,input,select,textarea,label,[role="button"]{touch-action:manipulation}
 /* iOS Safari zooms into focused fields under 16px */
 input,select,textarea{font-size:16px}
+.diary-volume-row{display:flex;align-items:center;gap:10px;padding:10px 4px 2px}
+.diary-volume-row[hidden]{display:none}
+.diary-volume-row .volume{width:90px;text-align:center;font-size:18px;padding:8px;border-radius:12px}
+.diary-entry .diary-volume-row{display:none}
+.diary-entry.in-modal .diary-volume-row:not([hidden]){display:flex}

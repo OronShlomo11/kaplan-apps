@@ -171,6 +171,11 @@ function addEntry(preset = {}){
         <button type="button" class="diary-round-btn diary-round-plus countPlus" aria-label="הוסף פועל">+</button>
       </span>
       <button type="button" class="diary-remove-btn removeEntry">מחק</button>
+    </div>
+    <div class="diary-volume-row" hidden>
+      <span class="diary-count-label">כמה קוב בטון?</span>
+      <input class="volume diary-count-input" type="number" min="0" step="0.1" inputmode="decimal" placeholder="קוב" aria-label="כמות בטון בקוב">
+      <span class="diary-count-label">קוב</span>
     </div>`;
   const place = $(".place", row), area = $(".area", row), section = $(".section", row),
         action = $(".action", row), contractor = $(".contractor", row);
@@ -260,6 +265,7 @@ function addEntry(preset = {}){
     $(".sectionOther", row).hidden = section.value !== "other";
     $(".actionOther", row).hidden = action.value !== "other";
     $(".contractorOther", row).hidden = contractor.value !== "other";
+    $(".diary-volume-row", row).hidden = action.value !== "casting";
   }
   $(".contractorOther",row).addEventListener("input", renderContractor);
   // Default contractor: Infra 2, except waterproofing / slurry repairs
@@ -282,7 +288,7 @@ function addEntry(preset = {}){
   function renderEntrySummary(){
     const e = readEntry(row);
     $(".diary-entry-summary-text",row).textContent =
-      `${e.locationLabel} · ${e.work} · ${e.contractor} · ${e.count} פועלים`;
+      `${e.locationLabel} · ${e.work}${e.volume?` · ${e.volume} קוב`:""} · ${e.contractor} · ${e.count} פועלים`;
   }
   row._renderSummary = renderEntrySummary;
   $(".editEntry",row).onclick = () => openEntryModal(row, false);
@@ -292,7 +298,7 @@ function addEntry(preset = {}){
     place:place.value, area:area.value, section:section.value,
     action:action.value, contractor:contractor.value,
     contractorManual:row.dataset.contractorManual||"",
-    count:countInput.value,
+    count:countInput.value, volume:$(".volume",row).value,
     placeOther:$(".placeOther",row).value, areaOther:$(".areaOther",row).value,
     sectionOther:$(".sectionOther",row).value, actionOther:$(".actionOther",row).value,
     contractorOther:$(".contractorOther",row).value
@@ -302,7 +308,7 @@ function addEntry(preset = {}){
     action.value=st.action; contractor.value=st.contractor;
     if(st.contractorManual) row.dataset.contractorManual=st.contractorManual;
     else delete row.dataset.contractorManual;
-    countInput.value=st.count;
+    countInput.value=st.count; $(".volume",row).value=st.volume||"";
     $(".placeOther",row).value=st.placeOther; $(".areaOther",row).value=st.areaOther;
     $(".sectionOther",row).value=st.sectionOther; $(".actionOther",row).value=st.actionOther;
     $(".contractorOther",row).value=st.contractorOther;
@@ -314,6 +320,7 @@ function addEntry(preset = {}){
   if(preset.areaOther) $(".areaOther",row).value = preset.areaOther;
   if(preset.sectionOther) $(".sectionOther",row).value = preset.sectionOther;
   if(preset.actionOther) $(".actionOther",row).value = preset.actionOther;
+  if(preset.volume) $(".volume",row).value = preset.volume;
   if(preset.place) place.value = preset.place;
   if(preset.area) area.value = preset.area;
   if(preset.section) section.value = String(preset.section);
@@ -423,6 +430,7 @@ function readEntry(row){
     placeLabel: placeHe, areaLabel: areaHe, sectionLabel: sectionHe,
     location, locationLabel: locationHe, locationLabelEn: locationEn,
     work: actionHe, workEn: actionEn,
+    volume: action==="casting" ? (parseFloat($(".volume", row).value)||0) : 0,
     count: Math.max(0, parseInt($(".count", row).value || "0", 10) || 0)
   };
 }
@@ -585,7 +593,8 @@ function buildMessage(d){
     for(const det of c.details){
       const loc = he ? (det.locationLabel||det.location) : (det.locationLabelEn||det.location);
       const work = he ? det.work : (det.workEn||det.work);
-      lines.push(`  • ${loc}${work?` — ${work}`:""}: ${det.count}`);
+      const vol = det.volume ? (he?` — ${det.volume} קוב`:` — ${det.volume} m³`) : "";
+      lines.push(`  • ${loc}${work?` — ${work}`:""}${vol}: ${det.count}`);
     }
   }
   if(d.equipment?.length){
