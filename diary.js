@@ -96,7 +96,8 @@ function areasFor(place){
 // "CSCEC אינפרא 1/2" for the message / history / CSV.
 function contractorChipOptions(){
   const others = [...CONTRACTORS, ...extraContractors]
-    .filter(n=>n!==DEFAULT_CONTRACTOR && n!==INFRA1);
+    .filter(n=>n!==DEFAULT_CONTRACTOR && n!==INFRA1)
+    .filter(n=>session?.role==="main" || n!=="אלקטרה"); // רק אורון מוסיף אלקטרה
   return [["CSCEC","CSCEC"], ...[...new Set(others)].map(n=>[n,n]), ["other","אחר"]];
 }
 // Small square chip buttons (like QA), no dropdown scroll.
