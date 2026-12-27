@@ -56,7 +56,8 @@ const ACTIONS = [
 // plain אינפרא 1/2. Waterproofing / slurry repairs default to
 // CSCEC אינפרא 1, everything else to CSCEC אינפרא 2. Manual override wins.
 const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_repair"]);
-const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "אלקטרה", "חמזה א״ט"];
+const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט"]; // אין קבלן משנה בשם אלקטרה
+const STAFF = [["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
 const DEFAULT_CONTRACTOR = "CSCEC אינפרא 2";
 const INFRA1 = "CSCEC אינפרא 1";
 // Old saved/preset names -> current contractor names.
@@ -96,8 +97,7 @@ function areasFor(place){
 // "CSCEC אינפרא 1/2" for the message / history / CSV.
 function contractorChipOptions(){
   const others = [...CONTRACTORS, ...extraContractors]
-    .filter(n=>n!==DEFAULT_CONTRACTOR && n!==INFRA1)
-    .filter(n=>session?.role==="main" || n!=="אלקטרה"); // רק אורון מוסיף אלקטרה
+    .filter(n=>n!==DEFAULT_CONTRACTOR && n!==INFRA1 && n!=="אלקטרה");
   return [["CSCEC","CSCEC"], ...[...new Set(others)].map(n=>[n,n]), ["other","אחר"]];
 }
 // Small square chip buttons (like QA), no dropdown scroll.
@@ -367,7 +367,8 @@ function addEntry(preset = {}){
   applyDefaultContractor();
   if(preset.contractor){
     const pc = normalizeContractor(preset.contractor);
-    if(CONTRACTORS.includes(pc)) contractor.value = pc;
+    if(pc==="אלקטרה"){ contractor.value = DEFAULT_CONTRACTOR; }
+    else if(CONTRACTORS.includes(pc)) contractor.value = pc;
     else { contractor.value = "other"; $(".contractorOther",row).value = pc; }
     if(preset.contractorManual) row.dataset.contractorManual = "1";
     renderContractor();
@@ -592,10 +593,11 @@ function readForm(){
     c.details.push(e); c.total += e.count;
   }
   const contractors = [...byContractor.values()];
-  const STAFF=[["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
-  const manualElectra = entries.some(e=>e.contractor==="אלקטרה");
-  const staff = (session?.role==="main" && document.getElementById("staffTemplate")?.checked && !manualElectra) ? 4 : 0;
-  if(staff) contractors.push({name:"אלקטרה",details:STAFF.map(([n,r,en,ren])=>({locationLabel:"צוות קבוע",locationLabelEn:"Fixed staff",work:`${n} — ${r}`,workEn:`${en} — ${ren}`,count:1})),total:staff});
+  const presentNames = $$(".staffPresence:checked").map(x=>x.value);
+  const staffPresence = STAFF.filter(([n])=>presentNames.includes(n))
+    .map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
+  const staff = staffPresence.length;
+  const subcontractorTotal = entries.reduce((s,e)=>s+e.count,0);
   const equipment = $$("#equipment .equipmentRow").map(row=>({
     type:$(".eqType",row).value, location:$(".eqLoc",row).value,
     quantity: Math.min(MAX_QTY, Math.max(1, parseInt(row.dataset.quantity||"1",10)||1)),
@@ -604,7 +606,8 @@ function readForm(){
   return {
     date: $("#date").value, shift: $("#shift").value,
     entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(),
-    staffTemplate: staff, total: entries.reduce((s,e)=>s+e.count,0)+staff,
+    staffPresence, staffTemplate: staff, subcontractorTotal, electraTotal: staff,
+    total: subcontractorTotal+staff,
     savedBy: session.name, savedAt: new Date().toISOString()
   };
 }
@@ -612,6 +615,9 @@ function readForm(){
 function recalc(){
   const d = readForm();
   $("#grandTotal").textContent = d.total;
+  if($("#summarySubcontractors")) $("#summarySubcontractors").textContent = d.subcontractorTotal;
+  if($("#summaryElectra")) $("#summaryElectra").textContent = d.electraTotal;
+  if($("#anatSummary")) $("#anatSummary").textContent = buildAnatSummary(d);
   $("#inspectors").textContent = inspectors;
   if($("#summaryInspectors")) $("#summaryInspectors").textContent = inspectors;
   if($("#summaryEquipment")) $("#summaryEquipment").textContent =
@@ -623,6 +629,17 @@ function recalc(){
   $("#waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
 }
 
+function buildAnatSummary(d){
+  const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
+  const lines=[`סיכום יומי לענת — תת״ק קפלן — ${fmtDate(d.date)} — ${d.shift==="night"?"לילה":"בוקר"}`,
+    `קבלני משנה: ${d.subcontractorTotal}`];
+  for(const c of d.contractors) if(c.total) lines.push(`  • ${c.name}: ${c.total}`);
+  lines.push(`עובדי אלקטרה: ${d.electraTotal}${d.staffPresence?.length?" — "+d.staffPresence.map(x=>x.name).join(", "):""}`);
+  lines.push(`פקחי תנועה: ${d.inspectors}`);
+  lines.push(`צמ״ה / ציוד: ${eqTotal}${d.equipment?.length?" — "+d.equipment.map(eq=>equipmentLabel(eq)).join(" · "):""}`);
+  lines.push(`סה״כ פועלים ועובדי אלקטרה: ${d.total}`);
+  return lines.join("\n");
+}
 function buildMessage(d){
   const he = lang === "he";
   const shiftLabel = d.shift==="night" ? (he?"לילה":"Night shift") : (he?"בוקר":"Day shift");
@@ -648,13 +665,19 @@ function buildMessage(d){
       lines.push(`  • ${he?t[1]:t[2]}${qty} — ${he?loc[1]:loc[2]}${owner}`);
     }
   }
-  lines.push(he ? `פקחי תנועה: ${d.inspectors}` : `Traffic inspectors: ${d.inspectors}`);
-  lines.push(he ? "סיכום:" : "Summary:");
-  for(const c of d.contractors){
-    if(!c.total) continue;
-    lines.push(he ? `  • ${c.total} פועלים של ${c.name}` : `  • ${c.total} workers — ${c.name}`);
+  if(d.staffPresence?.length){
+    lines.push(he ? `עובדי אלקטרה נוכחים: ${d.electraTotal}` : `Electra staff present: ${d.electraTotal}`);
+    for(const x of d.staffPresence) lines.push(he ? `  • ${x.name} — ${x.role}` : `  • ${x.nameEn} — ${x.roleEn}`);
   }
-  lines.push(he ? `סה״כ פועלים: ${d.total}` : `Total workers: ${d.total}`);
+  lines.push(he ? `פקחי תנועה: ${d.inspectors}` : `Traffic inspectors: ${d.inspectors}`);
+  const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
+  lines.push(he ? "סיכום ברור:" : "Clear summary:");
+  lines.push(he ? `  • קבלני משנה: ${d.subcontractorTotal}` : `  • Subcontractors: ${d.subcontractorTotal}`);
+  for(const c of d.contractors) if(c.total) lines.push(he ? `    - ${c.total} פועלים של ${c.name}` : `    - ${c.total} workers — ${c.name}`);
+  lines.push(he ? `  • עובדי אלקטרה: ${d.electraTotal}` : `  • Electra staff: ${d.electraTotal}`);
+  lines.push(he ? `  • פקחי תנועה: ${d.inspectors}` : `  • Traffic inspectors: ${d.inspectors}`);
+  lines.push(he ? `  • צמ״ה / ציוד: ${eqTotal}` : `  • Equipment: ${eqTotal}`);
+  lines.push(he ? `סה״כ פועלים ועובדי אלקטרה: ${d.total}` : `Total workers and Electra staff: ${d.total}`);
   if(d.notes) lines.push((he?"הערות: ":"Notes: ") + d.notes);
   return lines.join("\n");
 }
@@ -693,15 +716,47 @@ function equipmentLabel(eq){
   return (t?t[1]:eq.type) + (eq.quantity>1?` ×${eq.quantity}`:"")
     + " — " + (loc?loc[1]:eq.location) + (eq.owner?` (הזמין: ${eq.owner})`:"");
 }
+function diarySummaryData(d){
+  const entries=(d.entries?.length?d.entries:(d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det,contractor:c.name}))))
+    .filter(e=>e.contractor!=="אלקטרה");
+  const subcontractorTotal=d.subcontractorTotal ?? entries.reduce((s,e)=>s+(e.count||0),0);
+  let staffPresence=d.staffPresence||[];
+  if(!staffPresence.length && d.staffTemplate) staffPresence=STAFF.map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
+  return {...d, entries, contractors:(d.contractors||[]).filter(c=>c.name!=="אלקטרה"), subcontractorTotal, staffPresence, electraTotal:staffPresence.length,
+    total:d.total ?? subcontractorTotal+staffPresence.length};
+}
 function renderHistory(){
-  if(session.role !== "main") return;
   $("#historyCard").hidden = false;
-  $("#history").innerHTML = diaries.length ? diaries.map(d=>`
-    <div class="diary-history-item"><strong>${fmtDate(d.date)}</strong> · ${esc(d.savedBy||"")} · סה״כ ${d.total||0} פועלים · ${d.inspectors||0} פקחים
-    <div class="muted small">${(d.contractors||[]).filter(c=>c.total).map(c=>`${esc(c.name)}: ${c.total}`).join(" · ")}</div>
-    ${d.equipment?.length?`<div class="muted small">ציוד: ${d.equipment.map(eq=>esc(equipmentLabel(eq))).join(" · ")}</div>`:""}
-    <button type="button" class="diary-edit-btn" data-edit="${d.id}">ערוך יומן</button> <button class="red" data-del="${d.id}">מחק יומן</button></div>`).join("")
+  if($("#exportBtn")) $("#exportBtn").hidden = session.role!=="main";
+  const title=$("#historyTitle"); if(title) title.textContent = session.role==="main" ? "כל היומנים" : "יומנים קודמים — לחץ להגדלה ועריכה";
+  $("#history").innerHTML = diaries.length ? diaries.map(raw=>{
+    const d=diarySummaryData(raw);
+    const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
+    return `<div class="diary-history-item" data-diary-card="${d.id}">
+    <button type="button" class="diary-history-head" data-expand="${d.id}" aria-expanded="false">
+      <strong>${fmtDate(d.date)} · ${d.shift==="night"?"לילה":"בוקר"}</strong>
+      <span>קבלני משנה ${d.subcontractorTotal} · אלקטרה ${d.electraTotal} · פקחים ${d.inspectors||0} · צמ״ה ${eqTotal}</span>
+      <span class="muted small">נשמר על ידי ${esc(d.savedBy||"")} · לחץ להגדלה</span>
+    </button>
+    <div class="diary-history-detail" hidden>
+      <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
+      ${(d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span>${esc(e.locationLabel||e.location||"")} · ${esc(e.work||"")} · ${esc(e.contractor||"")} · ${e.count||0} פועלים${e.volume?` · ${e.volume} קוב`:""}</span></div>`).join("")}
+      ${d.notes?`<p class="muted small">הערות: ${esc(d.notes)}</p>`:""}
+      <div class="diary-history-actions">
+        <button type="button" class="diary-edit-btn" data-edit="${d.id}">✏️ ערוך יומן</button>
+        ${session.role==="main"?`<button type="button" class="red" data-del="${d.id}">מחק יומן</button>`:""}
+      </div>
+    </div></div>`;}).join("")
     : `<p class="muted">אין יומנים שמורים עדיין.</p>`;
+  $$("#history [data-expand]").forEach(b=> b.onclick=()=>{
+    const card=b.closest("[data-diary-card]"), detail=$(".diary-history-detail",card);
+    const open=detail.hidden;
+    $$("#history .diary-history-detail").forEach(x=>x.hidden=true);
+    $$("#history [data-expand]").forEach(x=>x.setAttribute("aria-expanded","false"));
+    detail.hidden=!open; b.setAttribute("aria-expanded",String(open));
+    card.classList.toggle("expanded",open);
+    if(open) card.scrollIntoView({behavior:"smooth",block:"start"});
+  });
   $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
     if(!confirm("למחוק את היומן?")) return;
@@ -717,8 +772,9 @@ function editDiary(id){
   $("#shift").value = d.shift === "night" ? "night" : "day";
   $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift===$("#shift").value));
   $("#entries").innerHTML = "";
-  const entries = d.entries?.length ? d.entries
-    : (d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det, contractor:c.name})));
+  const entries = (d.entries?.length ? d.entries
+    : (d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det, contractor:c.name}))))
+    .filter(e=>e.contractor!=="אלקטרה");
   for(const e of entries){
     const x = {...e, contractorManual:true};
     if(x.place==="other" && !x.placeOther) x.placeOther = (x.placeLabel||"").replace(/^אחר$/,"");
@@ -730,7 +786,8 @@ function editDiary(id){
   $("#equipment").innerHTML = "";
   for(const eq of d.equipment||[]) addEquipmentRow(eq.type, eq.location, eq.quantity||1, eq.owner||"");
   inspectors = d.inspectors || 0;
-  const _st=document.getElementById("staffTemplate"); if(_st){_st.checked=!!d.staffTemplate; _st.disabled=session?.role!=="main";}
+  const present = new Set((diarySummaryData(d).staffPresence||[]).map(x=>x.name));
+  $$(".staffPresence").forEach(x=>{ x.checked=present.has(x.value); x.disabled=session?.role!=="main"; });
   $("#notes").value = d.notes || "";
   const saveBtn = $(".diary-save-btn");
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
@@ -754,7 +811,7 @@ async function saveDiary(ev){
     $("#entries").innerHTML = "";
     $("#equipment").innerHTML = "";
     inspectors = 0;
-    const _st=document.getElementById("staffTemplate"); if(_st) _st.checked=false;
+    $$(".staffPresence").forEach(x=>x.checked=false);
     $("#notes").value = "";
     $("#date").value = todayISO();
     $("#shift").value = "day";
@@ -762,7 +819,7 @@ async function saveDiary(ev){
     $("#formError").textContent = "";
     recalc();
     window.scrollTo({top:0, behavior:"smooth"});
-    if(session.role === "main") await loadDiaries();
+    await loadDiaries();
   }catch(e){ $("#formError").textContent = "השמירה נכשלה: " + e.message; }
 }
 
@@ -770,6 +827,8 @@ function exportCsv(){
   const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
   for(const d of diaries) for(const c of d.contractors||[]) for(const det of c.details||[])
     rows.push([d.date,d.shift,d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
+  for(const raw of diaries){ const d=diarySummaryData(raw);
+    rows.push([d.date,d.shift,d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
   for(const d of diaries) for(const eq of d.equipment||[])
     rows.push([d.date,d.shift,d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
   downloadCsv("yoman-avoda.csv", rows);
@@ -782,16 +841,16 @@ async function showApp(){
   document.body.classList.toggle("diary-logged-in", !!session);
   renderEquipmentQuick();
   if(!session) return;
-  const _st=document.getElementById("staffTemplate"); if(_st) _st.disabled=session.role!=="main";
+  $$(".staffPresence").forEach(x=>x.disabled=session.role!=="main");
   $("#who").textContent = `${session.name} · ${session.role==="main"?"משתמש ראשי":"משתמש משני"}`;
   $("#date").value ||= todayISO();
   recalc();
-  if(session.role === "main"){ try{ await loadDiaries(); }catch(e){ $("#formError").textContent = e.message; } }
+  try{ await loadDiaries(); }catch(e){ $("#formError").textContent = e.message; }
 }
 
 $("#loginBtn").onclick = login;
 $("#switchBtn").onclick = () => { session = null; setSession("diary", null); showApp(); };
-$("#refreshBtn").onclick = () => session?.role==="main" ? loadDiaries() : recalc();
+$("#refreshBtn").onclick = () => loadDiaries();
 $("#inspPlus").onclick = () => { inspectors++; $("#inspectorsCard").classList.remove("diary-invalid"); recalc(); };
 $("#inspMinus").onclick = () => { inspectors = Math.max(0, inspectors-1); recalc(); };
 $("#addEntryBtn").onclick = () => openEntryModal(createNextEntry(), true);
@@ -816,6 +875,7 @@ document.addEventListener("keydown", ev => {
 $("#addContractorBtn").onclick = () => {
   const name = $("#extraName").value.trim(); if(!name) return;
   name = normalizeContractor(name);
+  if(name==="אלקטרה"){ $("#formError").textContent="אין קבלן משנה בשם אלקטרה — נוכחות צוות אלקטרה מסומנת בנפרד."; return; }
   if(!CONTRACTORS.includes(name) && !extraContractors.includes(name)) extraContractors.push(name);
   // Refresh every entry's contractor chips, keeping current choices.
   $$("#entries .entryRow, #entryModalSlot .entryRow").forEach(row=> row._renderContractor && row._renderContractor());
@@ -846,8 +906,12 @@ $$("#shiftPills [data-shift]").forEach(b=> b.onclick = () => {
 });
 syncBanner($("#sync"));
 showApp();
-setInterval(()=>{ if(session?.role==="main") loadDiaries().catch(()=>{}); }, 60000);
+setInterval(()=>{ if(session) loadDiaries().catch(()=>{}); }, 60000);
 
 document.getElementById("savedBtn")?.addEventListener("click",()=>{const c=document.getElementById("historyCard");c.hidden=false;c.scrollIntoView({behavior:"smooth"});});
 
-const _st=document.getElementById("staffTemplate"); if(_st){_st.disabled = session?.role!=="main"; _st.addEventListener("change",recalc);}
+$$(".staffPresence").forEach(x=>{ x.disabled=session?.role!=="main"; x.addEventListener("change",recalc); });
+$("#copyAnatBtn")?.addEventListener("click",async()=>{
+  await navigator.clipboard.writeText($("#anatSummary").textContent);
+  $("#copyAnatBtn").textContent="הועתק"; setTimeout(()=>$("#copyAnatBtn").textContent="העתק סיכום לענת",1500);
+});

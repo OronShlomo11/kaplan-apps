@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>יומן עבודה — תת״ק קפלן</title>
 <link rel="stylesheet" href="common.css?v=221">
+<style>
+.diary-summary{flex-wrap:wrap}.diary-summary-cell{flex:1 1 28%}
+.diary-staff-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.diary-staff-option{display:flex;gap:8px;align-items:center;padding:12px;border:1px solid rgba(0,90,160,.18);border-radius:14px;background:rgba(255,255,255,.55)}
+.diary-anat-pre{white-space:pre-wrap;font:inherit;line-height:1.55;background:rgba(255,255,255,.65);border-radius:14px;padding:12px}
+.diary-history-head{display:flex;flex-direction:column;gap:4px;width:100%;text-align:right;background:none;border:0;font:inherit;padding:6px 0;cursor:pointer}
+.diary-history-item.expanded{outline:2px solid #f5c400}
+.diary-history-entry{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
+.diary-history-photo{width:72px;height:72px;object-fit:cover;border-radius:12px}
+.diary-history-actions{display:flex;gap:10px;margin-top:10px}
+@media(max-width:560px){.diary-staff-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body class="diary-page">
 <div class="diary-shell">
@@ -50,9 +62,17 @@
       </section>
 
       <div class="diary-summary" aria-live="polite">
+        <div class="diary-summary-cell">
+          <span class="diary-summary-num" id="summarySubcontractors">0</span>
+          <span class="diary-summary-label">קבלני משנה</span>
+        </div>
+        <div class="diary-summary-cell">
+          <span class="diary-summary-num" id="summaryElectra">0</span>
+          <span class="diary-summary-label">עובדי אלקטרה</span>
+        </div>
         <div class="diary-summary-cell diary-summary-total">
           <span class="diary-summary-num" id="grandTotal">0</span>
-          <span class="diary-summary-label">סה״כ פועלים</span>
+          <span class="diary-summary-label">סה״כ</span>
         </div>
         <div class="diary-summary-cell">
           <span class="diary-summary-num" id="summaryInspectors">0</span>
@@ -60,11 +80,18 @@
         </div>
         <div class="diary-summary-cell">
           <span class="diary-summary-num" id="summaryEquipment">0</span>
-          <span class="diary-summary-label">ציוד</span>
+          <span class="diary-summary-label">צמ״ה / ציוד</span>
         </div>
       </div>
 
-      <section class="diary-card"><h2 class="diary-card-title">צוות אלקטרה — תבנית קבועה</h2><label><input type="checkbox" id="staffTemplate"> אורון — מהנדס ביצוע · לידן — מנהל פרויקט · סובי — עוזר מנהל עבודה · עימאד — מנהל עבודה — 4, נספרים בסה״כ</label><p class="muted small">רק משתמש ראשי מוסיף את הצוות, בעריכת יומן שמור. לא נספר כפול אם יש שורת אלקטרה ידנית.</p></section>
+      <section class="diary-card"><h2 class="diary-card-title">נוכחות עובדי אלקטרה</h2>
+      <p class="muted small">עימאד וסובי ממלאים עבודות, תמונות, מספרי אנשים ופקחים. בכיר מסמן נוכחות של כל אחד בנפרד — לא חייבים להיות כולם.</p>
+      <div class="diary-staff-grid">
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="אורון"> אורון — מהנדס ביצוע</label>
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="לידן"> לידן — מנהל פרויקט</label>
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="סובי"> סובי — עוזר מנהל עבודה</label>
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="עימאד"> עימאד — מנהל עבודה</label>
+      </div></section>
       <h2 class="diary-section-title">עבודות ופועלים</h2>
       <p class="muted small">הקש «הוסף שורת עבודה» — ייפתח חלון: קבלן ← תחנה/כניסה ← אזור ← מקטע ← פעולה ← פועלים. «שמור» סוגר את החלון, ואפשר לפתוח עוד אחת. ברירת המחדל היא CSCEC אינפרא 2, ובאיטום/תיקון סלארי CSCEC אינפרא 1; לחיצה על CSCEC פותחת חלון־בן אינפרא 1 / אינפרא 2 (ברירת מחדל: אינפרא 2).</p>
       <section class="diary-card">
@@ -104,6 +131,12 @@
     </form>
 
     <section class="diary-card">
+      <h2 class="diary-card-title">סיכום ברור לענת</h2>
+      <pre id="anatSummary" class="diary-anat-pre"></pre>
+      <button id="copyAnatBtn" class="diary-secondary-btn diary-wide" type="button">העתק סיכום לענת</button>
+    </section>
+
+    <section class="diary-card">
       <h2 class="diary-card-title">הודעה לוואטסאפ</h2>
       <div class="tabs diary-lang-tabs">
         <button id="langHe" class="active" type="button">עברית</button>
@@ -114,7 +147,7 @@
     </section>
 
     <section id="historyCard" class="diary-card" hidden>
-      <h2 class="diary-card-title">כל היומנים (משתמש ראשי)</h2>
+      <h2 class="diary-card-title" id="historyTitle">יומנים קודמים — לחץ להגדלה ועריכה</h2>
       <button id="exportBtn" class="diary-secondary-btn" type="button">ייצוא לאקסל (CSV)</button>
       <div id="history"></div>
     </section>
@@ -175,6 +208,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=221"></script>
-<script src="diary.js?v=223"></script>
+<script src="diary.js?v=224"></script>
 </body>
 </html>
