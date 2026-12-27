@@ -613,10 +613,10 @@ body.diary-editing .diary-save-btn{outline:3px solid #0b3d66;outline-offset:2px}
 /* ===== Unified interface v238: calmer motion, uniform sizes (all apps) =====
    Motion scale (Material/Apple-style, slowed a touch at Oron's request so a
    tap is understood before the screen settles):
-   press/state 0.32s · card/step open 0.42s · screen/sheet 0.48s.
+   press/state 0.37s · card/step open 0.48s · screen/sheet 0.55s.
    Feedback starts immediately; only the settle is slower. */
 :root{
-  --motion-fast:.32s; --motion-med:.42s; --motion-slow:.48s;
+  --motion-fast:.37s; --motion-med:.48s; --motion-slow:.55s;
   --ease-standard:cubic-bezier(.2,0,0,1);
   --ease-sheet:cubic-bezier(.32,.72,0,1);
   --ctl-h:48px; --ctl-h-sm:44px; --ctl-radius:14px;
