@@ -4,6 +4,42 @@
 const MAIN_HASH = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"; // קוד דשבורד
 const MAIN_NAME = "אורון שלמה";
 let diaries = [], defects = [], checklists = [], schedule = [];
+
+// לו״ז CSCEC: תחנה 18/12/2026, כניסות 26/12/2026, מצגת/לו״ז דו־שבועי ותיקוני ישיבה 27/12/2026.
+// במקום שיש סתירה בין מקורות היא מסומנת "לבדיקה", לא הוכרעה כאן.
+const CSCEC_SCHEDULE = [
+  {title:"ברזל כניסת קפלן Base Slab", start:"2026-12-27", end:"2027-01-05", source:"לו״ז כניסות", note:"במצגת עד 03/01 — לבדיקה", check:true},
+  {title:"העברת תמיכות קונקורס מקטע 1 ← 3", start:"2026-12-28", end:"2027-01-03", source:"מצגת דו־שבועית"},
+  {title:"קונקורס מקטע 7 — הקמת פיגומים", start:"2026-12-25", end:"2027-01-01", source:"לו״ז תחנה 18/12"},
+  {title:"חדר מדרגות צפוני — ברזל ותבניות", start:"2026-12-25", end:"2027-01-01", source:"לו״ז תחנה 18/12"},
+  {title:"חדר פיצוץ — תבניות", start:"2026-12-29", end:"2026-12-30", source:"לו״ז תחנה 18/12"},
+  {title:"יציקת קיר מקטע 9", start:"2026-12-30", end:"2026-12-30", source:"ישיבה 27/12", casting:true},
+  {title:"פיקוח הארקות קונקורס מקטע 7", start:"2026-12-30", end:"2026-12-30", source:"ישיבה 27/12"},
+  {title:"כניסה A לסקוב — פירוק תמיכות פלדה +13", start:"2026-12-30", end:"2027-01-04", source:"לו״ז כניסות"},
+  {title:"יציקת חדר פיצוץ", start:"2026-12-31", end:"2026-12-31", source:"לו״ז תחנה 18/12", casting:true},
+  {title:"קונקורס מקטע 7 — ברזל", start:"2027-01-03", end:"2027-01-10", source:"לו״ז תחנה 18/12"},
+  {title:"יציקת חדר מדרגות צפוני", start:"2027-01-03", end:"2027-01-03", source:"לו״ז תחנה 18/12", casting:true},
+  {title:"יציקת קיר מקטע 10", start:"2027-01-03", end:"2027-01-03", source:"מצגת דו־שבועית", casting:true},
+  {title:"פיקוח עליון והארקות כניסת קפלן Base Slab", start:"2027-01-04", end:"2027-01-04", source:"ישיבה 27/12"},
+  {title:"ברזל קונקורס מקטע 3", start:"2027-01-04", end:"2027-01-04", source:"מצגת דו־שבועית", note:"בלו״ז תחנה ברזל רק מ־25/01 — לבדיקה", check:true},
+  {title:"חדר פיצוץ — תבניות", start:"2027-01-05", end:"2027-01-07", source:"לו״ז תחנה 18/12"},
+  {title:"כניסה A לסקוב — פירוק Waler beam", start:"2027-01-05", end:"2027-01-07", source:"לו״ז כניסות"},
+  {title:"יציקת כניסת קפלן Base Slab — 290 קוב", start:"2027-01-06", end:"2027-01-06", source:"לו״ז כניסות", note:"במצגת 04/01 — לבדיקה", casting:true, check:true},
+  {title:"יציקת קיר מקטע 12", start:"2027-01-06", end:"2027-01-06", source:"מצגת דו־שבועית", casting:true},
+  {title:"פיקוח הארקות וכניסת חשמל לצנרת קונקורס מקטע 3", start:"2027-01-07", end:"2027-01-07", source:"ישיבה 27/12"},
+  {title:"אשפרה כניסת קפלן Base Slab", start:"2027-01-07", end:"2027-01-07", source:"לו״ז כניסות"},
+  {title:"יציקת חדר פיצוץ", start:"2027-01-08", end:"2027-01-08", source:"לו״ז תחנה 18/12", casting:true},
+  {title:"כניסת קפלן Side Wall-A — איטום", start:"2027-01-08", end:"2027-01-11", source:"לו״ז כניסות", note:"No design at now", check:true},
+  {title:"כניסה A לסקוב — פירוק Corbel", start:"2027-01-08", end:"2027-01-10", source:"לו״ז כניסות"},
+  {title:"יציקת קיר מקטע 11", start:"2027-01-10", end:"2027-01-10", source:"מצגת דו־שבועית", casting:true},
+  {title:"יציקת קונקורס מקטע 7", start:"2027-01-11", end:"2027-01-11", source:"לו״ז תחנה 18/12", casting:true},
+  {title:"כניסה A לסקוב — ניקוי לגראוט", start:"2027-01-11", end:"2027-01-13", source:"לו״ז כניסות"},
+  {title:"כניסת קפלן Side Wall-A — ברזל", start:"2027-01-12", end:"2027-01-18", source:"לו״ז כניסות", note:"No design at now", check:true},
+  {title:"איטום כניסה A לסקוב", start:"2027-01-15", end:"2027-01-22", source:"לו״ז כניסות", note:"במצגת 27/12 — לבדיקה", check:true},
+  {title:"קונקורס מקטע 3 — הקמת פיגומים", start:"2027-01-17", end:"2027-01-24", source:"לו״ז תחנה 18/12"},
+  {title:"קונקורס מקטע 3 — ברזל", start:"2027-01-25", end:"2027-02-01", source:"לו״ז תחנה 18/12"},
+  {title:"יציקת קונקורס מקטע 3", start:"2027-02-02", end:"2027-02-02", source:"לו״ז תחנה 18/12", casting:true},
+];
 let month = todayISO().slice(0,7); // YYYY-MM
 
 const num = v => parseFloat(v) || 0;
@@ -49,6 +85,52 @@ function card(title,body,link=""){
 }
 const empty = t => `<p class="empty">${esc(t)}</p>`;
 
+const dayMs = 86400000;
+const parseDay = iso => { const [y,m,d] = iso.split("-").map(Number); return Date.UTC(y,m-1,d); };
+const isoOf = ms => new Date(ms).toISOString().slice(0,10);
+const daysBetween = (a,b) => Math.round((parseDay(b)-parseDay(a))/dayMs);
+function taskCountdown(t, today){
+  if(today < t.start){
+    const n = daysBetween(today,t.start);
+    return {text:n===1 ? "מתחיל מחר" : `בעוד ${n} ימים`, cls:n<=3 ? "urgent" : ""};
+  }
+  if(today <= t.end){
+    const n = daysBetween(today,t.end);
+    return {text:n===0 ? "מסתיים היום" : `בביצוע · נותרו ${n} ימים`, cls:"ongoing"};
+  }
+  return {text:"הסתיים", cls:""};
+}
+function renderCalendar(){
+  const today = todayISO();
+  const [y,m] = month.split("-").map(Number);
+  const first = Date.UTC(y,m-1,1);
+  const gridStart = first - new Date(first).getUTCDay()*dayMs;
+  const monthName = new Intl.DateTimeFormat("he-IL",{month:"long",year:"numeric",timeZone:"UTC"})
+    .format(new Date(first));
+  const cells = Array.from({length:42},(_,i)=>{
+    const iso = isoOf(gridStart+i*dayMs);
+    const evs = CSCEC_SCHEDULE.filter(t=>t.start<=iso && iso<=t.end);
+    return `<div class="cal-day${iso.slice(0,7)!==month?" other":""}${iso===today?" today":""}">
+      <div class="cal-num">${Number(iso.slice(8))}</div>
+      ${evs.slice(0,3).map(t=>`<span class="cal-ev${t.casting?" casting":""}${t.check?" check":""}" title="${esc(t.title)}">${esc(t.title)}</span>`).join("")}
+      ${evs.length>3?`<span class="cal-ev">+${evs.length-3} נוספות</span>`:""}
+    </div>`;
+  }).join("");
+  const upcoming = CSCEC_SCHEDULE.filter(t=>t.end>=today)
+    .sort((a,b)=>a.start.localeCompare(b.start) || a.end.localeCompare(b.end)).slice(0,12);
+  const rows = upcoming.map(t=>{
+    const c = taskCountdown(t,today);
+    const range = t.start===t.end ? fmtDate(t.start) : `${fmtDate(t.start)} – ${fmtDate(t.end)}`;
+    return `<li><span><b>${esc(t.title)}</b><br><small>התחלה ${range} · ${esc(t.source)}${t.note?` · ${esc(t.note)}`:""}</small></span>
+      <span class="task-days ${c.cls}">${c.text}</span></li>`;
+  }).join("");
+  $("#calendarCard").innerHTML = card("קלנדר לו״ז CSCEC",
+    `<div class="cal-head"><b>${esc(monthName)}</b><small>צהוב = יציקה · אדום = סתירה בין מקורות, לבדיקה</small></div>
+     <div class="cal-grid">${["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"].map(d=>`<div class="cal-dow">${d}</div>`).join("")}${cells}</div>
+     <h3>משימות קרובות</h3>
+     ${upcoming.length?`<ul class="rows">${rows}</ul>`:empty("אין משימות קרובות בלו״ז")}`);
+}
+
 function render(){
   const md = monthDiaries();
   const open = defects.filter(d=>d.status==="open").length;
@@ -62,6 +144,8 @@ function render(){
     kpi("ימי פועל בחודש", monthWorkers().toLocaleString("he-IL"), `${md.length} יומנים`) +
     kpi("ליקויים פתוחים", open, awaiting?`${awaiting} ממתינים לבדיקה`:"") +
     kpi("ליקויים סגורים", closed, `סה״כ ${defects.length}`);
+
+  renderCalendar();
 
   $("#diaryCard").innerHTML = card("יומני עבודה",
     md.length ? `<ul class="rows">${md.slice(0,10).map(d=>`<li><b>${fmtDate(d.date)}</b>

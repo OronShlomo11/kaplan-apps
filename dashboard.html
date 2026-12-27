@@ -48,6 +48,22 @@ input{border:1px solid rgba(11,90,140,.3);border-radius:12px;padding:10px;font-s
 #loginError{color:#c0392b;min-height:20px}
 footer{text-align:center;color:#5b7183;padding:24px 8px 8px;font-size:13px}
 #status{color:#38607a;min-height:20px}
+#calendarCard{margin:0 0 14px}
+.cal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.cal-dow{text-align:center;font-weight:700;color:#38607a;font-size:13px}
+.cal-day{min-height:74px;border-radius:14px;padding:6px;background:rgba(255,255,255,.45);
+ border:1px solid rgba(11,90,140,.12);overflow:hidden}
+.cal-day.other{opacity:.38}.cal-day.today{outline:3px solid #ffd60a;background:rgba(255,246,190,.75)}
+.cal-num{font-weight:800;margin-bottom:4px}
+.cal-ev{display:block;font-size:11px;line-height:1.25;border-radius:8px;padding:3px 5px;margin:3px 0;
+ background:rgba(0,180,162,.18);color:#074b5a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-ev.casting{background:#ffe873;color:#5c4a00;font-weight:700}
+.cal-ev.check{background:#ffe0e0;color:#7a1f1f}
+.task-days{font-weight:800;color:#0077b6;white-space:nowrap}
+.task-days.urgent{color:#c0392b}.task-days.ongoing{color:#00836f}
+@media(max-width:640px){.cal-day{min-height:58px;padding:4px}.cal-ev{font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -75,6 +91,7 @@ footer{text-align:center;color:#5b7183;padding:24px 8px 8px;font-size:13px}
     </header>
     <p id="status"></p>
     <div id="kpis"></div>
+    <div id="calendarCard"></div>
     <div class="grid">
       <div id="diaryCard"></div>
       <div id="qaCard"></div>
@@ -88,6 +105,6 @@ footer{text-align:center;color:#5b7183;padding:24px 8px 8px;font-size:13px}
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=220"></script>
-<script src="dashboard.js?v=2"></script>
+<script src="dashboard.js?v=3"></script>
 </body>
 </html>
