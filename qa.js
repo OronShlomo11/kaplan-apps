@@ -54,6 +54,7 @@ let navTab = "all"; // all | station | entranceA/B/C | other
 let navElement = null; // station element or entrance sub-element
 let navSection = null; // concourse section / side wall number
 let expandedId = null;
+let editingId = null, editDraft = null; // עריכת ליקוי קיים
 let formArea = "station", formElement = "concourse", formSection = "1", formCategory = "rebar", formSource = "plan";
 const role = () => preview || session?.role;
 const isPreview = () => !!preview && preview !== "main";
@@ -63,6 +64,8 @@ const isElco = () => role() === "elco";
 // Elco QA works on grounding defects only; main/QA/contractor see all.
 const scopedDefects = () => isElco() ? defects.filter(d=>d.openerRole==="elco") : defects;
 const canClose = d => canAct() && (role()==="main" || (isElco() ? d.openerRole==="elco" : d.openerRole!=="elco"));
+// עריכה: ראשי הכל, בקרת איכות לא-אלקו, אלקו רק שלה, קבלן/תצוגה מקדימה לא עורכים
+const canEdit = d => canClose(d);
 const photosOf = d => d.photos?.length ? d.photos : (d.photo ? [d.photo] : []);
 const closurePhotosOf = d => d.closure?.photos?.length ? d.closure.photos : (d.closure?.photo ? [d.closure.photo] : []);
 
@@ -314,6 +317,25 @@ function renderList(){
             <p class="muted small">נסגר על ידי: ${esc(session.name)} · תאריך סגירה: ${fmtDate(todayISO())} (היום)</p>
             <button type="submit" class="qa-big-yellow">סגור ליקוי כתגובה</button>
           </form>` : ""}
+        ${canEdit(d) && editingId!==d.id ? `<button type="button" class="secondary" data-edit="${d.id}" style="width:100%;margin-top:14px">✏️ ערוך ליקוי</button>` : ""}
+        ${canEdit(d) && editingId===d.id ? `
+          <form class="editForm" data-id="${d.id}" style="margin-top:14px">
+            <label>תיאור הליקוי *</label>
+            <textarea class="editDesc" required>${esc(editDraft?.description ?? d.description)}</textarea>
+            <label>סוג הליקוי</label>
+            <select class="editCategory" ${isElco()?"disabled":""}>
+              ${Object.entries(CATEGORIES).filter(([v])=>!isElco() || v==="grounding").map(([v,l])=>`<option value="${v}" ${(editDraft?.category ?? d.category)===v?"selected":""}>${l[0]}</option>`).join("")}
+            </select>
+            <label>מקור</label>
+            <select class="editSource">
+              ${SOURCE_OPTIONS.map(v=>`<option value="${v}" ${(editDraft?.sourceType ?? d.sourceType)===v?"selected":""}>${SOURCES[v][0]}</option>`).join("")}
+            </select>
+            <label>פירוט מקור / מספר תוכנית</label>
+            <input class="editSourceDetail" value="${esc(editDraft?.sourceDetail ?? d.sourceDetail ?? "")}">
+            <p class="error editError"></p>
+            <button type="submit" class="qa-big-yellow">שמור עריכה</button>
+            <button type="button" class="secondary editCancel" style="width:100%;margin-top:8px">ביטול</button>
+          </form>` : ""}
         ${session.role==="main" && !isPreview() ? `<button type="button" class="qa-delete-btn" data-del="${d.id}">🗑 מחק ליקוי מספר ${d.number||""}</button>` : ""}
       </div>` : ""}
     </article>`;
@@ -325,6 +347,13 @@ function renderList(){
     el.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); } };
   });
   $$("#list .closeForm").forEach(f=> f.addEventListener("submit", ev=>closeDefect(ev, f)));
+  $$("#list [data-edit]").forEach(b=> b.onclick = ()=>{ editingId=b.dataset.edit; editDraft=null; render(); });
+  $$("#list .editForm").forEach(f=>{
+    const saveDraft = ()=>{ editDraft = {description:$(".editDesc",f).value, category:$(".editCategory",f).value, sourceType:$(".editSource",f).value, sourceDetail:$(".editSourceDetail",f).value}; };
+    f.addEventListener("input", saveDraft); f.addEventListener("change", saveDraft);
+    $(".editCancel",f).onclick = ()=>{ editingId=null; editDraft=null; render(); };
+    f.addEventListener("submit", ev=>editDefect(ev, f));
+  });
   $$("#list [data-del]").forEach(b=> b.onclick = async ()=>{
     if(!confirm("למחוק את הליקוי לצמיתות?")) return;
     await Store.remove("qa", b.dataset.del); expandedId = null; await loadDefects();
@@ -480,6 +509,28 @@ async function closeDefect(ev, form){
   await loadDefects();
 }
 
+async function editDefect(ev, form){
+  ev.preventDefault();
+  if(!canAct()) return; // contractor / preview can never edit
+  const d = defects.find(x=>x.id===form.dataset.id);
+  if(!d || !canEdit(d)) return; // main all, QA non-Elco, Elco only own
+  const description = $(".editDesc", form).value.trim();
+  if(!description){ $(".editError", form).textContent = "חובה למלא תיאור."; return; }
+  try{
+    const {id, ...payload} = d; // same id -> updates same defect, no duplicate
+    payload.description = description;
+    payload.descriptionEn = await translateHeToEn(description); // refresh English; falls back to Hebrew if translation fails
+    payload.category = isElco() ? "grounding" : $(".editCategory", form).value;
+    payload.sourceType = $(".editSource", form).value;
+    payload.sourceDetail = $(".editSourceDetail", form).value.trim();
+    payload.editedBy = session.name;
+    payload.editedAt = todayISO();
+    await Store.upsert("qa", "defect", id, payload);
+    editingId = null; editDraft = null;
+    await loadDefects();
+  }catch(e){ $(".editError", form).textContent = "העריכה נכשלה: " + e.message; }
+}
+
 // Export language: user picks Hebrew / English for PDF and Excel.
 let pendingExportFormat = null;
 function chooseExport(format){
@@ -619,4 +670,4 @@ $("#homeBtn").onclick = goHome;
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
 syncBanner($("#sync"));
 showApp();
-setInterval(()=>{ if(session) loadDefects().catch(()=>{}); }, 60000);
+setInterval(()=>{ if(session && !editingId) loadDefects().catch(()=>{}); }, 60000);
