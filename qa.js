@@ -116,8 +116,23 @@ const scopedDefects = () => isElco() ? defects.filter(d=>d.openerRole==="elco") 
 const canClose = d => canAct() && (role()==="main" || (isElco() ? d.openerRole==="elco" : d.openerRole!=="elco"));
 // עריכה: ראשי הכל, בקרת איכות לא-אלקו, אלקו רק שלה, קבלן/תצוגה מקדימה לא עורכים
 const canEdit = d => canClose(d);
+// קבלן משנה: מדווח תיקון עם תמונה, לא סוגר. לא בליקויי אלקו.
+const canSubmitRepair = d => !!session && !isPreview() && role()==="contractor" && d.status==="open" && d.openerRole!=="elco";
+const statusLabel = (d,isEn) => d.status==="awaiting" ? (isEn?"Awaiting inspection":"ממתין לבדיקה")
+  : d.status==="closed" ? (isEn?"Closed":"סגור") : (isEn?"Open":"פתוח");
 const photosOf = d => d.photos?.length ? d.photos : (d.photo ? [d.photo] : []);
 const closurePhotosOf = d => d.closure?.photos?.length ? d.closure.photos : (d.closure?.photo ? [d.closure.photo] : []);
+const repairPhotosOf = d => d.repair?.photos?.length ? d.repair.photos : (d.repair?.photo ? [d.repair.photo] : []);
+// Contractor repair note is in English; translate for QA (falls back to original).
+async function translateEnToHe(text){
+  if(!text || /[\u0590-\u05FF]/.test(text)) return text || "";
+  try{
+    const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text.slice(0,450)) + "&langpair=en|he";
+    const res = await fetch(url);
+    const data = await res.json();
+    return data?.responseData?.translatedText || text;
+  }catch{ return text; }
+}
 
 function isMainName(name){ return ["אורון","Oron","oron","Oran","Oren","אורן","לידן","Lidan","lidan"].includes(name.trim()); }
 
@@ -171,7 +186,9 @@ function elementLabel(d){ return locationLabel(d); }
 async function loadDefects(){
   const rows = await Store.list("qa");
   defects = rows.filter(r=>r.kind==="defect").map(r=>({id:r.id, ...r.payload}))
-    .sort((a,b)=> (a.status===b.status ? String(b.openedAt).localeCompare(String(a.openedAt)) : a.status==="open" ? -1 : 1));
+    .sort((a,b)=>{ const rank={awaiting:0,open:1,closed:2};
+      return rank[a.status]!==rank[b.status] ? (rank[a.status]??1)-(rank[b.status]??1)
+        : String(b.openedAt).localeCompare(String(a.openedAt)); });
   [...defects].sort((a,b)=>String(a.openedAt).localeCompare(String(b.openedAt))).forEach((d,i)=>{ if(!d.number) d.number=i+1; });
   render();
 }
@@ -193,6 +210,7 @@ function visibleDefects(){
   return scopedDefects().filter(d=>{
     if(!matchesNav(d)) return false;
     if(statusFilter === "open" && d.status !== "open") return false;
+    if(statusFilter === "awaiting" && d.status !== "awaiting") return false;
     if(statusFilter === "closed" && d.status !== "closed") return false;
     if(statusFilter === "mine" && d.opener !== session.name) return false;
     if(q && !JSON.stringify(d).toLowerCase().includes(q) && !String(d.number||"").includes(q) && !locationLabel(d,"he").toLowerCase().includes(q) && !locationLabel(d,"en").toLowerCase().includes(q)) return false;
@@ -210,12 +228,13 @@ function markFor(fn){
 function renderHome(){
   const scoped = scopedDefects();
   const open = scoped.filter(d=>d.status==="open").length;
-  const closed = scoped.length - open;
+  const awaiting = scoped.filter(d=>d.status==="awaiting").length;
+  const closed = scoped.filter(d=>d.status==="closed").length;
   const mineOpen = scoped.filter(d=>d.status==="open" && d.opener===session.name).length;
   const mine = scoped.filter(d=>d.opener===session.name).length;
   $("#greeting").textContent = en() ? `Hello, ${session.name}` : `שלום, ${session.name}`;
   $("#greetingSub").textContent = en()
-    ? "View open and closed defects. View only — defects are opened and closed by the QA team."
+    ? "View defects and report a fix with a photo. QA inspects and closes defects."
     : role()==="elco" ? "בקרת איכות אלקו — פותחים וסוגרים ליקויי הארקות בלבד."
     : role()==="qa" ? "כאן רואים את הליקויים שלך ואת כל הליקויים, ופותחים ליקוי חדש."
     : "כל הליקויים מרוכזים כאן. פותחים עם תמונה, סוגרים עם תמונת הוכחה.";
@@ -225,6 +244,7 @@ function renderHome(){
   if(en()){
     cards = [
       {num:open, label:"Open defects", sub:"Tap to view", act:()=>goList("open")},
+      {num:awaiting, label:"Awaiting inspection", sub:"Fixed — waiting for QA", act:()=>goList("awaiting")},
       {num:closed, label:"Closed defects", sub:"Tap to view", act:()=>goList("closed")},
       {num:scoped.length, label:"All defects", sub:"Tap to view", act:()=>goList("all")},
       {num:"⬇", label:"Export Excel", sub:"With photos · English / עברית", act:()=>{if(!isPreview())chooseExport("excel");}},
@@ -233,6 +253,7 @@ function renderHome(){
   } else if(role() === "qa" || role() === "elco"){
     cards = [
       {num:mineOpen, label:"הליקויים שלי", sub:`${mine} סה״כ · הקש לצפייה`, act:()=>goList("mine")},
+      {num:awaiting, label:"ממתינים לבדיקה", sub:"תוקנו על ידי הקבלן", act:()=>goList("awaiting")},
       {num:open, label:role()==="elco"?"כל ליקויי הארקות":"כל הליקויים", sub:`${scoped.length} סה״כ · הקש לצפייה`, act:()=>goList("all")},
       {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות · עברית / English", act:()=>{if(!isPreview())chooseExport("excel");}},
       {num:"⬇", label:"ייצוא ל-PDF", sub:"עם תמונות · עברית / English", act:()=>{if(!isPreview())chooseExport("pdf");}}
@@ -240,6 +261,7 @@ function renderHome(){
   } else {
     cards = [
       {num:open, label:"ליקויים פתוחים", sub:"הקש לצפייה", act:()=>goList("open")},
+      {num:awaiting, label:"ממתינים לבדיקה", sub:"תוקנו על ידי הקבלן", act:()=>goList("awaiting")},
       {num:closed, label:"ליקויים סגורים", sub:"הקש לצפייה", act:()=>goList("closed")},
       {num:scoped.length, label:"כל הליקויים", sub:"הקש לצפייה", act:()=>goList("all")},
       {num:"⬇", label:"ייצוא לאקסל", sub:"עם תמונות · עברית / English", cls:"qa-home-excel", act:()=>{ if(!isPreview()) chooseExport("excel"); }},
@@ -295,6 +317,8 @@ function renderNavigator(){
   }
 }
 function ageChip(d){
+  if(d.status === "awaiting")
+    return `<span class="qa-age-chip awaiting">${en()?"Fixed — awaiting inspection":"תוקן — ממתין לבדיקה"}${d.repair?.submittedAt?` · ${fmtDate(d.repair.submittedAt)}`:""}</span>`;
   if(d.status === "closed" && d.closure)
     return `<span class="qa-age-chip closed">${en()?"Closed":"נסגר"} ${fmtDate(d.closure.closedAt)} · ${esc(d.closure.closedBy)}</span>`;
   const days = Math.max(0, Math.round((new Date(todayISO()) - new Date(d.openedAt)) / 86400000));
@@ -307,12 +331,13 @@ function ageChip(d){
 function renderList(){
   renderNavigator();
   const labels = en()
-    ? {open:"Open", closed:"Closed", all:"All", mine:"Mine"}
-    : {open:"פתוחים", closed:"סגורים", all:"הכל", mine:"שלי"};
+    ? {open:"Open", awaiting:"Awaiting", closed:"Closed", all:"All", mine:"Mine"}
+    : {open:"פתוחים", awaiting:"ממתינים", closed:"סגורים", all:"הכל", mine:"שלי"};
   const scoped = scopedDefects();
   const counts = {
     open: scoped.filter(d=>d.status==="open").length,
-    closed: scoped.filter(d=>d.status!=="open").length,
+    awaiting: scoped.filter(d=>d.status==="awaiting").length,
+    closed: scoped.filter(d=>d.status==="closed").length,
     all: scoped.length,
     mine: scoped.filter(d=>d.opener===session.name).length
   };
@@ -327,17 +352,20 @@ function renderList(){
 
   const list = visibleDefects();
   const openInList = list.filter(d=>d.status==="open").length;
+  const awaitingInList = list.filter(d=>d.status==="awaiting").length;
   $("#listTitle").textContent = en()
-    ? {open:"Open defects",closed:"Closed defects",all:"All defects",mine:"My defects"}[statusFilter]
-    : {open:"ליקויים פתוחים",closed:"ליקויים סגורים",all:"כל הליקויים",mine:"הליקויים שלי"}[statusFilter];
+    ? {open:"Open defects",awaiting:"Awaiting inspection",closed:"Closed defects",all:"All defects",mine:"My defects"}[statusFilter]
+    : {open:"ליקויים פתוחים",awaiting:"ממתינים לבדיקה",closed:"ליקויים סגורים",all:"כל הליקויים",mine:"הליקויים שלי"}[statusFilter];
   $("#listSub").textContent = en()
-    ? `${openInList} open · ${list.length-openInList} closed`
-    : `${openInList} פתוחים · ${list.length-openInList} סגורים · הישנים קודם`;
+    ? `${openInList} open · ${awaitingInList} awaiting inspection · ${list.length-openInList-awaitingInList} closed`
+    : `${openInList} פתוחים · ${awaitingInList} ממתינים לבדיקה · ${list.length-openInList-awaitingInList} סגורים`;
 
   $("#list").innerHTML = list.length ? list.map(d=>{
     const desc = en() ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
     const closeDesc = en() ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description) : d.closure?.description;
-    const photos = photosOf(d), cPhotos = closurePhotosOf(d);
+    const photos = photosOf(d), cPhotos = closurePhotosOf(d), rPhotos = repairPhotosOf(d);
+    const repairDesc = en() ? (d.repair?.description || "") : (d.repair?.descriptionHe || d.repair?.description || "");
+    const returnNote = en() ? (d.lastReturn?.noteEn || d.lastReturn?.note || "") : (d.lastReturn?.note || "");
     const expanded = expandedId === d.id;
     return `<article class="qa-defect${expanded?" qa-defect-expanded":""}" data-defect-id="${d.id}">
       <div class="qa-defect-main" data-toggle="${d.id}" role="button" tabindex="0">
@@ -345,7 +373,7 @@ function renderList(){
         <div class="qa-defect-body">
           <div class="qa-defect-title-row">
             <span class="qa-defect-title">${esc(elementLabel(d))}</span>
-            <span class="qa-badge ${d.status}">${d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed ✓":"סגור ✓")}</span>
+            <span class="qa-badge ${d.status}">${d.status==="awaiting" ? (en()?"Awaiting inspection":"ממתין לבדיקה") : d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed ✓":"סגור ✓")}</span>
           </div>
           <p class="qa-defect-desc">${esc(desc)}</p>
           <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(en() ? translateSiteTerms(d.sourceDetail) : d.sourceDetail)}`:""}</p>
@@ -356,19 +384,43 @@ function renderList(){
         <h3 class="qa-detail-head">${en()?"Description":"הערה / תיאור מלא"}</h3>
         <p class="qa-full-desc">${esc(desc||"")}</p>
         ${photos.length ? `<h3 class="qa-detail-head">${en()?"Opening photos":"תמונות פתיחה"}</h3><div class="qa-photo-grid">${photos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+        ${d.repair ? `
+          <div class="qa-repair-box"><h3>${en()?"Contractor repair":"תיקון הקבלן"}${d.status==="awaiting" ? (en()?" — awaiting inspection":" — ממתין לבדיקה") : ""}</h3>
+          ${rPhotos.length ? `<div class="qa-photo-grid">${rPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+          <p class="qa-full-desc">${esc(repairDesc)}</p>
+          <p class="muted small">${en()?"Submitted by":"דווח על ידי"}: ${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</p></div>` : ""}
+        ${d.status==="open" && d.lastReturn ? `<div class="qa-return-box"><h3>${en()?"Returned for further repair":"הוחזר לתיקון"}</h3>
+          <p class="qa-full-desc">${esc(returnNote)}</p>
+          <p class="muted small">${esc(d.lastReturn.by||"")} · ${fmtDate(d.lastReturn.at)}</p></div>` : ""}
         ${d.status==="closed" && d.closure ? `
           <div class="qa-closure-box"><h3>${en()?"Closure reply":"תגובת סגירה"}</h3>
           ${cPhotos.length ? `<h3 class="qa-detail-head">${en()?"Closure photos":"תמונות סגירה"}</h3><div class="qa-photo-grid">${cPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
           <p class="qa-full-desc">${esc(closeDesc||"")}</p>
           <p class="muted small">${en()?"Closed":"נסגר"}: ${fmtDate(d.closure.closedAt)} · ${en()?"By":"על ידי"}: ${esc(d.closure.closedBy)}</p></div>` : ""}
-        ${d.status==="open" && canClose(d) ? `
+        ${canSubmitRepair(d) ? `
+          <form class="repairForm" data-id="${d.id}" dir="ltr">
+            <label>Repair note *</label>
+            <textarea class="repairDesc" required placeholder="What was fixed?"></textarea>
+            <label>Repair photo *</label>
+            <label class="photoPick">Take or choose photos<input class="repairPhoto" type="file" accept="image/*" multiple required></label>
+            <p class="error repairError"></p>
+            <button type="submit" class="qa-big-yellow">Fixed — awaiting inspection</button>
+            <p class="muted small">QA will inspect and close the defect.</p>
+          </form>` : ""}
+        ${(d.status==="open" || d.status==="awaiting") && canClose(d) ? `
           <form class="closeForm" data-id="${d.id}">
-            <label>תיאור הסגירה — מה תוקן? *</label>
-            <textarea class="closeDesc" required placeholder="לדוגמה: הושלמו שלושה מוטות Ø18 ונבדק המרווח"></textarea>
-            <label>תמונות שמראות שהליקוי תוקן *</label>
-            <label class="photoPick">צלם או בחר תמונות — אפשר כמה בבת אחת<input class="closePhoto" type="file" accept="image/*" multiple required></label>
+            <label>${d.status==="awaiting" ? "אישור וסגירה — תיאור סגירה *" : "תיאור הסגירה — מה תוקן? *"}</label>
+            <textarea class="closeDesc" required placeholder="לדוגמה: נבדק באתר, התיקון תקין"></textarea>
+            <label>${d.status==="awaiting" ? "תמונות סגירה נוספות (לא חובה, תמונת התיקון תישמר)" : "תמונות שמראות שהליקוי תוקן *"}</label>
+            <label class="photoPick">צלם או בחר תמונות — אפשר כמה בבת אחת<input class="closePhoto" type="file" accept="image/*" multiple ${d.status==="awaiting"?"":"required"}></label>
             <p class="muted small">נסגר על ידי: ${esc(session.name)} · תאריך סגירה: ${fmtDate(todayISO())} (היום)</p>
-            <button type="submit" class="qa-big-yellow">סגור ליקוי כתגובה</button>
+            <button type="submit" class="qa-big-yellow">${d.status==="awaiting" ? "אשר וסגור ליקוי" : "סגור ליקוי כתגובה"}</button>
+          </form>` : ""}
+        ${d.status==="awaiting" && canClose(d) ? `
+          <form class="returnForm" data-id="${d.id}" style="margin-top:14px">
+            <label>החזרה לתיקון — מה עדיין לא תקין? *</label>
+            <textarea class="returnNote" required placeholder="לדוגמה: עדיין חסר חיזוק בצד הצפוני"></textarea>
+            <button type="submit" class="secondary" style="width:100%">החזר לתיקון</button>
           </form>` : ""}
         ${canEdit(d) && editingId!==d.id ? `<button type="button" class="secondary" data-edit="${d.id}" style="width:100%;margin-top:14px">✏️ ערוך ליקוי</button>` : ""}
         ${canEdit(d) && editingId===d.id ? `
@@ -408,6 +460,8 @@ function renderList(){
     el.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); } };
   });
   $$("#list .closeForm").forEach(f=> f.addEventListener("submit", ev=>closeDefect(ev, f)));
+  $$("#list .repairForm").forEach(f=> f.addEventListener("submit", ev=>submitRepair(ev, f)));
+  $$("#list .returnForm").forEach(f=> f.addEventListener("submit", ev=>returnDefect(ev, f)));
   $$("#list [data-edit]").forEach(b=> b.onclick = ()=>{ editingId=b.dataset.edit; editDraft=null; render(); });
   $$("#list .editForm").forEach(f=>{
     const saveDraft = ()=>{ editDraft = {description:$(".editDesc",f).value, category:$(".editCategory",f).value, sourceType:$(".editSource",f).value, sourceDetail:$(".editSourceDetail",f).value}; };
@@ -485,7 +539,8 @@ function render(){
   const scoped = scopedDefects();
   const open = scoped.filter(d=>d.status==="open").length;
   $("#openCount").textContent = open;
-  $("#closedCount").textContent = scoped.length - open;
+  const awaitingEl = $("#awaitingCount"); if(awaitingEl) awaitingEl.textContent = scoped.filter(d=>d.status==="awaiting").length;
+  $("#closedCount").textContent = scoped.filter(d=>d.status==="closed").length;
   $("#totalCount").textContent = scoped.length;
   document.documentElement.lang = en() ? "en" : "he";
   document.documentElement.dir = en() ? "ltr" : "rtl";
@@ -493,11 +548,11 @@ function render(){
   $("#subtitle").textContent = en()
     ? "All defects in one place. View open and closed defects."
     : "כל הליקויים מרוכזים כאן. פותחים עם תמונה, סוגרים עם תמונת הוכחה.";
-  $("#who").textContent = en() ? `Signed in: ${session.name} · CSCEC (view only)`
+  $("#who").textContent = en() ? `Signed in: ${session.name} · CSCEC`
     : `מחובר: ${session.name} · ${role()==="main"?"משתמש ראשי":role()==="qa"?"בקרת איכות":role()==="elco"?"בקרת איכות אלקו":"קבלן משנה"}`;
   $("#refreshBtn").textContent = en() ? "Refresh" : "רענון";
   $("#switchBtn").textContent = en() ? "Switch user" : "החלף משתמש";
-  $$("[data-i18n]").forEach(el=> el.textContent = en() ? {open:"Open",closed:"Closed",total:"Total"}[el.dataset.i18n] : {open:"פתוחים",closed:"סגורים",total:"סה״כ"}[el.dataset.i18n]);
+  $$("[data-i18n]").forEach(el=> el.textContent = en() ? {open:"Open",awaiting:"Awaiting",closed:"Closed",total:"Total"}[el.dataset.i18n] : {open:"פתוחים",awaiting:"ממתינים",closed:"סגורים",total:"סה״כ"}[el.dataset.i18n]);
 
   $("#previewWrap").hidden = session.role !== "main";
   $$("#previewTabs button").forEach(b=> b.classList.toggle("active", (preview||"main")===b.dataset.view));
@@ -558,14 +613,47 @@ async function closeDefect(ev, form){
   if(d && !canClose(d)) return; // Elco closes only Elco-opened; QA cannot close Elco-opened
   const files = [...$(".closePhoto", form).files];
   const description = $(".closeDesc", form).value.trim();
-  if(!d || !files.length || !description) return;
+  if(!d || !description || (d.status==="open" && !files.length)) return;
   const {id, ...payload} = d;
   payload.status = "closed";
   payload.closure = {
     description, descriptionEn: await translateHeToEn(description),
-    photos: await Promise.all(files.map(photoToDataUrl)),
+    photos: files.length ? await Promise.all(files.map(photoToDataUrl)) : repairPhotosOf(d),
     closedBy: session.name, closedAt: todayISO()
   };
+  await Store.upsert("qa", "defect", id, payload);
+  await loadDefects();
+}
+
+async function submitRepair(ev, form){
+  ev.preventDefault();
+  const d = defects.find(x=>x.id===form.dataset.id);
+  if(!d || !canSubmitRepair(d)) return; // contractor only, open, not Elco
+  const files = [...$(".repairPhoto", form).files];
+  const description = $(".repairDesc", form).value.trim();
+  if(!files.length || !description){ $(".repairError", form).textContent = "Repair photo and note are required."; return; }
+  try{
+    const {id, ...payload} = d;
+    payload.status = "awaiting"; // not closed — QA inspects
+    payload.repair = {
+      description, descriptionHe: await translateEnToHe(description),
+      photos: await Promise.all(files.map(photoToDataUrl)),
+      submittedBy: session.name, submittedAt: todayISO()
+    };
+    await Store.upsert("qa", "defect", id, payload);
+    await loadDefects();
+  }catch(e){ $(".repairError", form).textContent = "Submit failed: " + e.message; }
+}
+
+async function returnDefect(ev, form){
+  ev.preventDefault();
+  const d = defects.find(x=>x.id===form.dataset.id);
+  if(!d || d.status!=="awaiting" || !canClose(d)) return;
+  const note = $(".returnNote", form).value.trim();
+  if(!note) return;
+  const {id, ...payload} = d;
+  payload.status = "open";
+  payload.lastReturn = {note, noteEn: await translateHeToEn(note), by: session.name, at: todayISO()};
   await Store.upsert("qa", "defect", id, payload);
   await loadDefects();
 }
@@ -625,26 +713,32 @@ async function exportCsv(lang){
   const exportDefects = scopedDefects();
   const maxOpenPhotos = Math.max(1, ...exportDefects.map(d=>photosOf(d).length));
   const maxClosurePhotos = Math.max(1, ...exportDefects.map(d=>closurePhotosOf(d).length));
+  const maxRepairPhotos = Math.max(1, ...exportDefects.map(d=>repairPhotosOf(d).length));
   const photoHeaders = (count, enLabel, heLabel) =>
     Array.from({length:count}, (_,idx)=> count===1 ? (isEn?enLabel:heLabel) : `${isEn?enLabel:heLabel} ${idx+1}`);
   const headers = isEn
     ? ["Defect No.","Area","Location / Element","Defect Type","Description",
        ...photoHeaders(maxOpenPhotos, "Defect Photo", "תמונת ליקוי"),
-       "Source","Opened By","Opening Date","Status","Closure Description",
+       "Source","Opened By","Opening Date","Status","Contractor Repair",
+       ...photoHeaders(maxRepairPhotos, "Repair Photo", "תמונת תיקון"),
+       "Repair By","Repair Date","Closure Description",
        ...photoHeaders(maxClosurePhotos, "Closure Photo", "תמונת סגירה"),
        "Closed By","Closure Date"]
     : ["ליקוי מספר","אזור","מיקום / אלמנט","סוג ליקוי","תיאור",
        ...photoHeaders(maxOpenPhotos, "Defect Photo", "תמונת ליקוי"),
-       "מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה",
+       "מקור","פתח","תאריך פתיחה","סטטוס","תיקון קבלן",
+       ...photoHeaders(maxRepairPhotos, "Repair Photo", "תמונת תיקון"),
+       "דיווח תיקון","תאריך תיקון","תיאור סגירה",
        ...photoHeaders(maxClosurePhotos, "Closure Photo", "תמונת סגירה"),
        "סגר","תאריך סגירה"];
   const widths = [12,20,34,14,42,
     ...Array(maxOpenPhotos).fill(16),
-    16,14,14,12,42,
+    16,14,14,16,42,...Array(maxRepairPhotos).fill(16),14,14,42,
     ...Array(maxClosurePhotos).fill(16),
     14,14];
   const openPhotoCol = 5; // 0-based column of first defect photo
-  const closurePhotoCol = openPhotoCol + maxOpenPhotos + 5;
+  const repairPhotoCol = openPhotoCol + maxOpenPhotos + 5; // source, opener, date, status, repair note
+  const closurePhotoCol = repairPhotoCol + maxRepairPhotos + 3;
   ws.columns = headers.map((header,idx)=>({header, width:widths[idx]}));
   ws.getRow(1).font = {bold:true, color:{argb:"FFFFFFFF"}};
   ws.getRow(1).fill = {type:"pattern", pattern:"solid", fgColor:{argb:"FF0B2A4A"}};
@@ -662,12 +756,16 @@ async function exportCsv(lang){
       isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description,
       ...Array(maxOpenPhotos).fill(""),
       ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail):""),
-      d.opener, d.openedAt, d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור"),
+      d.opener, d.openedAt, statusLabel(d, isEn),
+      isEn ? (d.repair?.description||"") : (d.repair?.descriptionHe || d.repair?.description || ""),
+      ...Array(maxRepairPhotos).fill(""),
+      d.repair?.submittedBy||"", d.repair?.submittedAt||"",
       isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
       ...Array(maxClosurePhotos).fill(""),
       d.closure?.closedBy||"", d.closure?.closedAt||""]);
     r.height = 108; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
     addPhotos(photosOf(d), openPhotoCol, r.number);
+    addPhotos(repairPhotosOf(d), repairPhotoCol, r.number);
     addPhotos(closurePhotosOf(d), closurePhotoCol, r.number);
   });
   // Credit at the bottom only
@@ -715,19 +813,21 @@ function exportPdf(lang){
   const isEn = lang === "en", i = isEn ? 1 : 0;
   const title = isEn ? "Quality Control" : "בקרת איכות";
   const heads = isEn
-    ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Closure","Closure Photo"]
-    : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","סגירה","תמונת סגירה"];
+    ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Contractor Repair","Repair Photo","Closure","Closure Photo"]
+    : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","תיקון קבלן","תמונת תיקון","סגירה","תמונת סגירה"];
   const rows = scopedDefects().map(d=>{
     const desc = isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
     const closeDesc = isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
-    const status = d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור");
+    const status = statusLabel(d, isEn);
+    const repair = d.repair ? `${esc(isEn ? d.repair.description : (d.repair.descriptionHe || d.repair.description))}<br><small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small>` : "";
+    const rPhotos = repairPhotosOf(d).map(src=>`<img src="${src}" style="width:90px">`).join(" ");
     const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + (isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail) : "");
     const opened = `${esc(d.opener)}<br>${fmtDate(d.openedAt)}`;
     const closure = d.closure
       ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
       : "";
     const photo = photosOf(d)[0], cPhoto = closurePhotosOf(d)[0];
-    return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
+    return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc((CATEGORIES[d.category]||CATEGORIES.other)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
   }).join("");
   const w=window.open("","_blank");
   if(!w) return;
@@ -754,4 +854,5 @@ $("#homeBtn").onclick = goHome;
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
 syncBanner($("#sync"));
 showApp();
-setInterval(()=>{ if(session && !editingId) loadDefects().catch(()=>{}); }, 60000);
+setInterval(()=>{ const ae=document.activeElement;
+  if(session && !editingId && !(ae && ae.closest && ae.closest(".repairForm,.returnForm,.closeForm"))) loadDefects().catch(()=>{}); }, 60000);

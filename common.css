@@ -362,3 +362,14 @@ input,select,textarea{font-size:16px}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 img{-webkit-user-drag:none;user-drag:none}
+
+/* Awaiting inspection (contractor fixed, QA to approve) */
+.qa-badge.awaiting{background:#fff3d6;color:#9a6a00}
+.qa-age-chip.awaiting{background:#fff3d6;color:#9a6a00}
+.qa-stat-awaiting{color:#d9930d}
+.qa-repair-box{background:#fff8e6;border:1px solid #f0d48a;border-radius:14px;padding:14px;margin-top:14px}
+.qa-repair-box h3{margin:0 0 8px;font-size:16px;font-weight:800}
+.qa-return-box{background:#fdecec;border:1px solid #f2b8b8;border-radius:14px;padding:14px;margin-top:14px}
+.qa-return-box h3{margin:0 0 8px;font-size:16px;font-weight:800}
+.qa-status-row{flex-wrap:wrap}
+.qa-status-row button{min-width:70px}
