@@ -310,6 +310,10 @@ function addEntry(preset = {}){
     closeContractorBox(); syncOthers(); renderEntrySummary();
   };
 
+  if(preset.placeOther) $(".placeOther",row).value = preset.placeOther;
+  if(preset.areaOther) $(".areaOther",row).value = preset.areaOther;
+  if(preset.sectionOther) $(".sectionOther",row).value = preset.sectionOther;
+  if(preset.actionOther) $(".actionOther",row).value = preset.actionOther;
   if(preset.place) place.value = preset.place;
   if(preset.area) area.value = preset.area;
   if(preset.section) section.value = String(preset.section);
@@ -389,7 +393,6 @@ function createNextEntry(){
   const max = SECTIONS[prev.area];
   const n = parseInt(prev.section,10);
   return addEntry({place:prev.place, area:prev.area, action:prev.action,
-    contractor:prev.contractor, contractorManual:last.dataset.contractorManual==="1",
     section: max && n ? String(Math.min(max, n+1)) : prev.section});
 }
 
@@ -414,6 +417,9 @@ function readEntry(row){
     : place==="station" ? `station_${area}` : `${place}_${area}`;
   return {
     place, area, section, action, contractor,
+    placeOther: manual(".placeOther"), areaOther: manual(".areaOther"),
+    sectionOther: manual(".sectionOther"), actionOther: manual(".actionOther"),
+    contractorOther: manual(".contractorOther"),
     placeLabel: placeHe, areaLabel: areaHe, sectionLabel: sectionHe,
     location, locationLabel: locationHe, locationLabelEn: locationEn,
     work: actionHe, workEn: actionEn,
@@ -663,7 +669,14 @@ function editDiary(id){
   $("#entries").innerHTML = "";
   const entries = d.entries?.length ? d.entries
     : (d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det, contractor:c.name})));
-  for(const e of entries) addEntry({...e, contractorManual:true});
+  for(const e of entries){
+    const x = {...e, contractorManual:true};
+    if(x.place==="other" && !x.placeOther) x.placeOther = (x.placeLabel||"").replace(/^אחר$/,"");
+    if(x.area==="other" && !x.areaOther) x.areaOther = (x.areaLabel||"").replace(/^אחר$/,"");
+    if(x.section==="other" && !x.sectionOther) x.sectionOther = (x.sectionLabel||"").replace(/^אחר$/,"");
+    if(x.action==="other" && !x.actionOther) x.actionOther = (x.work||"").replace(/^אחר$/,"");
+    addEntry(x);
+  }
   $("#equipment").innerHTML = "";
   for(const eq of d.equipment||[]) addEquipmentRow(eq.type, eq.location, eq.quantity||1, eq.owner||"");
   inspectors = d.inspectors || 0;
