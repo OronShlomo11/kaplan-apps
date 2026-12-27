@@ -43,7 +43,7 @@ const ELEMENTS = {
   other:{he:"אחר", en:"Other", sections:[], sectionHe:"", sectionEn:""}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
-const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],other:["אחר","Other"]};
+const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],other:["אחר","Other"]};
 const SOURCES = {plan:["תוכנית","Plan / Drawings"], ssr:["SSR פיקוח עליון","SSR (Supervision)"], other:["אחר","Other"], no_plan:["אחר","Other"], supervision:["SSR פיקוח עליון","SSR (Supervision)"]};
 const SOURCE_OPTIONS=["plan","ssr","other"];
 
@@ -61,8 +61,8 @@ const en = () => role() === "contractor";
 const canAct = () => !!session && !isPreview() && role() !== "contractor";
 const isElco = () => role() === "elco";
 // Elco QA works on grounding defects only; main/QA/contractor see all.
-const scopedDefects = () => isElco() ? defects.filter(d=>d.category==="grounding") : defects;
-const canClose = d => canAct() && (!isElco() || d.category==="grounding");
+const scopedDefects = () => isElco() ? defects.filter(d=>d.openerRole==="elco") : defects;
+const canClose = d => canAct() && (role()==="main" || (isElco() ? d.openerRole==="elco" : d.openerRole!=="elco"));
 const photosOf = d => d.photos?.length ? d.photos : (d.photo ? [d.photo] : []);
 const closurePhotosOf = d => d.closure?.photos?.length ? d.closure.photos : (d.closure?.photo ? [d.closure.photo] : []);
 
@@ -450,7 +450,7 @@ async function createDefect(ev){
       category: formCategory,
       description, descriptionEn: await translateHeToEn(description),
       sourceType: formSource, sourceDetail: $("#sourceDetail").value.trim(),
-      opener: session.name,
+      opener: session.name, openerRole: session.role,
       openedAt: session.role==="main" ? $("#openedAt").value : todayISO(),
       photos: await Promise.all(files.map(photoToDataUrl)),
       status: "open", closure: null
@@ -465,7 +465,7 @@ async function closeDefect(ev, form){
   ev.preventDefault();
   if(!canAct()) return; // contractor can never close
   const d = defects.find(x=>x.id===form.dataset.id);
-  if(session.role === "elco" && d && d.category !== "grounding") return; // Elco closes grounding only
+  if(d && !canClose(d)) return; // Elco closes only Elco-opened; QA cannot close Elco-opened
   const files = [...$(".closePhoto", form).files];
   const description = $(".closeDesc", form).value.trim();
   if(!d || !files.length || !description) return;

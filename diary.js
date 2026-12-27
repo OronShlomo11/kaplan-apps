@@ -591,6 +591,8 @@ function readForm(){
     c.details.push(e); c.total += e.count;
   }
   const contractors = [...byContractor.values()];
+  const staff = document.getElementById("staffTemplate")?.checked ? 4 : 0;
+  if(staff && !contractors.some(c=>c.name==="אלקטרה")) contractors.push({name:"אלקטרה",details:[{locationLabel:"צוות קבוע",locationLabelEn:"Fixed staff",work:"מהנדס ביצוע, מנהל עבודה, עוזר בטיחות, מנהל פרויקט",workEn:"Execution engineer, work manager, safety assistant, project manager",count:staff}],total:staff});
   const equipment = $$("#equipment .equipmentRow").map(row=>({
     type:$(".eqType",row).value, location:$(".eqLoc",row).value,
     quantity: Math.min(MAX_QTY, Math.max(1, parseInt(row.dataset.quantity||"1",10)||1)),
@@ -599,7 +601,7 @@ function readForm(){
   return {
     date: $("#date").value, shift: $("#shift").value,
     entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(),
-    total: entries.reduce((s,e)=>s+e.count,0),
+    staffTemplate: staff, total: entries.reduce((s,e)=>s+e.count,0)+staff,
     savedBy: session.name, savedAt: new Date().toISOString()
   };
 }
@@ -841,3 +843,5 @@ showApp();
 setInterval(()=>{ if(session?.role==="main") loadDiaries().catch(()=>{}); }, 60000);
 
 document.getElementById("savedBtn")?.addEventListener("click",()=>{const c=document.getElementById("historyCard");c.hidden=false;c.scrollIntoView({behavior:"smooth"});});
+
+const _st=document.getElementById("staffTemplate"); if(_st){_st.disabled = session?.role!=="main"; _st.addEventListener("change",recalc);}
