@@ -86,10 +86,10 @@ const ELEMENTS = {
   grounding:{he:"הארקות", en:"Grounding", sections:[]}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
-// Defect types (27/12/2026): exactly these six, in this order.
+// Defect types (27/12/2026): exactly these seven, in this order.
 // Keys rebar/waterproofing/grounding/formwork are kept from before, so old
 // defects in those types now display under the new names (עבודות ברזל / טפסנות).
-const CATEGORIES={rebar:["עבודות ברזל","Rebar Works"],cracks:["סדקים","Cracks"],waterproofing:["איטום","Waterproofing"],grounding:["הארקות","Grounding"],piping:["צנרת","Piping"],formwork:["טפסנות","Formwork"]};
+const CATEGORIES={rebar:["עבודות ברזל","Rebar Works"],rebarCleaning:["ניקיון ברזל","Rebar Cleaning"],cracks:["סדקים","Cracks"],waterproofing:["איטום","Waterproofing"],grounding:["הארקות","Grounding"],piping:["צנרת","Piping"],formwork:["טפסנות","Formwork"]};
 // Removed types stay display-only for old defects (card + export), never selectable.
 const LEGACY_CATEGORIES={concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],other:["אחר","Other"],headwall:["הד וואל","Headwall"]};
 const categoryLabel = cat => CATEGORIES[cat] || LEGACY_CATEGORIES[cat] || LEGACY_CATEGORIES.other;
@@ -128,7 +128,7 @@ const SITE_TERMS_EN = [
   ["דרומיים","South"],["דרומיות","South"],["דרומית","South"],["דרומי","South"],["דרום","South"],
   ["מערביים","West"],["מערביות","West"],["מערבית","West"],["מערבי","West"],["מערב","West"],
   ["מזרחיים","East"],["מזרחיות","East"],["מזרחית","East"],["מזרחי","East"],["מזרח","East"],
-  ["עבודות ברזל","Rebar Works"],["טפסנות","Formwork"],
+  ["ניקיון ברזל","Rebar Cleaning"],["עבודות ברזל","Rebar Works"],["טפסנות","Formwork"],["ניקיון","Cleaning"],
   ["ברזל חיזוק","Reinforcement"],["מוטות ברזל","Rebar"],["מוט ברזל","Rebar"],["רשת ברזל","Reinforcement mesh"],
   ["חפיפת ברזל","Rebar overlap"],["חפיפה","Overlap"],["עיגון","Anchorage"],["ווים","Hooks"],["קרסים","Hooks"],
   ["קלמרות","Shear links"],["חישוקים","Stirrups"],["מרווחים","Spacers"],["כיסוי בטון","Concrete cover"],
