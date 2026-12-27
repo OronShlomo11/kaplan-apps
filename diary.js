@@ -804,16 +804,15 @@ function recalc(){
   $("#waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
 }
 
+// סיכום לענת — יוצא אוטומטית, אין צורך להעתיק. ארבע שורות בלבד.
 function buildAnatSummary(d){
   const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
-  const lines=[`סיכום יומי לענת — תת״ק קפלן — ${fmtDate(d.date)} — ${d.shift==="night"?"לילה":"בוקר"}`,
-    `קבלני משנה: ${d.subcontractorTotal}`];
-  for(const c of d.contractors) if(c.total) lines.push(`  • ${c.name}: ${c.total}`);
-  lines.push(`עובדי אלקטרה: ${d.electraTotal}${d.staffPresence?.length?" — "+d.staffPresence.map(x=>x.name).join(", "):""}`);
-  lines.push(`פקחי תנועה: ${d.inspectors}`);
-  lines.push(`צמ״ה / ציוד: ${eqTotal}${d.equipment?.length?" — "+d.equipment.map(eq=>equipmentLabel(eq)).join(" · "):""}`);
-  lines.push(`סה״כ פועלים ועובדי אלקטרה: ${d.total}`);
-  return lines.join("\n");
+  return [
+    `עובדי אלקטרה: ${d.electraTotal||0}`,
+    `עובדי קבלני משנה: ${d.subcontractorTotal||0}`,
+    `ציוד / צמ״ה: ${eqTotal}`,
+    `פקחי תנועה: ${d.inspectors||0}`
+  ].join("\n");
 }
 function buildMessage(d){
   const he = lang === "he";
