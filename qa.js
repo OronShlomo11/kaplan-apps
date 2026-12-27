@@ -26,12 +26,14 @@ const STATION_ELEMENTS = {
   sidewall:{he:"קירות צד", en:"Side Walls", sections:["1","2","3","4","5","6","7","8","9","10","11","12"], sectionHe:"קיר", sectionEn:"Wall"},
   columns:{he:"עמודים", en:"Columns", sections:[], manualSection:true, sectionHe:"מספר עמוד", sectionEn:"Column No."},
   blast_room:{he:"חדר פיצוץ", en:"Blast Room", sections:[]},
+  headwall:{he:"הד וואל", en:"Headwall", sections:[]},
   north_stair:{he:"חדר מדרגות צפוני", en:"North Stair Room", sections:[]},
   south_stair:{he:"חדר מדרגות דרומי", en:"South Stair Room", sections:[], }
 };
 const ENTRANCE_ELEMENTS = {
   base_slab:{he:"Base Slab", en:"Base Slab"},
   inner_walls:{he:"קירות פנים", en:"Inner Walls"},
+  headwall:{he:"הד וואל", en:"Headwall"},
   concrete_elements:{he:"אלמנטי בטון", en:"Concrete Elements"},
   other:{he:"אחר", en:"Other"}
 };
@@ -43,7 +45,7 @@ const ELEMENTS = {
   other:{he:"אחר", en:"Other", sections:[], sectionHe:"", sectionEn:""}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
-const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],other:["אחר","Other"]};
+const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],headwall:["הד וואל","Headwall"],other:["אחר","Other"]};
 const SOURCES = {plan:["תוכנית","Plan / Drawings"], ssr:["SSR פיקוח עליון","SSR (Supervision)"], other:["אחר","Other"], no_plan:["אחר","Other"], supervision:["SSR פיקוח עליון","SSR (Supervision)"]};
 const SOURCE_OPTIONS=["plan","ssr","other"];
 // Free-text location terms are typed in Hebrew (e.g. יריעות איטום), so the
@@ -51,7 +53,7 @@ const SOURCE_OPTIONS=["plan","ssr","other"];
 // Longest phrases first, so יריעות איטום wins over יריעות and איטום.
 const SITE_TERMS_EN = [
   ["יריעות איטום","Waterproofing membrane"],["יריעת איטום","Waterproofing membrane"],
-  ["הד וואל","Head Wall"],["הדוול","Head Wall"],["head wall","Head Wall"],
+  ["הד וואל","Headwall"],["הדוול","Headwall"],["headwall","Headwall"],["head wall","Headwall"],
   ["קירות תמך","Retaining walls"],["קיר תמך","Retaining wall"],
   ["קירות צד","Side walls"],["קיר צד","Side wall"],
   ["קירות פנים","Inner walls"],["קיר פנים","Inner wall"],
@@ -130,7 +132,7 @@ function polishEnglish(text){
   let out = translateSiteTerms(String(text||""));
   out = out.replace(/\biron bars?\b/gi,"rebar").replace(/\bsteel bars?\b/gi,"rebar")
     .replace(/\bwaterproofing sheets?\b/gi,"waterproofing membrane")
-    .replace(/\bheadwall\b/gi,"Head Wall").replace(/\bformworks\b/gi,"formwork")
+    .replace(/\bheadwall\b/gi,"Headwall").replace(/\bformworks\b/gi,"formwork")
     .replace(/\bgroundings\b/gi,"grounding").replace(/\s+([.,;:])/g,"$1").replace(/\s{2,}/g," ").trim();
   if(out) out = out.charAt(0).toUpperCase()+out.slice(1);
   return out;
