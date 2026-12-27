@@ -131,6 +131,8 @@ let historyOpen = true, expandedDiaryId = null;
 const extraContractors = [];
 
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
+// Edit / delete / export of saved diaries: admin Oron only.
+function isAdmin(){ return session?.role==="main" && isMainName(session.name||""); }
 function labelOf(list, value, he=true){
   const item = list.find(([v])=>v===value);
   return item ? (he ? item[1] : item[2]) : (value || "");
@@ -778,7 +780,7 @@ function diarySummaryData(d){
 }
 function renderHistory(){
   $("#historyCard").hidden = !historyOpen;
-  if($("#exportBtn")) $("#exportBtn").hidden = session.role!=="main";
+  if($("#exportBtn")) $("#exportBtn").hidden = !isAdmin();
   const title=$("#historyTitle"); if(title) title.textContent = "יומנים שמורים — לחץ על יומן לפתיחה";
   $("#history").innerHTML = diaries.length ? diaries.map(raw=>{
     const d=diarySummaryData(raw);
@@ -788,18 +790,18 @@ function renderHistory(){
     <button type="button" class="diary-history-head" data-expand="${d.id}" aria-expanded="${isOpen}">
       <strong>${fmtDate(d.date)} · ${d.shift==="night"?"לילה":"בוקר"}</strong>
       <span>קבלני משנה ${d.subcontractorTotal} · אלקטרה ${d.electraTotal} · פקחים ${d.inspectors||0} · צמ״ה ${eqTotal}</span>
-      <span class="muted small">נשמר על ידי ${esc(d.savedBy||"")} · לחץ לפתיחה — ערוך / מחק / ייצא</span>
+      <span class="muted small">נשמר על ידי ${esc(d.savedBy||"")} · לחץ לפתיחה${isAdmin()?" — ערוך / מחק / ייצא":""}</span>
     </button>
     <div class="diary-history-detail"${isOpen?"":" hidden"}>
       <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
       ${(d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span>${esc(e.locationLabel||e.location||"")} · ${esc(e.work||"")} · ${esc(e.contractor||"")} · ${e.count||0} פועלים${e.volume?` · ${e.volume} קוב`:""}</span></div>`).join("")}
       ${d.notes?`<p class="muted small">הערות: ${esc(d.notes)}</p>`:""}
       ${d.aconex?`<p class="muted small">Aconex: ${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
-      <div class="diary-history-actions">
+      ${isAdmin()?`<div class="diary-history-actions">
         <button type="button" class="diary-edit-btn" data-edit="${d.id}">✏️ ערוך יומן</button>
         <button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא יומן</button>
-        ${session.role==="main"?`<button type="button" class="red" data-del="${d.id}">מחק יומן</button>`:""}
-      </div>
+        <button type="button" class="red" data-del="${d.id}">מחק יומן</button>
+      </div>`:""}
     </div></div>`;}).join("")
     : `<p class="muted">אין יומנים שמורים עדיין.</p>`;
   const toggleDiary = (card) => {
@@ -823,6 +825,7 @@ function renderHistory(){
   $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
   $$("#history [data-export]").forEach(b=> b.onclick = () => exportCsv(b.dataset.export));
   $$("#history [data-del]").forEach(b=> b.onclick = async () => {
+    if(!isAdmin()) return;
     if(!confirm("למחוק את היומן?")) return;
     if(expandedDiaryId===b.dataset.del) expandedDiaryId=null;
     if(editingDiaryId===b.dataset.del) resetToHome();
@@ -831,6 +834,7 @@ function renderHistory(){
 }
 
 function editDiary(id){
+  if(!isAdmin()) return;
   const d = diaries.find(x=>x.id===id);
   if(!d) return;
   editingDiaryId = id;
@@ -895,6 +899,7 @@ function resetToHome(){
 
 async function saveDiary(ev){
   ev.preventDefault();
+  if(editingDiaryId && !isAdmin()){ $("#formError").textContent = "עריכת יומן שמור מותרת לאדמין בלבד."; return; }
   const d = readForm();
   const err = validate(d);
   $("#formError").textContent = err;
@@ -908,6 +913,7 @@ async function saveDiary(ev){
 }
 
 function exportCsv(diaryId){
+  if(!isAdmin()) return;
   const list = typeof diaryId==="string" ? diaries.filter(d=>d.id===diaryId) : diaries;
   const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
   for(const d of list) for(const c of d.contractors||[]) for(const det of c.details||[])
