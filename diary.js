@@ -42,6 +42,7 @@ const ACTIONS = [
   ["rebar", "ברזל", "Rebar"],
   ["formwork", "טפסנות", "Formwork"],
   ["casting", "יציקה", "Casting"],
+  ["filling", "מילוי", "Filling"],
   ["waterproofing", "איטום", "Waterproofing"],
   ["slurry_repair", "תיקון סלארי", "Slurry repair"],
   ["slurry_wall_repair", "תיקון קיר סלארי", "Slurry wall repair"],
@@ -56,6 +57,23 @@ const ACTIONS = [
 // plain אינפרא 1/2. Waterproofing / slurry repairs default to
 // CSCEC אינפרא 1, everything else to CSCEC אינפרא 2. Manual override wins.
 const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_repair"]);
+// Casting / filling automatically adds lab manpower (Oron
+// 27/12/2026): choosing יציקה or מילוי in a work row opens a
+// מעבדה line with 1 lab worker by default (adjustable in the
+// row). The lab worker is counted with the subcontractor
+// manpower and shown as its own "מעבדה" line in the message.
+const LAB_CONTRACTOR = "מעבדה";
+const LAB_ACTIONS = new Set(["casting", "filling"]);
+function entryNeedsLab(action, actionOther=""){
+  if(LAB_ACTIONS.has(action)) return true;
+  // Manual "אחר" text like "יציקת קיר" / "מילוי בטון" counts too.
+  return action==="other" && /יציק|מילוי|casting|filling/i.test(actionOther||"");
+}
+function labCountOf(e){
+  if(!entryNeedsLab(e?.action, e?.actionOther||e?.work)) return 0;
+  const n = parseInt(e?.labCount, 10);
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
 const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט", "אבו ראס", "זייפקס"]; // אין קבלן משנה בשם אלקטרה
 const STAFF = [["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
 // ===== Aconex remarks mechanism =====
@@ -378,6 +396,14 @@ function addEntry(preset = {}){
       <span class="diary-count-label">כמה קוב בטון?</span>
       <input class="volume diary-count-input" type="number" min="0" step="0.1" inputmode="decimal" placeholder="קוב" aria-label="כמות בטון בקוב">
       <span class="diary-count-label">קוב</span>
+    </div>
+    <div class="diary-volume-row diary-lab-row" hidden>
+      <span class="diary-count-label">🧪 מעבדה — נוסף אוטומטית</span>
+      <span class="diary-stepper">
+        <button type="button" class="diary-round-btn labMinus" aria-label="הפחת איש מעבדה">−</button>
+        <input class="labCount diary-count-input" type="number" min="0" step="1" inputmode="numeric" value="0" aria-label="מספר אנשי מעבדה">
+        <button type="button" class="diary-round-btn diary-round-plus labPlus" aria-label="הוסף איש מעבדה">+</button>
+      </span>
     </div>`;
   const place = $(".place", row), area = $(".area", row), section = $(".section", row),
         action = $(".action", row), contractor = $(".contractor", row);
@@ -467,9 +493,17 @@ function addEntry(preset = {}){
     $(".sectionOther", row).hidden = section.value !== "other";
     $(".actionOther", row).hidden = action.value !== "other";
     $(".contractorOther", row).hidden = contractor.value !== "other";
-    $(".diary-volume-row", row).hidden = action.value !== "casting";
+    const needsLab = entryNeedsLab(action.value, $(".actionOther",row).value);
+    $(".diary-volume-row:not(.diary-lab-row)", row).hidden = !needsLab;
+    $(".diary-lab-row", row).hidden = !needsLab;
+    // Auto-add one lab worker, unless the user already set the
+    // lab count by hand (including deliberately setting it to 0).
+    if(needsLab && row.dataset.labManual !== "1" &&
+       !(parseInt($(".labCount",row).value||"0",10)>0))
+      $(".labCount",row).value = 1;
   }
   $(".contractorOther",row).addEventListener("input", renderContractor);
+  $(".actionOther",row).addEventListener("input", syncOthers);
   // Default contractor: Infra 2, except waterproofing / slurry repairs
   // which belong to Infra 1. A manual contractor choice wins afterwards.
   function applyDefaultContractor(){
@@ -482,6 +516,10 @@ function addEntry(preset = {}){
   const countInput = $(".count", row);
   $(".countPlus", row).onclick = () => { countInput.value = (parseInt(countInput.value||"0",10)||0)+1; recalc(); };
   $(".countMinus", row).onclick = () => { countInput.value = Math.max(0,(parseInt(countInput.value||"0",10)||0)-1); recalc(); };
+  const labInput = $(".labCount", row);
+  $(".labPlus", row).onclick = () => { row.dataset.labManual="1"; labInput.value = (parseInt(labInput.value||"0",10)||0)+1; recalc(); };
+  $(".labMinus", row).onclick = () => { row.dataset.labManual="1"; labInput.value = Math.max(0,(parseInt(labInput.value||"0",10)||0)-1); recalc(); };
+  labInput.addEventListener("input", ()=>{ row.dataset.labManual="1"; });
   $(".removeEntry", row).onclick = () => { row.remove(); recalc(); };
   $(".entryPhoto", row).addEventListener("change", async ev=>{
     const file = ev.target.files?.[0]; if(!file) return;
@@ -496,7 +534,7 @@ function addEntry(preset = {}){
   function renderEntrySummary(){
     const e = readEntry(row);
     $(".diary-entry-summary-text",row).textContent =
-      `${e.locationLabel} · ${e.work}${e.volume?` · ${e.volume} קוב`:""}${e.photo?" · 📷":""} · ${e.contractor} · ${e.count} פועלים`;
+      `${e.locationLabel} · ${e.work}${e.volume?` · ${e.volume} קוב`:""}${e.labCount?` · 🧪 מעבדה ${e.labCount}`:""}${e.photo?" · 📷":""} · ${e.contractor} · ${e.count} פועלים`;
   }
   row._renderSummary = renderEntrySummary;
   $(".editEntry",row).onclick = () => openEntryModal(row, false);
@@ -507,6 +545,7 @@ function addEntry(preset = {}){
     action:action.value, contractor:contractor.value,
     contractorManual:row.dataset.contractorManual||"",
     count:countInput.value, volume:$(".volume",row).value, photo:row.dataset.photo||"",
+    labCount:$(".labCount",row).value, labManual:row.dataset.labManual||"",
     placeOther:$(".placeOther",row).value, areaOther:$(".areaOther",row).value,
     sectionOther:$(".sectionOther",row).value, actionOther:$(".actionOther",row).value,
     contractorOther:$(".contractorOther",row).value
@@ -517,6 +556,8 @@ function addEntry(preset = {}){
     if(st.contractorManual) row.dataset.contractorManual=st.contractorManual;
     else delete row.dataset.contractorManual;
     countInput.value=st.count; $(".volume",row).value=st.volume||""; if(st.photo) row.dataset.photo=st.photo; else delete row.dataset.photo; syncPhoto(row);
+    $(".labCount",row).value=st.labCount||"0";
+    if(st.labManual) row.dataset.labManual=st.labManual; else delete row.dataset.labManual;
     $(".placeOther",row).value=st.placeOther; $(".areaOther",row).value=st.areaOther;
     $(".sectionOther",row).value=st.sectionOther; $(".actionOther",row).value=st.actionOther;
     $(".contractorOther",row).value=st.contractorOther;
@@ -529,6 +570,12 @@ function addEntry(preset = {}){
   if(preset.sectionOther) $(".sectionOther",row).value = preset.sectionOther;
   if(preset.actionOther) $(".actionOther",row).value = preset.actionOther;
   if(preset.volume) $(".volume",row).value = preset.volume;
+  // A saved lab count (even 0) is a deliberate value: keep it and
+  // do not let the auto-add override it when the diary reopens.
+  if(preset.labCount !== undefined && preset.labCount !== null){
+    $(".labCount",row).value = preset.labCount;
+    row.dataset.labManual = "1";
+  }
   if(preset.photo){ row.dataset.photo = preset.photo; syncPhoto(row); }
   if(preset.place) place.value = preset.place;
   if(preset.area) area.value = preset.area;
@@ -640,7 +687,9 @@ function readEntry(row){
     placeLabel: placeHe, areaLabel: areaHe, sectionLabel: sectionHe,
     location, locationLabel: locationHe, locationLabelEn: locationEn,
     work: actionHe, workEn: actionEn,
-    volume: action==="casting" ? (parseFloat($(".volume", row).value)||0) : 0,
+    volume: entryNeedsLab(action, manual(".actionOther")) ? (parseFloat($(".volume", row).value)||0) : 0,
+    labCount: entryNeedsLab(action, manual(".actionOther"))
+      ? Math.max(0, parseInt($(".labCount", row).value || "0", 10) || 0) : 0,
     photo: row.dataset.photo || "",
     count: Math.max(0, parseInt($(".count", row).value || "0", 10) || 0)
   };
@@ -765,12 +814,22 @@ function readForm(){
     const c = byContractor.get(e.contractor);
     c.details.push(e); c.total += e.count;
   }
+  const labTotal = entries.reduce((s,e)=>s+(e.labCount||0),0);
+  if(labTotal>0){
+    // Lab manpower as its own line, one detail per casting/filling
+    // row, so the message / history / exports show where it was.
+    byContractor.set(LAB_CONTRACTOR, {name:LAB_CONTRACTOR, total:labTotal,
+      details: entries.filter(e=>e.labCount>0).map(e=>({...e,
+        contractor:LAB_CONTRACTOR, action:"lab_test",
+        work:"בדיקות מעבדה", workEn:"Lab tests",
+        count:e.labCount, volume:0, photo:"", autoLab:true}))});
+  }
   const contractors = [...byContractor.values()];
   const presentNames = $$(".staffPresence:checked").map(x=>x.value);
   const staffPresence = STAFF.filter(([n])=>presentNames.includes(n))
     .map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
   const staff = staffPresence.length;
-  const subcontractorTotal = entries.reduce((s,e)=>s+e.count,0);
+  const subcontractorTotal = entries.reduce((s,e)=>s+e.count,0) + labTotal;
   const equipment = $$("#equipment .equipmentRow").map(row=>({
     type:$(".eqType",row).value, location:$(".eqLoc",row).value,
     quantity: Math.min(MAX_QTY, Math.max(1, parseInt(row.dataset.quantity||"1",10)||1)),
@@ -779,7 +838,7 @@ function readForm(){
   return {
     date: $("#date").value, shift: $("#shift").value,
     entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(), aconex: readAconex(),
-    staffPresence, staffTemplate: staff, subcontractorTotal, electraTotal: staff,
+    staffPresence, staffTemplate: staff, subcontractorTotal, labTotal, electraTotal: staff,
     total: subcontractorTotal+staff,
     savedBy: session.name, savedAt: new Date().toISOString()
   };
@@ -848,6 +907,7 @@ function buildMessage(d){
   lines.push(he ? "סיכום ברור:" : "Clear summary:");
   lines.push(he ? `  • קבלני משנה: ${d.subcontractorTotal}` : `  • Subcontractors: ${d.subcontractorTotal}`);
   for(const c of d.contractors) if(c.total) lines.push(he ? `    - ${c.total} פועלים של ${c.name}` : `    - ${c.total} workers — ${c.name}`);
+  if(d.labTotal) lines.push(he ? `  • מעבדה: ${d.labTotal}` : `  • Lab: ${d.labTotal}`);
   lines.push(he ? `  • עובדי אלקטרה: ${d.electraTotal}` : `  • Electra staff: ${d.electraTotal}`);
   lines.push(he ? `  • פקחי תנועה: ${d.inspectors}` : `  • Traffic inspectors: ${d.inspectors}`);
   lines.push(he ? `  • צמ״ה / ציוד: ${eqTotal}` : `  • Equipment: ${eqTotal}`);
@@ -912,7 +972,8 @@ function entryWorkLabel(e){
 function entryActivityText(e){
   // e.g. "3 פועלים בקונקורס · מקטע 1 — ברזל (CSCEC אינפרא 2)"
   const loc=entryLocationLabel(e), work=entryWorkLabel(e);
-  return `${e.count||0} פועלים${loc?` ב${loc}`:""}${work?` — ${work}`:""}${e.volume?` · ${e.volume} קוב`:""}${e.contractor?` (${e.contractor})`:""}`;
+  const lab = labCountOf(e);
+  return `${e.count||0} פועלים${loc?` ב${loc}`:""}${work?` — ${work}`:""}${e.volume?` · ${e.volume} קוב`:""}${lab?` · 🧪 מעבדה ${lab}`:""}${e.contractor?` (${e.contractor})`:""}`;
 }
 function diaryActivities(d){
   return (diarySummaryData(d).entries||[]).filter(e=>(e.count||0)>0);
@@ -920,8 +981,10 @@ function diaryActivities(d){
 
 function diarySummaryData(d){
   const entries=(d.entries?.length?d.entries:(d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det,contractor:c.name}))))
-    .filter(e=>e.contractor!=="אלקטרה");
-  const subcontractorTotal=d.subcontractorTotal ?? entries.reduce((s,e)=>s+(e.count||0),0);
+    .filter(e=>e.contractor!=="אלקטרה" && !e.autoLab);
+  const labTotal = d.labTotal ?? entries.reduce((s,e)=>s+labCountOf(e),0);
+  const subcontractorTotal=d.subcontractorTotal ??
+    (entries.reduce((s,e)=>s+(e.count||0),0) + labTotal);
   let staffPresence=d.staffPresence||[];
   if(!staffPresence.length && d.staffTemplate) staffPresence=STAFF.map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
   let contractors=(d.contractors||[]).filter(c=>c.name!=="אלקטרה");
@@ -933,7 +996,14 @@ function diarySummaryData(d){
     }
     contractors=[...by.values()];
   }
-  return {...d, entries, contractors, subcontractorTotal, staffPresence, electraTotal:staffPresence.length,
+  if(labTotal>0 && !contractors.some(c=>c.name===LAB_CONTRACTOR) && entries.some(e=>labCountOf(e)>0)){
+    contractors=[...contractors, {name:LAB_CONTRACTOR, total:labTotal,
+      details: entries.filter(e=>labCountOf(e)>0).map(e=>({...e,
+        contractor:LAB_CONTRACTOR, action:"lab_test",
+        work:"בדיקות מעבדה", workEn:"Lab tests",
+        count:labCountOf(e), volume:0, photo:"", autoLab:true}))}];
+  }
+  return {...d, entries, contractors, subcontractorTotal, labTotal, staffPresence, electraTotal:staffPresence.length,
     total:d.total ?? subcontractorTotal+staffPresence.length};
 }
 function renderHistory(){
@@ -1041,7 +1111,7 @@ function editDiary(id){
   $("#entries").innerHTML = "";
   const entries = (d.entries?.length ? d.entries
     : (d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det, contractor:c.name}))))
-    .filter(e=>e.contractor!=="אלקטרה");
+    .filter(e=>e.contractor!=="אלקטרה" && !e.autoLab);
   for(const e of entries){
     const x = {...e, contractorManual:true};
     if(x.place==="other" && !x.placeOther) x.placeOther = (x.placeLabel||"").replace(/^אחר$/,"");
@@ -1182,7 +1252,7 @@ async function exportAnatExcel(diaryId){
       {formula:"E3+F3+G3",result:d.electraTotal+d.subcontractorTotal+(d.inspectors||0)}]);
     row.alignment={horizontal:"center",vertical:"middle"};
     row.height=24;
-    const note=ws.addRow([`משמרת ${d.shift==="night"?"לילה":"בוקר"} · עובדי אלקטרה נוכחים: ${(d.staffPresence||[]).map(x=>x.name).join(", ")||"—"}`]);
+    const note=ws.addRow([`משמרת ${d.shift==="night"?"לילה":"בוקר"} · עובדי אלקטרה נוכחים: ${(d.staffPresence||[]).map(x=>x.name).join(", ")||"—"}${d.labTotal?` · כולל מעבדה: ${d.labTotal}`:""}`]);
     ws.mergeCells(note.number,1,note.number,9);
     note.font={color:{argb:"FF5B7183"},size:11};
     // Activities sheet — every work row of the diary.
@@ -1192,8 +1262,11 @@ async function exportAnatExcel(diaryId){
     ah.font={bold:true,color:{argb:"FFFFFFFF"}};
     ah.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0B2A4A"}};
     ah.alignment={horizontal:"center",vertical:"middle",wrapText:true};
-    for(const e of diaryActivities(d))
+    for(const e of diaryActivities(d)){
       act.addRow([entryActivityText(e),e.contractor||"",entryLocationLabel(e),entryWorkLabel(e),e.count||0,e.volume||""]);
+      if(labCountOf(e)>0)
+        act.addRow([`🧪 מעבדה — ${entryLocationLabel(e)}`,LAB_CONTRACTOR,entryLocationLabel(e),"בדיקות מעבדה",labCountOf(e),""]);
+    }
     const credit=act.addRow(["Developed by Oron Shlomo"]);
     act.mergeCells(credit.number,1,credit.number,6);
     credit.getCell(1).alignment={horizontal:"center"};
