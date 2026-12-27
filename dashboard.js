@@ -3,6 +3,7 @@
 // קורא מ־Supabase app_records כמו diary/qa (Store מ־common.js, config.js).
 const MAIN_HASH = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"; // קוד דשבורד
 const MAIN_NAME = "אורון שלמה";
+const num = v => parseFloat(v) || 0;
 let diaries = [], defects = [], checklists = [], schedule = [];
 
 // לו״ז CSCEC: תחנה 18/12/2026, כניסות 26/12/2026, מצגת/לו״ז דו־שבועי ותיקוני ישיבה 27/12/2026.
@@ -47,7 +48,6 @@ let calView = "month", calFilter = "all", selectedDay = todayISO();
 let taskState = {}; try{ taskState = JSON.parse(localStorage.getItem("dashboard:taskState")||"{}"); }catch{}
 let materials = {}; try{ materials = JSON.parse(localStorage.getItem("dashboard:materials")||"{}"); }catch{}
 
-const num = v => parseFloat(v) || 0;
 const monthOf = d => String(d||"").slice(0,7);
 const inMonth = d => monthOf(d) === month;
 const diaryEntries = d => (d.entries && d.entries.length) ? d.entries
@@ -556,7 +556,8 @@ async function refresh(){
 
 async function login(ev){
   ev.preventDefault();
-  const name = $("#name").value.trim().replace(/\s+/g," "), code = $("#code").value.trim();
+  const name = $("#name").value.replace(/[​-‏‪-‮]/g,"").trim().replace(/\s+/g," ");
+  const code = $("#code").value.replace(/\D/g,"");
   if(name !== MAIN_NAME || await sha256(code) !== MAIN_HASH){ $("#loginError").textContent = "שם או קוד שגויים"; return; }
   setSession("dashboard",{name:MAIN_NAME,role:"main"});
   showApp();
