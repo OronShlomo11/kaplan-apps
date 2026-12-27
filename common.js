@@ -94,3 +94,6 @@ function syncBanner(el){
     : "מצב מקומי: config.js עדיין לא מולא, הנתונים נשמרים רק במכשיר הזה ולא מסונכרנים. ראו README.";
 }
 document.addEventListener('click',e=>{if(e.target.closest('button')&&navigator.vibrate)navigator.vibrate(15)});
+// Admin: Oron Shlomo — deter copying the apps.
+document.addEventListener("contextmenu", e=>{ if(!e.target.closest("input,textarea")) e.preventDefault(); });
+document.addEventListener("dragstart", e=>e.preventDefault());
