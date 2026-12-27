@@ -788,3 +788,13 @@ body.qa-page button:active,body.diary-page button:active,body>.wrap button:activ
 html[dir="ltr"] .app-back-chevron{transform:scaleX(-1)}
 html[dir="ltr"] .app-back-btn{padding:6px 12px 6px 16px}
 @media print{.app-back-row{display:none!important}}
+
+/* Swipe-back drag (QA + diary): the browser keeps vertical scrolling
+   and pinch zoom, but a horizontal drag is delivered to the page
+   instead of being taken over as a pan — so a strong right-to-left
+   (or left-to-right) drag reliably means "back". Inputs keep
+   manipulation for text handling; #helpFab keeps touch-action:none. */
+body.qa-page,body.diary-page,
+body.qa-page button,body.qa-page a,body.qa-page label,body.qa-page [role="button"],
+body.diary-page button,body.diary-page a,body.diary-page label,body.diary-page [role="button"]{
+  touch-action:pan-y pinch-zoom}

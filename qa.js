@@ -1074,10 +1074,12 @@ $("#cancelNewBtn").onclick = goHome;
 $("#cancelNewBtn2").onclick = goHome;
 $("#qaBackBtn").onclick = ()=>{ if(qaGoBack() && navigator.vibrate) navigator.vibrate(15); };
 
-// Swipe right = back to the previous screen (QA v239):
-// open modal closes, editing returns to the defect, an open defect
-// collapses to the list, list / new-defect form return home.
-// Home and login are already the first screen — swipe does nothing there.
+// Strong horizontal drag = back to the previous screen (QA v239,
+// both directions since v241 — a hard right-to-left drag like in
+// WhatsApp, or left-to-right): open modal closes, editing returns
+// to the defect, an open defect collapses to the list, list /
+// new-defect form return home. Home and login are already the
+// first screen — the drag does nothing there.
 function qaGoBack(){
   if(!session) return false;
   const help = document.getElementById("helpOverlay");
@@ -1113,11 +1115,11 @@ document.addEventListener("touchend", e=>{
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
   if(!t) return;
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
-  // A clear rightward swipe: at least 80px right, mostly horizontal,
-  // finished within a second — vertical scrolling never triggers it.
-  const isSwipeRight = dx >= 80 && Math.abs(dy) <= 60
-    && dx >= Math.abs(dy) * 1.8 && Date.now() - start.at <= 1000;
-  if(isSwipeRight){
+  // A clear strong drag either way: at least 70px sideways, mostly
+  // horizontal, finished quickly — vertical scrolling never triggers it.
+  const isSwipeBack = Math.abs(dx) >= 70 && Math.abs(dy) <= 70
+    && Math.abs(dx) >= Math.abs(dy) * 1.6 && Date.now() - start.at <= 1200;
+  if(isSwipeBack){
     e.preventDefault(); // swallow the click that follows the swipe
     if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
   }

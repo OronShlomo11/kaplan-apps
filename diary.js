@@ -1382,6 +1382,41 @@ function diaryGoBack(){
 document.getElementById("diaryBackBtn")?.addEventListener("click",()=>{
   if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
 });
+// Strong horizontal drag = back one step, same as the arrow and as QA:
+// a hard right-to-left drag like in WhatsApp, or left-to-right.
+// Home and login are already the first screen — the drag does nothing there.
+let diarySwipe = null;
+document.addEventListener("touchstart", e=>{
+  if(e.touches.length !== 1){ diarySwipe = null; return; }
+  const t = e.touches[0], target = e.target;
+  // Never hijack typing, the draggable help button, modal sheets, or
+  // anything that scrolls sideways on its own.
+  if(!target.closest || target.closest("input,textarea,select,[contenteditable],#helpFab,.help-sheet,.diary-modal-sheet")){
+    diarySwipe = null; return;
+  }
+  for(let el = target; el && el !== document.body; el = el.parentElement){
+    if(el.scrollWidth > el.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(el).overflowX)){
+      diarySwipe = null; return;
+    }
+  }
+  diarySwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now()};
+}, {passive:true});
+document.addEventListener("touchend", e=>{
+  if(!diarySwipe) return;
+  const start = diarySwipe; diarySwipe = null;
+  const t = [...e.changedTouches].find(c=>c.identifier === start.id);
+  if(!t) return;
+  const dx = t.clientX - start.x, dy = t.clientY - start.y;
+  // A clear strong drag either way: at least 70px sideways, mostly
+  // horizontal, finished quickly — vertical scrolling never triggers it.
+  const isSwipeBack = Math.abs(dx) >= 70 && Math.abs(dy) <= 70
+    && Math.abs(dx) >= Math.abs(dy) * 1.6 && Date.now() - start.at <= 1200;
+  if(isSwipeBack){
+    e.preventDefault(); // swallow the click that follows the drag
+    if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
+  }
+}, {passive:false});
+document.addEventListener("touchcancel", ()=>{ diarySwipe = null; }, {passive:true});
 document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
   if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
   resetToHome();
