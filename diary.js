@@ -593,6 +593,11 @@ function buildMessage(d){
     }
   }
   lines.push(he ? `פקחי תנועה: ${d.inspectors}` : `Traffic inspectors: ${d.inspectors}`);
+  lines.push(he ? "סיכום:" : "Summary:");
+  for(const c of d.contractors){
+    if(!c.total) continue;
+    lines.push(he ? `  • ${c.total} פועלים של ${c.name}` : `  • ${c.total} workers — ${c.name}`);
+  }
   lines.push(he ? `סה״כ פועלים: ${d.total}` : `Total workers: ${d.total}`);
   if(d.notes) lines.push((he?"הערות: ":"Notes: ") + d.notes);
   return lines.join("\n");
