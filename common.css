@@ -594,3 +594,18 @@ body.diary-editing .diary-save-btn{outline:3px solid #0b3d66;outline-offset:2px}
 .diary-today-main .diary-activity-preview{margin-top:7px}
 .diary-anat-excel-btn{margin-top:10px}
 #anatExcelBtn{margin-top:8px}
+
+/* ===== QA v235: calmer motion — taps jumped too fast, slow a little ===== */
+.qa-page :where(button){transition:transform .3s ease,background-color .3s ease,border-color .3s ease,box-shadow .3s ease,opacity .3s ease}
+.qa-page button:active{transform:scale(.985)}
+@keyframes qa-soft-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.qa-page #homeView:not([hidden]),.qa-page #listView:not([hidden]),.qa-page #newForm:not([hidden]){animation:qa-soft-in .42s ease both}
+.qa-page .qa-step-body:not([hidden]){animation:qa-soft-in .38s ease both}
+.qa-page .qa-defect-detail{animation:qa-soft-in .42s ease both}
+.qa-page .qa-step-chevron{transition:transform .3s ease}
+.qa-page .diary-modal-sheet{animation-duration:.38s}
+@media(prefers-reduced-motion:reduce){
+  .qa-page :where(button),.qa-page .qa-step-chevron{transition:none}
+  .qa-page #homeView,.qa-page #listView,.qa-page #newForm,.qa-page .qa-step-body,.qa-page .qa-defect-detail,.qa-page .diary-modal-sheet{animation:none}
+  .qa-page button:active{transform:none}
+}

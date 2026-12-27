@@ -1,4 +1,30 @@
 "use strict";
+// Calmer motion (QA v235): native smooth scrolling jumped too fast on tap,
+// so scroll over ~0.55-0.85s with an ease-in-out curve instead.
+let qaScrollAnim = null;
+function qaSlowScrollTo(targetY){
+  const startY = window.scrollY;
+  const distance = targetY - startY;
+  if(!distance) return;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    window.scrollTo(0, targetY); return;
+  }
+  if(qaScrollAnim) cancelAnimationFrame(qaScrollAnim);
+  const duration = Math.min(850, Math.max(550, Math.abs(distance) * 0.55));
+  let startTime = null;
+  const step = now => {
+    if(startTime === null) startTime = now;
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+    window.scrollTo(0, startY + distance * eased);
+    qaScrollAnim = t < 1 ? requestAnimationFrame(step) : null;
+  };
+  qaScrollAnim = requestAnimationFrame(step);
+}
+function qaSlowScrollToElement(el){
+  if(!el) return;
+  qaSlowScrollTo(Math.max(0, el.getBoundingClientRect().top + window.scrollY - 12));
+}
 // Separate entry code per role, stored only as SHA-256 hashes.
 // Change them before publishing if needed (see README).
 const QA_CODES = {
@@ -599,8 +625,7 @@ function renderList(){
       expandedId = opening ? el.dataset.toggle : null;
       render();
       if(opening) requestAnimationFrame(()=>{
-        document.querySelector(`[data-defect-id="${CSS.escape(expandedId)}"]`)
-          ?.scrollIntoView({behavior:"smooth", block:"start"});
+        qaSlowScrollToElement(document.querySelector(`[data-defect-id="${CSS.escape(expandedId)}"]`));
       });
     };
     el.onclick = toggle;
@@ -794,7 +819,7 @@ async function createDefect(ev){
     };
     await Store.upsert("qa", "defect", uid(), defect);
     ev.target.reset(); $("#photoPreview").innerHTML = "";
-    view = "home"; await loadDefects(); window.scrollTo({top:0,behavior:"smooth"});
+    view = "home"; await loadDefects(); qaSlowScrollTo(0);
   }catch(e){ $("#formError").textContent = "הפתיחה נכשלה: " + e.message; }
 }
 
@@ -1039,10 +1064,10 @@ $$("#previewTabs button").forEach(b=> b.onclick=()=>{
   view = "home"; expandedId = null; render();
 });
 $("#exitPreviewBtn").onclick = ()=>{ preview=null; view="home"; render(); };
-const openNew = ()=>{ if(!canAct()) return; view="new"; formStep="area"; render(); window.scrollTo({top:0,behavior:"smooth"}); };
+const openNew = ()=>{ if(!canAct()) return; view="new"; formStep="area"; render(); qaSlowScrollTo(0); };
 $("#openNewBtn").onclick = openNew;
 $("#bottomNewBtn").onclick = openNew;
-const goHome = ()=>{ view="home"; expandedId=null; render(); window.scrollTo({top:0,behavior:"smooth"}); };
+const goHome = ()=>{ view="home"; expandedId=null; render(); qaSlowScrollTo(0); };
 $("#cancelNewBtn").onclick = goHome;
 $("#cancelNewBtn2").onclick = goHome;
 $("#homeBtn").onclick = goHome;
