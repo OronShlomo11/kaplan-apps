@@ -60,7 +60,7 @@ const ELEMENTS = {
   grounding:{he:"הארקות", en:"Grounding", sections:[]}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
-const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],headwall:["הד וואל","Headwall"],other:["אחר","Other"]};
+const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],other:["אחר","Other"]};
 const SOURCES = {plan:["תוכנית","Plan / Drawings"], ssr:["SSR פיקוח עליון","SSR (Supervision)"], other:["אחר","Other"], no_plan:["אחר","Other"], supervision:["SSR פיקוח עליון","SSR (Supervision)"]};
 const SOURCE_OPTIONS=["plan","ssr","other"];
 // Free-text location terms are typed in Hebrew (e.g. יריעות איטום), so the
