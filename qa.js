@@ -108,7 +108,7 @@ const SOURCE_OPTIONS=["plan","ssr","other"];
 // Longest phrases first, so יריעות איטום wins over יריעות and איטום.
 const SITE_TERMS_EN = [
   ["יריעות איטום","Waterproofing membrane"],["יריעת איטום","Waterproofing membrane"],
-  ["הד וואל","Headwall"],["הדוול","Headwall"],["headwall","Headwall"],["head wall","Headwall"],
+  ["הד וואל","Headwall"],["הדוול","Headwall"],["הד-וול","Headwall"],["הד וול","Headwall"],["headwall","Headwall"],["head wall","Headwall"],
   ["קירות תמך","Retaining walls"],["קיר תמך","Retaining wall"],
   ["קירות צד","Side walls"],["קיר צד","Side wall"],
   ["קירות פנים","Inner walls"],["קיר פנים","Inner wall"],
@@ -116,7 +116,8 @@ const SITE_TERMS_EN = [
   ["חדר מדרגות","Stair room"],["מהלך מדרגות","Stair flight"],["חדר פיצוץ","Blast room"],
   ["חדר טכני","Technical room"],["אזור טכני","Technical area"],["אזור ציבורי","Public area"],
   ["רצפת בסיס","Base Slab"],["תקרה עליונה","Top slab"],["בטון רזה","Lean concrete"],
-  ["עצר מים","Water stop"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
+  ["עצר מים","Waterstop"],["sikaswell","SikaSwell waterstop profile"],["סיקה סוול","SikaSwell waterstop profile"],
+  ["שוחות","Manholes"],["שוחה","Manhole"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
   ["תעלת ניקוז","Drainage channel"],["מעלית משא","Freight elevator"],
   ["טראק פלור","Track floor"],["טראקבד","Trackbed"],
   ["יריעות","Membrane"],["יריעה","Membrane"],["איטום","Waterproofing"],
@@ -152,6 +153,8 @@ const SITE_TERMS_EN = [
   ["ברזל עליון","Top rebar"],["ברזל תחתון","Bottom rebar"],["קיר מדרגות","Stair wall"],["מהלכי מדרגות","Stair flights"],
   ["פודסט","Landing"],["מעקה","Handrail"],["בלוקים","Blocks"],["טיח","Plaster"],["ריצוף","Tiling"],
   ["איטום קירות","Wall waterproofing"],["איטום רצפה","Floor waterproofing"],["חומר איטום","Waterproofing material"],
+  ["הד-וול צפוני","North headwall"],["הד וואל צפוני","North headwall"],["הד-וול דרומי","South headwall"],["הד וואל דרומי","South headwall"],
+  ["לא מעוגן","not anchored"],["מעוגן","anchored"],["לא מחובר","not connected"],["מחובר","connected"],["של","of"],
 ].sort((a,b)=>b[0].length-a[0].length);
 const HE_PREFIX_EN = {"ו":"and ","ב":"in ","ל":"to ","מ":"from ","ה":"the ","ש":"that "};
 function translateSiteTerms(text){
@@ -188,6 +191,12 @@ function polishEnglish(text){
   let out = translateSiteTerms(String(text||""));
   out = out.replace(/\biron bars?\b/gi,"rebar").replace(/\bsteel bars?\b/gi,"rebar")
     .replace(/\bwaterproofing sheets?\b/gi,"waterproofing membrane")
+    .replace(/\bsheeting\b/gi,"waterproofing membrane")
+    .replace(/\bwater barrier\b/gi,"waterstop").replace(/\bwater stop\b/gi,"waterstop")
+    .replace(/\btrenches\b/gi,"manholes").replace(/\btrench\b/gi,"manhole")
+    .replace(/\breinforcing steel\b/gi,"reinforcement").replace(/\bL-shaped rebars\b/gi,"L-shaped rebar")
+    .replace(/\bnot in good condition\b/gi,"not installed correctly")
+    .replace(/\bSikaSwell\b(?!\s+waterstop)/g,"SikaSwell waterstop profile")
     .replace(/\bheadwall\b/gi,"Headwall").replace(/\bformworks\b/gi,"formwork")
     .replace(/\bgroundings\b/gi,"grounding").replace(/\s+([.,;:])/g,"$1").replace(/\s{2,}/g," ").trim();
   if(out) out = out.charAt(0).toUpperCase()+out.slice(1);
@@ -214,7 +223,8 @@ const SPELL_FIXES = {
   "צינורות":"צינורות","פתחימ":"פתחים","מדרגוט":"מדרגות","חדרר":"חדר","קירר":"קיר","רצפא":"רצפה","תקרא":"תקרה",
   "חסרימ":"חסרים","חסרא":"חסרה","תקינ":"תקין","לאטקין":"לא תקין","בוצא":"בוצע","נדרשש":"נדרש",
   "תוכניט":"תוכנית","תכניט":"תוכנית","פיקוחח":"פיקוח","ליקויי":"ליקוי","ליקוים":"ליקויים","תיאורר":"תיאור",
-  "הדוול":"הד וואל","הד-וואל":"הד וואל","יריעוט":"יריעות","יריעותת":"יריעות","סטרטימ":"סטרטים","פיגומימ":"פיגומים"
+  "הדוול":"הד וואל","הד-וואל":"הד וואל","הד-וול":"הד וואל","יריעוט":"יריעות","יריעותת":"יריעות","סטרטימ":"סטרטים","פיגומימ":"פיגומים",
+  "בותע":"בוצע","אצפה":"רצפה","הפחייה":"חפיפה","ברזלים":"מוטות ברזל","שוחותת":"שוחות"
 };
 function spellSuggestions(text){
   const words = String(text||"").split(/[\s,.;:!?()\[\]{}"'״׳\/-]+/).filter(Boolean);
@@ -1027,8 +1037,10 @@ function closeExportChooser(){
 function runExport(lang){
   const format = pendingExportFormat;
   closeExportChooser();
-  if(format === "pdf") exportPdf(lang);
-  else if(format === "excel") exportCsv(lang);
+  const done = format === "pdf" ? exportPdf(lang)
+    : format === "excel" ? exportCsv(lang) : null;
+  done?.catch(e=>{ const err=$("#listError");
+    if(err) err.textContent = (lang==="en" ? "Export failed: " : "הייצוא נכשל: ") + e.message; });
 }
 
 async function exportThumbs(photos, thumbs){
@@ -1086,14 +1098,14 @@ async function exportCsv(lang){
   for(const d of exportDefects){
     const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
       categoryLabel(d.category)[i],
-      isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description,
+      isEn ? polishEnglish(d.descriptionEn || d.description) : d.description,
       ...Array(maxOpenPhotos).fill(""),
       ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail):""),
       d.opener, d.openedAt, statusLabel(d, isEn),
       isEn ? (d.repair?.description||"") : (d.repair?.descriptionHe || d.repair?.description || ""),
       ...Array(maxRepairPhotos).fill(""),
       d.repair?.submittedBy||"", d.repair?.submittedAt||"",
-      isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
+      isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
       ...Array(maxClosurePhotos).fill(""),
       d.closure?.closedBy||"", d.closure?.closedAt||""]);
     r.height = 108; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
@@ -1152,12 +1164,20 @@ $("#exportBtn").onclick = ()=>chooseExport("excel");
 async function exportPdf(lang){
   const isEn = lang === "en", i = isEn ? 1 : 0;
   const title = isEn ? "Quality Control" : "בקרת איכות";
+  // Open the print window synchronously, inside the tap: iOS Safari
+  // blocks window.open after an await (thumbnails), which made the
+  // PDF button silently do nothing.
+  const w = window.open("", "_blank");
+  if(w){
+    w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title></head><body style="font-family:Arial,sans-serif;padding:24px">${isEn?"Preparing PDF…":"מכין PDF…"}</body></html>`);
+    w.document.close();
+  }
   const heads = isEn
     ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Contractor Repair","Repair Photo","Closure","Closure Photo"]
     : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","תיקון קבלן","תמונת תיקון","סגירה","תמונת סגירה"];
   const rows = (await Promise.all(scopedDefects().map(async d=>{
-    const desc = isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
-    const closeDesc = isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
+    const desc = isEn ? polishEnglish(d.descriptionEn || d.description) : d.description;
+    const closeDesc = isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
     const status = statusLabel(d, isEn);
     const repair = d.repair ? `${esc(isEn ? d.repair.description : (d.repair.descriptionHe || d.repair.description))}<br><small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small>` : "";
     const rPhotos = (await exportThumbs(repairPhotosOf(d), repairThumbsOf(d))).map(src=>`<img src="${src}" style="width:90px">`).join(" ");
@@ -1169,10 +1189,23 @@ async function exportPdf(lang){
     const photo = (await exportThumbs(photosOf(d), thumbsOf(d)))[0], cPhoto = (await exportThumbs(closurePhotosOf(d), closureThumbsOf(d)))[0];
     return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc(categoryLabel(d.category)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
   }))).join("");
-  const w=window.open("","_blank");
-  if(!w) return;
-  w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}</style></head><body><h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer><script>window.onload=()=>window.print()<\/script></body></html>`);
-  w.document.close();
+  const html = `<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}img{max-width:90px}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}</style></head><body><h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer></body></html>`;
+  if(w && !w.closed){
+    w.document.open(); w.document.write(html); w.document.close();
+    w.focus(); setTimeout(()=>{ try{ w.print(); }catch{} }, 350);
+  }else{
+    // Popup blocked (e.g. inside an embedded frame): download the same
+    // printable report as a file instead of failing silently.
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+    a.download=isEn ? "quality-control-report.html" : "bikoret-eichut-report.html";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    const err=$("#listError");
+    if(err) err.textContent = isEn
+      ? "The print window was blocked, so the report was downloaded as a file. Open it and print / save as PDF."
+      : "חלון ההדפסה נחסם, אז הדוח ירד כקובץ. פתחו אותו והדפיסו / שמרו כ־PDF.";
+  }
 }
 $("#exportPdfBtn").onclick = ()=>chooseExport("pdf");
 $("#exportLangHe").onclick = ()=>runExport("he");
