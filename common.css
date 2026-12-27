@@ -798,3 +798,16 @@ body.qa-page,body.diary-page,
 body.qa-page button,body.qa-page a,body.qa-page label,body.qa-page [role="button"],
 body.diary-page button,body.diary-page a,body.diary-page label,body.diary-page [role="button"]{
   touch-action:pan-y pinch-zoom}
+
+/* Swipe-back fade (QA + diary, WhatsApp-style): while dragging, JS
+   moves the shell with the finger and fades it (transform/opacity
+   inline, no transition); on release .swipe-settling animates the
+   fade-out / spring-back / fade-in. */
+body.qa-page,body.diary-page{overflow-x:hidden}
+.qa-shell.swipe-dragging,.diary-shell.swipe-dragging,.diary-bottom-bar.swipe-dragging{
+  transition:none!important;will-change:transform,opacity}
+.qa-shell.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{
+  transition:transform .24s cubic-bezier(.22,.9,.3,1),opacity .24s ease!important;
+  will-change:transform,opacity}
+@media(prefers-reduced-motion:reduce){
+  .qa-shell.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{transition:none!important}}

@@ -1382,16 +1382,76 @@ function diaryGoBack(){
 document.getElementById("diaryBackBtn")?.addEventListener("click",()=>{
   if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
 });
-// Strong horizontal drag = back one step, same as the arrow and as QA:
-// a hard right-to-left drag like in WhatsApp, or left-to-right.
+// Easy horizontal drag = back one step, same as the arrow and as QA:
+// a short right-to-left drag like in WhatsApp, or left-to-right.
 // Home and login are already the first screen — the drag does nothing there.
 let diarySwipe = null;
+// WhatsApp-style drag: the screen follows the finger and fades out
+// (translate + opacity + slight shrink) while dragging; releasing
+// past ~38px completes the back step with a fade-out / fade-in,
+// releasing short springs the screen back into place.
+const diaryReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const diarySwipeEls = ()=>[document.querySelector(".diary-shell"), document.getElementById("bottomBar")].filter(Boolean);
+function diaryCanSwipeBack(){
+  return !!session && (diaryView !== "home"
+    || !$("#equipmentModal").hidden || !$("#entryModal").hidden
+    || !!document.getElementById("helpOverlay"));
+}
+function diarySwipeVisual(dx){
+  if(diaryReducedMotion.matches) return;
+  const p = Math.min(Math.abs(dx) / 170, 1); // fade progress
+  diarySwipeEls().forEach(el=>{
+    el.classList.add("swipe-dragging");
+    el.style.transform = `translateX(${dx}px) scale(${1 - p * 0.035})`;
+    el.style.opacity = String(1 - p * 0.55);
+  });
+}
+function diarySwipeReset(animate){
+  diarySwipeEls().forEach(el=>{
+    el.classList.remove("swipe-dragging");
+    if(animate && !diaryReducedMotion.matches){
+      el.classList.add("swipe-settling");
+      void el.offsetWidth; // let the transition apply before clearing
+    }
+    el.style.transform = ""; el.style.opacity = "";
+    setTimeout(()=>el.classList.remove("swipe-settling"), 280);
+  });
+}
+function diarySwipeFinish(dx){
+  const dir = dx < 0 ? -1 : 1;
+  // No fade-out before a confirm dialog or over an open sheet —
+  // spring back first, then let diaryGoBack decide.
+  const instant = diaryReducedMotion.matches
+    || (diaryView === "form" && !!editingDiaryId)
+    || !$("#equipmentModal").hidden || !$("#entryModal").hidden
+    || !!document.getElementById("helpOverlay");
+  const done = ()=>{
+    diarySwipeReset(false);
+    if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
+    if(!instant){ // new screen fades / slides in from the other side
+      diarySwipeEls().forEach(el=>{
+        el.style.transform = `translateX(${-dir * 26}px)`;
+        el.style.opacity = ".35";
+      });
+      requestAnimationFrame(()=>requestAnimationFrame(()=>diarySwipeReset(true)));
+    }
+  };
+  if(instant){ diarySwipeReset(true); done(); return; }
+  diarySwipeEls().forEach(el=>{
+    el.classList.remove("swipe-dragging");
+    el.classList.add("swipe-settling");
+    void el.offsetWidth;
+    el.style.transform = `translateX(${dir * Math.min(window.innerWidth * 0.55, 320)}px) scale(.96)`;
+    el.style.opacity = "0";
+  });
+  setTimeout(done, 190);
+}
 document.addEventListener("touchstart", e=>{
   if(e.touches.length !== 1){ diarySwipe = null; return; }
   const t = e.touches[0], target = e.target;
   // Never hijack typing, the draggable help button, modal sheets, or
   // anything that scrolls sideways on its own.
-  if(!target.closest || target.closest("input,textarea,select,[contenteditable],#helpFab,.help-sheet,.diary-modal-sheet")){
+  if(!diaryCanSwipeBack() || !target.closest || target.closest("input,textarea,select,[contenteditable],#helpFab,.help-sheet,.diary-modal-sheet")){
     diarySwipe = null; return;
   }
   for(let el = target; el && el !== document.body; el = el.parentElement){
@@ -1399,24 +1459,34 @@ document.addEventListener("touchstart", e=>{
       diarySwipe = null; return;
     }
   }
-  diarySwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now()};
+  diarySwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now(), locked:false};
 }, {passive:true});
+document.addEventListener("touchmove", e=>{
+  if(!diarySwipe || e.touches.length !== 1) return;
+  const t = [...e.touches].find(c=>c.identifier === diarySwipe.id);
+  if(!t) return;
+  const dx = t.clientX - diarySwipe.x, dy = t.clientY - diarySwipe.y;
+  if(!diarySwipe.locked){
+    // Vertical scroll wins — hand the gesture back to the browser.
+    if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){ diarySwipe = null; return; }
+    if(Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    diarySwipe.locked = true;
+  }
+  e.preventDefault();
+  diarySwipeVisual(dx);
+}, {passive:false});
 document.addEventListener("touchend", e=>{
   if(!diarySwipe) return;
   const start = diarySwipe; diarySwipe = null;
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
-  if(!t) return;
+  if(!t){ diarySwipeReset(true); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
-  // A clear strong drag either way: at least 70px sideways, mostly
-  // horizontal, finished quickly — vertical scrolling never triggers it.
-  const isSwipeBack = Math.abs(dx) >= 70 && Math.abs(dy) <= 70
-    && Math.abs(dx) >= Math.abs(dy) * 1.6 && Date.now() - start.at <= 1200;
-  if(isSwipeBack){
-    e.preventDefault(); // swallow the click that follows the drag
-    if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
-  }
+  const isSwipeBack = Math.abs(dx) >= 38 && Math.abs(dy) <= 55
+    && Math.abs(dx) >= Math.abs(dy) * 1.35 && Date.now() - start.at <= 1800;
+  if(isSwipeBack){ e.preventDefault(); diarySwipeFinish(dx); }
+  else if(start.locked){ e.preventDefault(); diarySwipeReset(true); } // spring back, swallow click
 }, {passive:false});
-document.addEventListener("touchcancel", ()=>{ diarySwipe = null; }, {passive:true});
+document.addEventListener("touchcancel", ()=>{ diarySwipe = null; diarySwipeReset(true); }, {passive:true});
 document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
   if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
   resetToHome();

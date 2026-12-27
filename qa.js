@@ -1074,8 +1074,8 @@ $("#cancelNewBtn").onclick = goHome;
 $("#cancelNewBtn2").onclick = goHome;
 $("#qaBackBtn").onclick = ()=>{ if(qaGoBack() && navigator.vibrate) navigator.vibrate(15); };
 
-// Strong horizontal drag = back to the previous screen (QA v239,
-// both directions since v241 — a hard right-to-left drag like in
+// Easy horizontal drag = back to the previous screen (QA v239,
+// both directions since v241 — a short right-to-left drag like in
 // WhatsApp, or left-to-right): open modal closes, editing returns
 // to the defect, an open defect collapses to the list, list /
 // new-defect form return home. Home and login are already the
@@ -1094,12 +1094,60 @@ function qaGoBack(){
   return false;
 }
 let qaSwipe = null;
+// WhatsApp-style drag: the screen follows the finger and fades out
+// (translate + opacity + slight shrink) while dragging; releasing
+// past ~38px completes the back step with a fade-out / fade-in,
+// releasing short springs the screen back into place.
+const qaShell = document.querySelector(".qa-shell");
+const qaReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function qaCanSwipeBack(){
+  return !!session && (view === "list" || view === "new"
+    || !$("#exportLangOverlay").hidden || !!document.getElementById("helpOverlay"));
+}
+function qaSwipeVisual(dx){
+  if(!qaShell || qaReducedMotion.matches) return;
+  const p = Math.min(Math.abs(dx) / 170, 1); // fade progress
+  qaShell.classList.add("swipe-dragging");
+  qaShell.style.transform = `translateX(${dx}px) scale(${1 - p * 0.035})`;
+  qaShell.style.opacity = String(1 - p * 0.55);
+}
+function qaSwipeReset(animate){
+  if(!qaShell) return;
+  qaShell.classList.remove("swipe-dragging");
+  if(animate && !qaReducedMotion.matches){
+    qaShell.classList.add("swipe-settling");
+    void qaShell.offsetWidth; // let the transition apply before clearing
+  }
+  qaShell.style.transform = ""; qaShell.style.opacity = "";
+  setTimeout(()=>qaShell.classList.remove("swipe-settling"), 280);
+}
+function qaSwipeFinish(dx){
+  const dir = dx < 0 ? -1 : 1;
+  const instant = !qaShell || qaReducedMotion.matches
+    || !$("#exportLangOverlay").hidden || !!document.getElementById("helpOverlay");
+  const done = ()=>{
+    qaSwipeReset(false);
+    if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
+    if(!instant){ // new screen fades / slides in from the other side
+      qaShell.style.transform = `translateX(${-dir * 26}px)`;
+      qaShell.style.opacity = ".35";
+      requestAnimationFrame(()=>requestAnimationFrame(()=>qaSwipeReset(true)));
+    }
+  };
+  if(instant){ done(); return; }
+  qaShell.classList.remove("swipe-dragging");
+  qaShell.classList.add("swipe-settling");
+  void qaShell.offsetWidth;
+  qaShell.style.transform = `translateX(${dir * Math.min(window.innerWidth * 0.55, 320)}px) scale(.96)`;
+  qaShell.style.opacity = "0";
+  setTimeout(done, 190);
+}
 document.addEventListener("touchstart", e=>{
   if(e.touches.length !== 1){ qaSwipe = null; return; }
   const t = e.touches[0], target = e.target;
   // Never hijack typing, the draggable help button, modal sheets, or
   // anything that scrolls sideways on its own.
-  if(!target.closest || target.closest("input,textarea,select,[contenteditable],#helpFab,.help-sheet,.diary-modal-sheet")){
+  if(!qaCanSwipeBack() || !target.closest || target.closest("input,textarea,select,[contenteditable],#helpFab,.help-sheet,.diary-modal-sheet")){
     qaSwipe = null; return;
   }
   for(let el = target; el && el !== document.body; el = el.parentElement){
@@ -1107,24 +1155,34 @@ document.addEventListener("touchstart", e=>{
       qaSwipe = null; return;
     }
   }
-  qaSwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now()};
+  qaSwipe = {id:t.identifier, x:t.clientX, y:t.clientY, at:Date.now(), locked:false};
 }, {passive:true});
+document.addEventListener("touchmove", e=>{
+  if(!qaSwipe || e.touches.length !== 1) return;
+  const t = [...e.touches].find(c=>c.identifier === qaSwipe.id);
+  if(!t) return;
+  const dx = t.clientX - qaSwipe.x, dy = t.clientY - qaSwipe.y;
+  if(!qaSwipe.locked){
+    // Vertical scroll wins — hand the gesture back to the browser.
+    if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){ qaSwipe = null; return; }
+    if(Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    qaSwipe.locked = true;
+  }
+  e.preventDefault();
+  qaSwipeVisual(dx);
+}, {passive:false});
 document.addEventListener("touchend", e=>{
   if(!qaSwipe) return;
   const start = qaSwipe; qaSwipe = null;
   const t = [...e.changedTouches].find(c=>c.identifier === start.id);
-  if(!t) return;
+  if(!t){ qaSwipeReset(true); return; }
   const dx = t.clientX - start.x, dy = t.clientY - start.y;
-  // A clear strong drag either way: at least 70px sideways, mostly
-  // horizontal, finished quickly — vertical scrolling never triggers it.
-  const isSwipeBack = Math.abs(dx) >= 70 && Math.abs(dy) <= 70
-    && Math.abs(dx) >= Math.abs(dy) * 1.6 && Date.now() - start.at <= 1200;
-  if(isSwipeBack){
-    e.preventDefault(); // swallow the click that follows the swipe
-    if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
-  }
+  const isSwipeBack = Math.abs(dx) >= 38 && Math.abs(dy) <= 55
+    && Math.abs(dx) >= Math.abs(dy) * 1.35 && Date.now() - start.at <= 1800;
+  if(isSwipeBack){ e.preventDefault(); qaSwipeFinish(dx); }
+  else if(start.locked){ e.preventDefault(); qaSwipeReset(true); } // spring back, swallow click
 }, {passive:false});
-document.addEventListener("touchcancel", ()=>{ qaSwipe = null; }, {passive:true});
+document.addEventListener("touchcancel", ()=>{ qaSwipe = null; qaSwipeReset(true); }, {passive:true});
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
 attachAllSpellHelp();
 syncBanner($("#sync"));
