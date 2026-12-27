@@ -24,7 +24,7 @@ const STATION_ELEMENTS = {
   concourse:{he:"קונקורס", en:"Concourse", sections:["1","2","3","4","5","6","7"], sectionHe:"מקטע", sectionEn:"Section"},
   top_of_box:{he:"Top of Box", en:"Top of Box", sections:[]},
   sidewall:{he:"קירות צד", en:"Side Walls", sections:["1","2","3","4","5","6","7","8","9","10","11","12"], sectionHe:"קיר", sectionEn:"Wall"},
-  columns:{he:"עמודים", en:"Columns", sections:[]},
+  columns:{he:"עמודים", en:"Columns", sections:[], manualSection:true, sectionHe:"מספר עמוד", sectionEn:"Column No."},
   blast_room:{he:"חדר פיצוץ", en:"Blast Room", sections:[]},
   north_stair:{he:"חדר מדרגות צפוני", en:"North Stair Room", sections:[]},
   south_stair:{he:"חדר מדרגות דרומי", en:"South Stair Room", sections:[], }
@@ -78,7 +78,22 @@ const SITE_TERMS_EN = [
   ["צפוניים","North"],["צפוניות","North"],["צפונית","North"],["צפוני","North"],["צפון","North"],
   ["דרומיים","South"],["דרומיות","South"],["דרומית","South"],["דרומי","South"],["דרום","South"],
   ["מערביים","West"],["מערביות","West"],["מערבית","West"],["מערבי","West"],["מערב","West"],
-  ["מזרחיים","East"],["מזרחיות","East"],["מזרחית","East"],["מזרחי","East"],["מזרח","East"]
+  ["מזרחיים","East"],["מזרחיות","East"],["מזרחית","East"],["מזרחי","East"],["מזרח","East"],
+  ["ברזל חיזוק","Reinforcement"],["מוטות ברזל","Rebar"],["מוט ברזל","Rebar"],["רשת ברזל","Reinforcement mesh"],
+  ["חפיפת ברזל","Rebar overlap"],["חפיפה","Overlap"],["עיגון","Anchorage"],["ווים","Hooks"],["קרסים","Hooks"],
+  ["קלמרות","Shear links"],["חישוקים","Stirrups"],["מרווחים","Spacers"],["כיסוי בטון","Concrete cover"],
+  ["גובה סטטי","Effective depth"],["מפלס יציקה","Casting level"],["סדקים","Cracks"],["סדק","Crack"],
+  ["חלות","Honeycombing"],["קיני חצץ","Honeycombing"],["גמר בטון","Concrete finish"],["משטח חלק","Smooth surface"],
+  ["יריעת ניקוז","Drainage membrane"],["חיבור הארקה","Grounding connection"],["כבל הארקה","Grounding cable"],
+  ["מוט הארקה","Grounding rod"],["ריתוך הארקה","Grounding weld"],["הארקת יסוד","Foundation grounding"],
+  ["צנרת חשמל","Electrical conduits"],["תעלת כבלים","Cable tray"],["קופסת חיבורים","Junction box"],
+  ["פתח זמני","Temporary opening"],["חיזוק פתחים","Opening reinforcement"],["שופ דרוינג","Shop drawing"],
+  ["תוכנית יציקה","Casting Plan"],["פיקוח עליון","Supervision inspection"],["בקרת איכות","Quality Control"],
+  ["אשפרת בטון","Concrete curing"],["בד אשפרה","Curing blanket"],["פירוק תבניות","Formwork dismantling"],
+  ["תבנית קיר","Wall formwork"],["ספסל ברזל","Rebar bench"],["שכבה העליונה","Top layer"],["שכבה התחתונה","Bottom layer"],["שכבה עליונה","Top layer"],["שכבה תחתונה","Bottom layer"],
+  ["ברזל עליון","Top rebar"],["ברזל תחתון","Bottom rebar"],["קיר מדרגות","Stair wall"],["מהלכי מדרגות","Stair flights"],
+  ["פודסט","Landing"],["מעקה","Handrail"],["בלוקים","Blocks"],["טיח","Plaster"],["ריצוף","Tiling"],
+  ["איטום קירות","Wall waterproofing"],["איטום רצפה","Floor waterproofing"],["חומר איטום","Waterproofing material"],
 ].sort((a,b)=>b[0].length-a[0].length);
 const HE_PREFIX_EN = {"ו":"and ","ב":"in ","ל":"to ","מ":"from ","ה":"the ","ש":"that "};
 function translateSiteTerms(text){
@@ -95,6 +110,82 @@ function translateSiteTerms(text){
     });
   }
   return out;
+}
+
+
+// --- Better Hebrew -> English: phrase templates first, API second, site-term fixes last ---
+const PHRASE_EN = [
+  [/חסרים?\s+/g,"Missing "],[/חסרה\s+/g,"Missing "],[/לא בוצע/g,"was not executed"],[/לא בוצעה/g,"was not executed"],
+  [/לא תקין/g,"is not in good condition"],[/לא תקינה/g,"is not in good condition"],[/נדרש לתקן/g,"must be repaired"],
+  [/יש לתקן/g,"must be repaired"],[/נדרש/g,"is required"],[/לפי התוכנית/g,"according to the drawings"],
+  [/לפי תוכנית/g,"according to the drawings"],[/לפי הנחיות המתכנן/g,"according to the designer's instructions"],
+  [/לפחות/g,"at least"],[/במקום/g,"instead of"],[/סביב/g,"around"],[/מתחת ל/g,"below "],[/מעל/g,"above"],
+  [/בצד הצפוני/g,"on the north side"],[/בצד הדרומי/g,"on the south side"],[/בצד המערבי/g,"on the west side"],[/בצד המזרחי/g,"on the east side"],
+  [/נבדק באתר/g,"checked on site"],[/התיקון תקין/g,"the repair is in good condition"],[/עדיין חסר/g,"still missing"],
+  [/לא מחובר/g,"is not connected"],[/לא מחוברת/g,"is not connected"],[/אין חיבור/g,"No connection"],
+  [/לא הותקן/g,"was not installed"],[/לא הותקנה/g,"was not installed"],[/יש להוסיף/g,"must be added"],
+  [/ס״מ/g,"cm"],[/ס"מ/g,"cm"],[/מ״מ/g,"mm"],[/מ"מ/g,"mm"],[/מ״ר/g,"m²"],[/קוב/g,"m³"]
+];
+function polishEnglish(text){
+  let out = translateSiteTerms(String(text||""));
+  out = out.replace(/\biron bars?\b/gi,"rebar").replace(/\bsteel bars?\b/gi,"rebar")
+    .replace(/\bwaterproofing sheets?\b/gi,"waterproofing membrane")
+    .replace(/\bheadwall\b/gi,"Head Wall").replace(/\bformworks\b/gi,"formwork")
+    .replace(/\bgroundings\b/gi,"grounding").replace(/\s+([.,;:])/g,"$1").replace(/\s{2,}/g," ").trim();
+  if(out) out = out.charAt(0).toUpperCase()+out.slice(1);
+  return out;
+}
+async function translateDescriptionHeToEn(text){
+  const src = String(text||"").trim();
+  if(!src || !/[\u0590-\u05FF]/.test(src)) return polishEnglish(src);
+  // Try phrase templates + glossary; if fully English, no API needed.
+  let local = src;
+  for(const [re,enPhrase] of PHRASE_EN) local = local.replace(re,enPhrase);
+  local = polishEnglish(local);
+  if(!/[\u0590-\u05FF]/.test(local)) return local;
+  const api = await translateHeToEn(src); // existing service in common.js
+  return polishEnglish(api && api!==src ? api : local);
+}
+
+// --- Autocorrect suggestions: never change text silently, user taps a suggestion ---
+const SPELL_FIXES = {
+  "ברזלל":"ברזל","ברזלם":"ברזל","איטומ":"איטום","איתום":"איטום","הארקוט":"הארקות","הרקות":"הארקות",
+  "הארקהה":"הארקה","בטונ":"בטון","תבנייות":"תבניות","תבניותת":"תבניות","קונקורסס":"קונקורס","מקטא":"מקטע",
+  "מקטעיםם":"מקטעים","כניסא":"כניסה","לסקופ":"לסקוב","קפלנ":"קפלן","טוסקניני":"טוסקניני","עמודימ":"עמודים",
+  "חפיפא":"חפיפה","כיסויי":"כיסוי","סדקימ":"סדקים","יציקא":"יציקה","אשפרהה":"אשפרה","צנרט":"צנרת",
+  "צינורות":"צינורות","פתחימ":"פתחים","מדרגוט":"מדרגות","חדרר":"חדר","קירר":"קיר","רצפא":"רצפה","תקרא":"תקרה",
+  "חסרימ":"חסרים","חסרא":"חסרה","תקינ":"תקין","לאטקין":"לא תקין","בוצא":"בוצע","נדרשש":"נדרש",
+  "תוכניט":"תוכנית","תכניט":"תוכנית","פיקוחח":"פיקוח","ליקויי":"ליקוי","ליקוים":"ליקויים","תיאורר":"תיאור",
+  "הדוול":"הד וואל","הד-וואל":"הד וואל","יריעוט":"יריעות","יריעותת":"יריעות","סטרטימ":"סטרטים","פיגומימ":"פיגומים"
+};
+function spellSuggestions(text){
+  const words = String(text||"").split(/[\s,.;:!?()\[\]{}"'״׳\/-]+/).filter(Boolean);
+  const out = [];
+  for(const w of words){ const bare = /^[ובלמהש]/.test(w) && SPELL_FIXES[w.slice(1)] ? w.slice(1) : w;
+    const fix = SPELL_FIXES[bare]; if(fix && fix!==bare && !out.some(x=>x.from===bare)) out.push({from:bare,to:fix}); }
+  return out.slice(0,6);
+}
+function attachSpellHelp(textarea){
+  if(!textarea || textarea.dataset.spellHelp) return;
+  textarea.dataset.spellHelp = "1";
+  textarea.setAttribute("spellcheck","true"); textarea.setAttribute("lang","he");
+  textarea.setAttribute("autocorrect","on"); textarea.setAttribute("autocapitalize","sentences");
+  const box = document.createElement("div");
+  box.className = "qa-spell-help"; box.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin:6px 0";
+  textarea.after(box);
+  const update = ()=>{
+    const sug = spellSuggestions(textarea.value);
+    box.innerHTML = sug.length ? `<span class="muted small">הצעות תיקון:</span>` + sug.map(x=>
+      `<button type="button" class="secondary" data-from="${esc(x.from)}" data-to="${esc(x.to)}" style="padding:4px 10px;border-radius:999px">${esc(x.from)} ← ${esc(x.to)}</button>`).join("") : "";
+    box.querySelectorAll("button").forEach(b=> b.onclick = ()=>{
+      textarea.value = textarea.value.split(b.dataset.from).join(b.dataset.to);
+      textarea.dispatchEvent(new Event("input",{bubbles:true})); update(); textarea.focus();
+    });
+  };
+  textarea.addEventListener("input", update); update();
+}
+function attachAllSpellHelp(root=document){
+  root.querySelectorAll("#description,.editDesc,.closeDesc,.returnNote").forEach(attachSpellHelp);
 }
 
 let session = getSession("qa");
@@ -138,14 +229,15 @@ function isMainName(name){ return ["אורון","Oron","oron","Oran","Oren","א�
 
 async function login(){
   const name = $("#loginName").value.trim();
-  const hash = await sha256($("#loginCode").value.trim());
-  let r = null;
-  if(hash === QA_CODES.main && isMainName(name)) r = "main";
-  else if(hash === QA_CODES.qa && name && !isMainName(name)) r = "qa";
-  else if(hash === QA_CODES.elco && name && !isMainName(name)) r = "elco";
-  else if(hash === QA_CODES.contractor && name) r = "contractor";
-  if(!r){ $("#loginError").textContent = "שם או קוד שגויים / Wrong name or code."; return; }
-  session = {name: r==="main" && ["אורן","Oran","Oren"].includes(name) ? "אורון" : name, role: r};
+  const code = $("#loginCode").value.trim();
+  const hash = await sha256(code);
+  let role = null;
+  if(hash === QA_CODES.main && isMainName(name)) role = "main";
+  else if(hash === QA_CODES.qa && name && !isMainName(name)) role = "qa";
+  else if(hash === QA_CODES.elco && name && !isMainName(name)) role = "elco";
+  else if(hash === QA_CODES.contractor && name && !isMainName(name)) role = "contractor";
+  if(!role){ $("#loginError").textContent = "שם או קוד שגויים."; return; }
+  session = {name: role === "main" && ["אורן","Oran","Oren"].includes(name) ? "אורון" : name, role};
   setSession("qa", session); preview = null; view = "home";
   await showApp();
 }
@@ -170,7 +262,7 @@ function locationLabel(d, lang){
     const el = STATION_ELEMENTS[L.element];
     if(!el) return detail ? `${area} · ${detail}` : area;
     const base = [el.he, el.en][i];
-    const withSec = L.section && el.sections.length
+    const withSec = L.section && (el.sections.length || el.manualSection)
       ? (i ? `${base} ${el.sectionEn} ${L.section}` : `${base} ${el.sectionHe} ${L.section}`) : base;
     return detail ? `${area} · ${withSec} · ${detail}` : `${area} · ${withSec}`;
   }
@@ -299,7 +391,18 @@ function renderNavigator(){
     $$("#navMore [data-el]").forEach(b=> b.onclick = ()=>{
       navElement = navElement===b.dataset.el ? null : b.dataset.el; navSection=null; render(); });
     const el = STATION_ELEMENTS[navElement];
-    if(el && el.sections.length){
+    if(el && el.manualSection){
+      const cols = [...new Set(scopedDefects().map(d=>locOf(d)).filter(L=>L.area==="station"&&L.element===navElement&&L.section).map(L=>L.section))]
+        .sort((a,b)=>String(a).localeCompare(String(b), undefined, {numeric:true}));
+      grid.className = "qa-number-grid cols-6";
+      grid.innerHTML = cols.map(sec=>{
+        const m = markFor(d=>{const L=locOf(d); return L.area==="station"&&L.element===navElement&&L.section===sec;});
+        return `<button type="button" data-sec="${esc(sec)}" class="${navSection===sec?"active":""}">
+          <span class="qa-num-big">${esc(sec)}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
+      }).join("");
+      $$("#navGrid [data-sec]").forEach(b=> b.onclick = ()=>{
+        navSection = navSection===b.dataset.sec ? null : b.dataset.sec; render(); });
+    } else if(el && el.sections.length){
       grid.className = "qa-number-grid " + (navElement==="concourse" ? "cols-7" : "cols-6");
       grid.innerHTML = el.sections.map(sec=>{
         const m = markFor(d=>{const L=locOf(d); return L.area==="station"&&L.element===navElement&&L.section===sec;});
@@ -410,7 +513,7 @@ function renderList(){
         ${(d.status==="open" || d.status==="awaiting") && canClose(d) ? `
           <form class="closeForm" data-id="${d.id}">
             <label>${d.status==="awaiting" ? "אישור וסגירה — תיאור סגירה *" : "תיאור הסגירה — מה תוקן? *"}</label>
-            <textarea class="closeDesc" required placeholder="לדוגמה: נבדק באתר, התיקון תקין"></textarea>
+            <textarea class="closeDesc" spellcheck="true" lang="he" autocorrect="on" required placeholder="לדוגמה: נבדק באתר, התיקון תקין"></textarea>
             <label>${d.status==="awaiting" ? "תמונות סגירה נוספות (לא חובה, תמונת התיקון תישמר)" : "תמונות שמראות שהליקוי תוקן *"}</label>
             <label class="photoPick">צלם או בחר תמונות — אפשר כמה בבת אחת<input class="closePhoto" type="file" accept="image/*" multiple ${d.status==="awaiting"?"":"required"}></label>
             <p class="muted small">נסגר על ידי: ${esc(session.name)} · תאריך סגירה: ${fmtDate(todayISO())} (היום)</p>
@@ -419,14 +522,17 @@ function renderList(){
         ${d.status==="awaiting" && canClose(d) ? `
           <form class="returnForm" data-id="${d.id}" style="margin-top:14px">
             <label>החזרה לתיקון — מה עדיין לא תקין? *</label>
-            <textarea class="returnNote" required placeholder="לדוגמה: עדיין חסר חיזוק בצד הצפוני"></textarea>
+            <textarea class="returnNote" spellcheck="true" lang="he" autocorrect="on" required placeholder="לדוגמה: עדיין חסר חיזוק בצד הצפוני"></textarea>
             <button type="submit" class="secondary" style="width:100%">החזר לתיקון</button>
           </form>` : ""}
         ${canEdit(d) && editingId!==d.id ? `<button type="button" class="secondary" data-edit="${d.id}" style="width:100%;margin-top:14px">✏️ ערוך ליקוי</button>` : ""}
         ${canEdit(d) && editingId===d.id ? `
           <form class="editForm" data-id="${d.id}" style="margin-top:14px">
             <label>תיאור הליקוי *</label>
-            <textarea class="editDesc" required>${esc(editDraft?.description ?? d.description)}</textarea>
+            <textarea class="editDesc" spellcheck="true" lang="he" autocorrect="on" required>${esc(editDraft?.description ?? d.description)}</textarea>
+            <label>תרגום לאנגלית (אפשר לערוך ידנית)</label>
+            <textarea class="editDescEn" dir="ltr" lang="en" spellcheck="true" placeholder="English translation">${esc(editDraft?.descriptionEn ?? d.descriptionEn ?? "")}</textarea>
+            <button type="button" class="secondary editRetranslate" style="width:100%;margin:6px 0">תרגם מחדש לאנגלית</button>
             <label>סוג הליקוי</label>
             <select class="editCategory" ${isElco()?"disabled":""}>
               ${Object.entries(CATEGORIES).filter(([v])=>!isElco() || v==="grounding").map(([v,l])=>`<option value="${v}" ${(editDraft?.category ?? d.category)===v?"selected":""}>${l[0]}</option>`).join("")}
@@ -464,11 +570,16 @@ function renderList(){
   $$("#list .returnForm").forEach(f=> f.addEventListener("submit", ev=>returnDefect(ev, f)));
   $$("#list [data-edit]").forEach(b=> b.onclick = ()=>{ editingId=b.dataset.edit; editDraft=null; render(); });
   $$("#list .editForm").forEach(f=>{
-    const saveDraft = ()=>{ editDraft = {description:$(".editDesc",f).value, category:$(".editCategory",f).value, sourceType:$(".editSource",f).value, sourceDetail:$(".editSourceDetail",f).value}; };
+    const saveDraft = ()=>{ editDraft = {description:$(".editDesc",f).value, descriptionEn:$(".editDescEn",f)?.value||"", category:$(".editCategory",f).value, sourceType:$(".editSource",f).value, sourceDetail:$(".editSourceDetail",f).value}; };
+    const reBtn = $(".editRetranslate",f);
+    if(reBtn) reBtn.onclick = async ()=>{ reBtn.disabled=true; reBtn.textContent="מתרגם…";
+      $(".editDescEn",f).value = await translateDescriptionHeToEn($(".editDesc",f).value.trim());
+      saveDraft(); reBtn.disabled=false; reBtn.textContent="תרגם מחדש לאנגלית"; };
     f.addEventListener("input", saveDraft); f.addEventListener("change", saveDraft);
     $(".editCancel",f).onclick = ()=>{ editingId=null; editDraft=null; render(); };
     f.addEventListener("submit", ev=>editDefect(ev, f));
   });
+  attachAllSpellHelp($("#list"));
   $$("#list [data-del]").forEach(b=> b.onclick = async ()=>{
     if(!confirm("למחוק את הליקוי לצמיתות?")) return;
     await Store.remove("qa", b.dataset.del); expandedId = null; await loadDefects();
@@ -511,7 +622,11 @@ function renderForm(){
     formSection = STATION_ELEMENTS[formElement]?.sections[0] || "";
     renderForm();
   });
+  const isColumns = formArea==="station" && formElement==="columns";
+  $("#columnNumberWrap").hidden = !isColumns;
+  if(isColumns && $("#columnNumber").value !== formSection) $("#columnNumber").value = formSection;
   $$("#formSectionGrid [data-sec]").forEach(b=> b.onclick = ()=>{ formSection=b.dataset.sec; renderForm(); });
+  $("#columnNumber").required = formArea==="station" && formElement==="columns";
   const needDetail = formArea==="other" || (formArea.startsWith("entrance") && formElement==="other");
   $("#locationDetailWrap").hidden = !needDetail;
   $("#locationDetail").required = needDetail;
@@ -578,6 +693,8 @@ async function createDefect(ev){
   if(session.role === "elco") formCategory = "grounding"; // hard guard: Elco cannot open rebar/other
   const files = [...$("#photo").files];
   if(!files.length){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
+  if(formArea==="station" && formElement==="columns" && !$("#columnNumber").value.trim()){
+    $("#formError").textContent = "חובה לרשום מספר עמוד."; return; }
   if((formArea==="other" || (formArea.startsWith("entrance") && formElement==="other")) && !$("#locationDetail").value.trim()){
     $("#formError").textContent = "חובה לכתוב את המיקום בטקסט חופשי."; return; }
   $("#formError").textContent = "";
@@ -588,12 +705,12 @@ async function createDefect(ev){
       area: formArea,
       // legacy-compatible element/section + new subElement/locationDetail
       element: formArea==="station" ? formElement : formArea.startsWith("entrance") ? "entrance" : "other",
-      section: formArea==="station" ? (STATION_ELEMENTS[formElement]?.sections.length ? formSection : "")
+      section: formArea==="station" ? (formElement==="columns" ? $("#columnNumber").value.trim() : STATION_ELEMENTS[formElement]?.sections.length ? formSection : "")
              : formArea.startsWith("entrance") ? AREAS[formArea].entrance : "",
       subElement: formArea.startsWith("entrance") ? formElement : "",
       locationDetail: $("#locationDetail").value.trim(),
       category: formCategory,
-      description, descriptionEn: await translateHeToEn(description),
+      description, descriptionEn: await translateDescriptionHeToEn(description),
       sourceType: formSource, sourceDetail: $("#sourceDetail").value.trim(),
       opener: session.name, openerRole: session.role,
       openedAt: session.role==="main" ? $("#openedAt").value : todayISO(),
@@ -617,7 +734,7 @@ async function closeDefect(ev, form){
   const {id, ...payload} = d;
   payload.status = "closed";
   payload.closure = {
-    description, descriptionEn: await translateHeToEn(description),
+    description, descriptionEn: await translateDescriptionHeToEn(description),
     photos: files.length ? await Promise.all(files.map(photoToDataUrl)) : repairPhotosOf(d),
     closedBy: session.name, closedAt: todayISO()
   };
@@ -653,7 +770,7 @@ async function returnDefect(ev, form){
   if(!note) return;
   const {id, ...payload} = d;
   payload.status = "open";
-  payload.lastReturn = {note, noteEn: await translateHeToEn(note), by: session.name, at: todayISO()};
+  payload.lastReturn = {note, noteEn: await translateDescriptionHeToEn(note), by: session.name, at: todayISO()};
   await Store.upsert("qa", "defect", id, payload);
   await loadDefects();
 }
@@ -668,7 +785,8 @@ async function editDefect(ev, form){
   try{
     const {id, ...payload} = d; // same id -> updates same defect, no duplicate
     payload.description = description;
-    payload.descriptionEn = await translateHeToEn(description); // refresh English; falls back to Hebrew if translation fails
+    const manualEn = $(".editDescEn", form)?.value.trim();
+    payload.descriptionEn = manualEn ? polishEnglish(manualEn) : await translateDescriptionHeToEn(description);
     payload.category = isElco() ? "grounding" : $(".editCategory", form).value;
     payload.sourceType = $(".editSource", form).value;
     payload.sourceDetail = $(".editSourceDetail", form).value.trim();
@@ -798,6 +916,7 @@ async function showApp(){
 }
 
 $("#loginBtn").onclick = login;
+$("#columnNumber").addEventListener("input", e=>{ formSection = e.target.value.trim(); });
 $("#loginCode").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
 $("#switchBtn").onclick = ()=>{ session=null; preview=null; view="home"; setSession("qa",null); showApp(); };
 $("#refreshBtn").onclick = ()=>loadDefects().catch(e=>$("#listError").textContent=e.message);
@@ -852,6 +971,7 @@ $("#cancelNewBtn").onclick = goHome;
 $("#cancelNewBtn2").onclick = goHome;
 $("#homeBtn").onclick = goHome;
 $("#showAllBtn").onclick = ()=>{ navTab="all"; navElement=null; navSection=null; statusFilter="all"; $("#search").value=""; expandedId=null; render(); };
+attachAllSpellHelp();
 syncBanner($("#sync"));
 showApp();
 setInterval(()=>{ const ae=document.activeElement;
