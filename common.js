@@ -98,6 +98,31 @@ document.addEventListener('click',e=>{if(e.target.closest('button')&&navigator.v
 document.addEventListener("contextmenu", e=>{ if(!e.target.closest("input,textarea")) e.preventDefault(); });
 document.addEventListener("dragstart", e=>e.preventDefault());
 
+// ── Version badge: top-right corner of every app ────────────────────────
+// The number is derived from the ?v= of this page's own app script
+// (diary.js / qa.js / dashboard.js; common.js on the landing page), so it
+// always shows the version actually loaded on this device — if a phone is
+// still on a cached old version, the badge says so.
+(function versionBadge(){
+  const page = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/,"");
+  const scripts = [...document.querySelectorAll("script[src]")].map(el=>{
+    try{ const u = new URL(el.getAttribute("src"), location.href);
+      return {name:u.pathname.split("/").pop(), v:new URLSearchParams(u.search).get("v")}; }
+    catch{ return null; }
+  }).filter(s=>s && s.v);
+  const own = scripts.find(s=>s.name === page + ".js") || scripts.find(s=>s.name === "common.js");
+  if(!own || document.getElementById("appVersionBadge")) return;
+  const style = document.createElement("style");
+  style.textContent = "@media print{#appVersionBadge{display:none!important}}";
+  document.head.appendChild(style);
+  const badge = document.createElement("div");
+  badge.id = "appVersionBadge";
+  badge.textContent = "גרסה v" + own.v;
+  badge.title = scripts.map(s=>s.name.replace(/\.js$/,"") + " v" + s.v).join(" · ");
+  badge.style.cssText = "position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:99998;pointer-events:none;padding:3px 10px;border-radius:999px;background:rgba(11,42,61,.55);color:#fff;font:700 12px -apple-system,'Segoe UI',Arial,sans-serif;letter-spacing:.02em;box-shadow:0 2px 10px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)";
+  (document.body || document.documentElement).appendChild(badge);
+})();
+
 // ── Auto-update: no new link needed ─────────────────────────────────────
 // GitHub Pages + iOS Safari/home-screen cache the HTML, so a saved link
 // keeps loading old script versions. This checker fetches the page's own
