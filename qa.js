@@ -254,7 +254,8 @@ let navElement = null; // station element or entrance sub-element
 let navSection = null; // concourse section / side wall number
 let expandedId = null;
 let editingId = null, editDraft = null; // עריכת ליקוי קיים
-let formArea = "station", formElement = "concourse", formSection = "1", formCategory = "rebar", formSource = "plan";
+let formArea = "", formElement = "", formSection = "", formCategory = "rebar", formSource = "plan"; // no silent location default (Oron 27/12/2026)
+let qaRangeDays = 7; // default load = last week + every non-closed defect
 let formStep = "area"; // area | element | section | null — each screen closes on selection
 const role = () => preview || session?.role;
 const isPreview = () => !!preview && preview !== "main";
@@ -273,6 +274,17 @@ const statusLabel = (d,isEn) => d.status==="awaiting" ? (isEn?"Awaiting inspecti
 const photosOf = d => d.photos?.length ? d.photos : (d.photo ? [d.photo] : []);
 const closurePhotosOf = d => d.closure?.photos?.length ? d.closure.photos : (d.closure?.photo ? [d.closure.photo] : []);
 const repairPhotosOf = d => d.repair?.photos?.length ? d.repair.photos : (d.repair?.photo ? [d.repair.photo] : []);
+const thumbsOf = d => d.photosThumb?.length ? d.photosThumb : [];
+const closureThumbsOf = d => d.closure?.photosThumb?.length ? d.closure.photosThumb : [];
+const repairThumbsOf = d => d.repair?.photosThumb?.length ? d.repair.photosThumb : [];
+// Full photos render only on click (Oron 27/12/2026), open and closed alike.
+const qaPhotoFull = new Map();
+function photoGridHtml(photos, thumbs, keyPrefix){
+  return `<div class="qa-photo-grid">${photos.map((src,i)=>{
+    const key=keyPrefix+"-"+i; qaPhotoFull.set(key,src);
+    return `<button type="button" class="qa-photo-btn" data-photo-full="${esc(key)}" aria-label="הצג תמונה">${thumbs[i]?`<img src="${thumbs[i]}" alt="">`:`<span class="qa-photo-icon">📷</span>`}</button>`;
+  }).join("")}</div>`;
+}
 // Contractor repair note is in English; translate for QA (falls back to original).
 async function translateEnToHe(text){
   if(!text || /[\u0590-\u05FF]/.test(text)) return text || "";
@@ -356,7 +368,7 @@ function locationLabel(d, lang){
 }
 function elementLabel(d){ return locationLabel(d); }
 async function loadDefects(){
-  const rows = await Store.list("qa");
+  const rows = await Store.list("qa", {since: rangeSince(qaRangeDays)});
   defects = rows.filter(r=>r.kind==="defect").map(r=>({id:r.id, ...r.payload}))
     .sort((a,b)=>{ const rank={awaiting:0,open:1,closed:2};
       return rank[a.status]!==rank[b.status] ? (rank[a.status]??1)-(rank[b.status]??1)
@@ -523,6 +535,13 @@ function renderList(){
   $("#qaBackLabel").textContent = en() ? "Back" : "חזרה";
   $("#qaBackBtn").setAttribute("aria-label", en() ? "Back to previous screen" : "חזרה למסך הקודם");
   $("#showAllBtn").textContent = en() ? "Show all" : "הצג הכל";
+  if(!$("#qaRange")){
+    const sel=document.createElement("select"); sel.id="qaRange"; sel.setAttribute("aria-label", en()?"Defect range":"טווח ליקויים");
+    sel.innerHTML=`<option value="7">${en()?"Last week + open":"שבוע אחרון + פתוחים"}</option><option value="30">${en()?"Last month + open":"חודש אחרון + פתוחים"}</option><option value="0">${en()?"All defects":"כל הליקויים"}</option>`;
+    sel.value=String(qaRangeDays);
+    sel.onchange=async()=>{ qaRangeDays=Number(sel.value); try{await loadDefects();}catch(e){$("#listError").textContent=e.message;} };
+    $("#search")?.before(sel);
+  }
 
   const list = visibleDefects();
   const openInList = list.filter(d=>d.status==="open").length;
@@ -548,7 +567,7 @@ function renderList(){
     if(!isElco() && editCategory && !CATEGORIES[editCategory]) editCategories.unshift([editCategory, categoryLabel(editCategory)]);
     return `<article class="qa-defect${expanded?" qa-defect-expanded":""}" data-defect-id="${d.id}">
       <div class="qa-defect-main" data-toggle="${d.id}" role="button" tabindex="0">
-        ${photos[0] ? `<img class="qa-thumb" src="${photos[0]}" alt="">` : `<div class="qa-thumb qa-thumb-empty">📷</div>`}
+        ${thumbsOf(d)[0] ? `<img class="qa-thumb" src="${thumbsOf(d)[0]}" alt="">` : `<div class="qa-thumb qa-thumb-empty">📷</div>`}
         <div class="qa-defect-body">
           <div class="qa-defect-title-row">
             <span class="qa-defect-title">${esc(elementLabel(d))}</span>
@@ -562,10 +581,10 @@ function renderList(){
       ${expanded ? `<div class="qa-defect-detail">
         <h3 class="qa-detail-head">${en()?"Description":"הערה / תיאור מלא"}</h3>
         <p class="qa-full-desc">${esc(desc||"")}</p>
-        ${photos.length ? `<h3 class="qa-detail-head">${en()?"Opening photos":"תמונות פתיחה"}</h3><div class="qa-photo-grid">${photos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+        ${photos.length ? `<h3 class="qa-detail-head">${en()?"Opening photos":"תמונות פתיחה"}</h3>${photoGridHtml(photos, thumbsOf(d), d.id+"-open")}` : ""}
         ${d.repair ? `
           <div class="qa-repair-box"><h3>${en()?"Contractor repair":"תיקון הקבלן"}${d.status==="awaiting" ? (en()?" — awaiting inspection":" — ממתין לבדיקה") : ""}</h3>
-          ${rPhotos.length ? `<div class="qa-photo-grid">${rPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+          ${rPhotos.length ? photoGridHtml(rPhotos, repairThumbsOf(d), d.id+"-repair") : ""}
           <p class="qa-full-desc">${esc(repairDesc)}</p>
           <p class="muted small">${en()?"Submitted by":"דווח על ידי"}: ${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</p></div>` : ""}
         ${d.status==="open" && d.lastReturn ? `<div class="qa-return-box"><h3>${en()?"Returned for further repair":"הוחזר לתיקון"}</h3>
@@ -573,7 +592,7 @@ function renderList(){
           <p class="muted small">${esc(d.lastReturn.by||"")} · ${fmtDate(d.lastReturn.at)}</p></div>` : ""}
         ${d.status==="closed" && d.closure ? `
           <div class="qa-closure-box"><h3>${en()?"Closure reply":"תגובת סגירה"}</h3>
-          ${cPhotos.length ? `<h3 class="qa-detail-head">${en()?"Closure photos":"תמונות סגירה"}</h3><div class="qa-photo-grid">${cPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+          ${cPhotos.length ? `<h3 class="qa-detail-head">${en()?"Closure photos":"תמונות סגירה"}</h3>${photoGridHtml(cPhotos, closureThumbsOf(d), d.id+"-close")}` : ""}
           <p class="qa-full-desc">${esc(closeDesc||"")}</p>
           <p class="muted small">${en()?"Closed":"נסגר"}: ${fmtDate(d.closure.closedAt)} · ${en()?"By":"על ידי"}: ${esc(d.closure.closedBy)}</p></div>` : ""}
         ${canSubmitRepair(d) ? `
@@ -656,6 +675,11 @@ function renderList(){
     el.onclick = toggle;
     el.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); } };
   });
+  $$("#list [data-photo-full]").forEach(b=> b.onclick = ev=>{
+    ev.stopPropagation();
+    const full=qaPhotoFull.get(b.dataset.photoFull); if(!full) return;
+    b.innerHTML=`<img src="${full}" alt="">`; b.disabled=true;
+  });
   $$("#list .closeForm").forEach(f=> f.addEventListener("submit", ev=>closeDefect(ev, f)));
   $$("#list .repairForm").forEach(f=> f.addEventListener("submit", ev=>submitRepair(ev, f)));
   $$("#list .returnForm").forEach(f=> f.addEventListener("submit", ev=>returnDefect(ev, f)));
@@ -682,7 +706,7 @@ function formSectionSummary(){
   if(formElement === "columns") return formSection ? `מספר עמוד ${formSection}` : "טרם מולא";
   if(formElement === "other" || formArea === "other") return $("#locationDetail").value.trim() || "טרם מולא";
   if(el?.sections.length) return sectionLabel(formElement, formSection, "he") || "טרם נבחר";
-  return "אין מקטע";
+  return formElement ? "אין מקטע" : "טרם נבחר";
 }
 function renderForm(){
   const el = ELEMENT_DEFS[formElement];
@@ -694,8 +718,8 @@ function renderForm(){
   // Screen headers: summary of the choice, tap to reopen. Body shows only
   // while that screen is open; choosing closes it and opens the next one.
   const steps = [
-    ["area", "#formAreaStep", "#formAreaBody", "#formAreaValue", AREAS[formArea].he],
-    ["element", "#formElementStep", "#formElementBody", "#formElementValue", el ? el.he : ""],
+    ["area", "#formAreaStep", "#formAreaBody", "#formAreaValue", AREAS[formArea]?.he || "טרם נבחר"],
+    ["element", "#formElementStep", "#formElementBody", "#formElementValue", el ? el.he : "טרם נבחר"],
     ["section", "#formSectionStep", "#formSectionBody", "#formSectionValue", formSectionSummary()]
   ];
   for(const [step, stepSel, bodySel, valueSel, value] of steps){
@@ -720,8 +744,7 @@ function renderForm(){
     `<button type="button" data-area="${v}" class="${formArea===v?"active":""}">${esc(a.he)}</button>`).join("");
   $$("#formAreaTabs [data-area]").forEach(b=> b.onclick = ()=>{
     formArea = b.dataset.area;
-    formElement = formArea==="station" ? "concourse" : formArea.startsWith("entrance") ? "base_slab" : "other";
-    formSection = formElement==="concourse" ? "1" : "";
+    formElement = ""; formSection = "";
     formStep = "element"; // screen 1 closes, screen 2 opens
     renderForm();
   });
@@ -731,7 +754,7 @@ function renderForm(){
     `<button type="button" data-el="${v}" class="${formElement===v?"active":""}">${esc(ELEMENT_DEFS[v].he)}</button>`).join("");
   $$("#formElementTabs [data-el]").forEach(b=> b.onclick = ()=>{
     formElement = b.dataset.el;
-    formSection = ELEMENT_DEFS[formElement]?.sections[0]?.value || "";
+    formSection = "";
     const next = ELEMENT_DEFS[formElement];
     formStep = (next?.sections.length || formElement==="columns" || formElement==="other") ? "section" : null;
     renderForm();
@@ -774,6 +797,7 @@ function renderForm(){
   dateInput.value = session.role === "main" ? (dateInput.value || todayISO()) : todayISO();
   dateInput.disabled = session.role !== "main";
   $("#dateNote").textContent = session.role === "main" ? "" : "התאריך קבוע להיום, אי אפשר לשנות.";
+  if(typeof persistQaDraft==="function" && view==="new") persistQaDraft();
 }
 function render(){
   if(!session) return;
@@ -814,12 +838,52 @@ function render(){
   else renderForm();
 }
 
+
+// New-defect draft on device: closing the browser mid-fill keeps the
+// form (and compressed photos, if they fit local storage).
+const QA_DRAFT_KEY="github-apps:qa-draft";
+let qaDraftPhotos=[], qaDraftTimer=null;
+function persistQaDraft(){
+  clearTimeout(qaDraftTimer);
+  qaDraftTimer=setTimeout(()=>{
+    try{
+      const draft={formArea,formElement,formSection,formCategory,formSource,
+        description:$("#description").value, sourceDetail:$("#sourceDetail").value,
+        locationDetail:$("#locationDetail").value, columnNumber:$("#columnNumber").value,
+        photos:qaDraftPhotos};
+      if(!draft.description && !draft.formArea && !draft.photos.length) localStorage.removeItem(QA_DRAFT_KEY);
+      else localStorage.setItem(QA_DRAFT_KEY, JSON.stringify(draft));
+    }catch(e){ /* storage full: draft is best-effort */ }
+  },250);
+}
+function clearQaDraft(){ qaDraftPhotos=[]; try{localStorage.removeItem(QA_DRAFT_KEY);}catch{} }
+function restoreQaDraft(){
+  let draft=null;
+  try{ draft=JSON.parse(localStorage.getItem(QA_DRAFT_KEY)||"null"); }catch{}
+  if(!draft) return;
+  formArea=draft.formArea||""; formElement=draft.formElement||""; formSection=draft.formSection||"";
+  formCategory=draft.formCategory||formCategory; formSource=draft.formSource||formSource;
+  $("#description").value=draft.description||"";
+  $("#sourceDetail").value=draft.sourceDetail||"";
+  $("#locationDetail").value=draft.locationDetail||"";
+  $("#columnNumber").value=draft.columnNumber||"";
+  qaDraftPhotos=draft.photos||[];
+  $("#photoPreview").innerHTML=qaDraftPhotos.map(x=>`<img src="${x.thumb}" alt="">`).join("");
+}
+
 async function createDefect(ev){
   ev.preventDefault();
   if(!canAct()) return;
+  const unlock=lockSubmit(ev.target,"שומר…"); if(!unlock) return;
+  try{ await createDefectInner(ev); } finally { unlock(); }
+}
+async function createDefectInner(ev){
   if(session.role === "elco") formCategory = "grounding"; // hard guard: Elco cannot open rebar/other
   const files = [...$("#photo").files];
-  if(!files.length){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
+  if(!formArea){ $("#formError").textContent = "חובה לבחור אזור."; formStep="area"; renderForm(); return; }
+  if(!formElement){ $("#formError").textContent = "חובה לבחור אלמנט."; formStep="element"; renderForm(); return; }
+  if(ELEMENT_DEFS[formElement]?.sections.length && !formSection){ $("#formError").textContent = "חובה לבחור מקטע."; formStep="section"; renderForm(); return; }
+  if(!files.length && !qaDraftPhotos.length){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
   if(formElement==="columns" && !$("#columnNumber").value.trim()){
     $("#formError").textContent = "חובה לרשום מספר עמוד."; return; }
   if((formArea==="other" || formElement==="other") && !$("#locationDetail").value.trim()){
@@ -827,8 +891,9 @@ async function createDefect(ev){
   $("#formError").textContent = "";
   try{
     const description = $("#description").value.trim();
+    const pairs = files.length ? await Promise.all(files.map(photoPairToDataUrls)) : qaDraftPhotos;
     const defect = {
-      number: Math.max(0, ...defects.map(d=>d.number||0)) + 1,
+      number: Math.max(await Store.maxQaNumber(), ...defects.map(d=>d.number||0)) + 1,
       area: formArea,
       element: formElement,
       section: formElement==="columns" ? $("#columnNumber").value.trim()
@@ -840,10 +905,12 @@ async function createDefect(ev){
       sourceType: formSource, sourceDetail: $("#sourceDetail").value.trim(),
       opener: session.name, openerRole: session.role,
       openedAt: session.role==="main" ? $("#openedAt").value : todayISO(),
-      photos: await Promise.all(files.map(photoToDataUrl)),
+      photos: pairs.map(x=>x.photo), photosThumb: pairs.map(x=>x.thumb),
       status: "open", closure: null
     };
     await Store.upsert("qa", "defect", uid(), defect);
+    clearQaDraft();
+    formArea=""; formElement=""; formSection="";
     ev.target.reset(); $("#photoPreview").innerHTML = "";
     view = "home"; await loadDefects(); qaSlowScrollTo(0);
   }catch(e){ $("#formError").textContent = "הפתיחה נכשלה: " + e.message; }
@@ -851,6 +918,10 @@ async function createDefect(ev){
 
 async function closeDefect(ev, form){
   ev.preventDefault();
+  const unlock=lockSubmit(form,"שומר…"); if(!unlock) return;
+  try{ await closeDefectInner(ev, form); } finally { unlock(); }
+}
+async function closeDefectInner(ev, form){
   if(!canAct()) return; // contractor can never close
   const d = defects.find(x=>x.id===form.dataset.id);
   if(d && !canClose(d)) return; // Elco closes only Elco-opened; QA cannot close Elco-opened
@@ -859,9 +930,11 @@ async function closeDefect(ev, form){
   if(!d || !description || (d.status==="open" && !files.length)) return;
   const {id, ...payload} = d;
   payload.status = "closed";
+  const pairs = files.length ? await Promise.all(files.map(photoPairToDataUrls)) : null;
   payload.closure = {
     description, descriptionEn: await translateDescriptionHeToEn(description),
-    photos: files.length ? await Promise.all(files.map(photoToDataUrl)) : repairPhotosOf(d),
+    photos: pairs ? pairs.map(x=>x.photo) : repairPhotosOf(d),
+    photosThumb: pairs ? pairs.map(x=>x.thumb) : repairThumbsOf(d),
     closedBy: session.name, closedAt: todayISO()
   };
   await Store.upsert("qa", "defect", id, payload);
@@ -870,6 +943,10 @@ async function closeDefect(ev, form){
 
 async function submitRepair(ev, form){
   ev.preventDefault();
+  const unlock=lockSubmit(form,"שומר…"); if(!unlock) return;
+  try{ await submitRepairInner(ev, form); } finally { unlock(); }
+}
+async function submitRepairInner(ev, form){
   const d = defects.find(x=>x.id===form.dataset.id);
   if(!d || !canSubmitRepair(d)) return; // contractor only, open, not Elco
   const files = [...$(".repairPhoto", form).files];
@@ -878,9 +955,10 @@ async function submitRepair(ev, form){
   try{
     const {id, ...payload} = d;
     payload.status = "awaiting"; // not closed — QA inspects
+    const pairs = await Promise.all(files.map(photoPairToDataUrls));
     payload.repair = {
       description, descriptionHe: await translateEnToHe(description),
-      photos: await Promise.all(files.map(photoToDataUrl)),
+      photos: pairs.map(x=>x.photo), photosThumb: pairs.map(x=>x.thumb),
       submittedBy: session.name, submittedAt: todayISO()
     };
     await Store.upsert("qa", "defect", id, payload);
@@ -890,6 +968,10 @@ async function submitRepair(ev, form){
 
 async function returnDefect(ev, form){
   ev.preventDefault();
+  const unlock=lockSubmit(form,"שומר…"); if(!unlock) return;
+  try{ await returnDefectInner(ev, form); } finally { unlock(); }
+}
+async function returnDefectInner(ev, form){
   const d = defects.find(x=>x.id===form.dataset.id);
   if(!d || d.status!=="awaiting" || !canClose(d)) return;
   const note = $(".returnNote", form).value.trim();
@@ -903,6 +985,10 @@ async function returnDefect(ev, form){
 
 async function editDefect(ev, form){
   ev.preventDefault();
+  const unlock=lockSubmit(form,"שומר…"); if(!unlock) return;
+  try{ await editDefectInner(ev, form); } finally { unlock(); }
+}
+async function editDefectInner(ev, form){
   if(!canAct()) return; // contractor / preview can never edit
   const d = defects.find(x=>x.id===form.dataset.id);
   if(!d || !canEdit(d)) return; // main all, QA non-Elco, Elco only own
@@ -945,6 +1031,9 @@ function runExport(lang){
   else if(format === "excel") exportCsv(lang);
 }
 
+async function exportThumbs(photos, thumbs){
+  return Promise.all(photos.map(async (src,i)=> thumbs[i] || await thumbFromDataUrl(src)));
+}
 async function exportCsv(lang){
   const isEn = lang === "en", i = isEn ? 1 : 0;
   if(!window.ExcelJS){
@@ -994,7 +1083,7 @@ async function exportCsv(lang){
       ws.addImage(imgId, {tl:{col:col+idx, row:rowIdx-1}, ext:{width:100, height:100}});
     });
   };
-  exportDefects.forEach(d=>{
+  for(const d of exportDefects){
     const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
       categoryLabel(d.category)[i],
       isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description,
@@ -1008,10 +1097,10 @@ async function exportCsv(lang){
       ...Array(maxClosurePhotos).fill(""),
       d.closure?.closedBy||"", d.closure?.closedAt||""]);
     r.height = 108; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
-    addPhotos(photosOf(d), openPhotoCol, r.number);
-    addPhotos(repairPhotosOf(d), repairPhotoCol, r.number);
-    addPhotos(closurePhotosOf(d), closurePhotoCol, r.number);
-  });
+    addPhotos(await exportThumbs(photosOf(d), thumbsOf(d)), openPhotoCol, r.number);
+    addPhotos(await exportThumbs(repairPhotosOf(d), repairThumbsOf(d)), repairPhotoCol, r.number);
+    addPhotos(await exportThumbs(closurePhotosOf(d), closureThumbsOf(d)), closurePhotoCol, r.number);
+  }
   // Credit at the bottom only
   const creditRow = ws.addRow(["Developed by Oron Shlomo"]);
   ws.mergeCells(creditRow.number, 1, creditRow.number, headers.length);
@@ -1048,33 +1137,38 @@ $("#loginCode").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); })
 $("#switchBtn").onclick = ()=>{ session=null; preview=null; view="home"; setSession("qa",null); showApp(); };
 $("#refreshBtn").onclick = ()=>loadDefects().catch(e=>$("#listError").textContent=e.message);
 $("#newForm").addEventListener("submit", createDefect);
+$("#newForm").addEventListener("input", persistQaDraft);
+$("#newForm").addEventListener("change", persistQaDraft);
 $("#photo").addEventListener("change", async e=>{
-  const urls = await Promise.all([...e.target.files].map(photoToDataUrl));
-  $("#photoPreview").innerHTML = urls.map(u=>`<img src="${u}" alt="">`).join("");
+  try{
+    qaDraftPhotos = await Promise.all([...e.target.files].map(photoPairToDataUrls));
+    $("#photoPreview").innerHTML = qaDraftPhotos.map(x=>`<img src="${x.thumb}" alt="">`).join("");
+    $("#formError").textContent=""; persistQaDraft();
+  }catch(err){ $("#formError").textContent=err.message; e.target.value=""; }
 });
 $$("#statusTabs button").forEach(b=> b.onclick=()=>{ statusFilter=b.dataset.status; expandedId=null; render(); });
 $("#search").addEventListener("input", render);
 $("#exportBtn").onclick = ()=>chooseExport("excel");
-function exportPdf(lang){
+async function exportPdf(lang){
   const isEn = lang === "en", i = isEn ? 1 : 0;
   const title = isEn ? "Quality Control" : "בקרת איכות";
   const heads = isEn
     ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Contractor Repair","Repair Photo","Closure","Closure Photo"]
     : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","תיקון קבלן","תמונת תיקון","סגירה","תמונת סגירה"];
-  const rows = scopedDefects().map(d=>{
+  const rows = (await Promise.all(scopedDefects().map(async d=>{
     const desc = isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
     const closeDesc = isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
     const status = statusLabel(d, isEn);
     const repair = d.repair ? `${esc(isEn ? d.repair.description : (d.repair.descriptionHe || d.repair.description))}<br><small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small>` : "";
-    const rPhotos = repairPhotosOf(d).map(src=>`<img src="${src}" style="width:90px">`).join(" ");
+    const rPhotos = (await exportThumbs(repairPhotosOf(d), repairThumbsOf(d))).map(src=>`<img src="${src}" style="width:90px">`).join(" ");
     const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + (isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail) : "");
     const opened = `${esc(d.opener)}<br>${fmtDate(d.openedAt)}`;
     const closure = d.closure
       ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
       : "";
-    const photo = photosOf(d)[0], cPhoto = closurePhotosOf(d)[0];
+    const photo = (await exportThumbs(photosOf(d), thumbsOf(d)))[0], cPhoto = (await exportThumbs(closurePhotosOf(d), closureThumbsOf(d)))[0];
     return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc(categoryLabel(d.category)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
-  }).join("");
+  }))).join("");
   const w=window.open("","_blank");
   if(!w) return;
   w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}</style></head><body><h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer><script>window.onload=()=>window.print()<\/script></body></html>`);
@@ -1090,7 +1184,7 @@ $$("#previewTabs button").forEach(b=> b.onclick=()=>{
   view = "home"; expandedId = null; render();
 });
 $("#exitPreviewBtn").onclick = ()=>{ preview=null; view="home"; render(); };
-const openNew = ()=>{ if(!canAct()) return; view="new"; formStep="area"; render(); qaSlowScrollTo(0); };
+const openNew = ()=>{ if(!canAct()) return; restoreQaDraft(); view="new"; formStep=formArea?(formElement?"section":"element"):"area"; render(); qaSlowScrollTo(0); };
 $("#openNewBtn").onclick = openNew;
 $("#bottomNewBtn").onclick = openNew;
 const goHome = ()=>{ view="home"; expandedId=null; render(); qaSlowScrollTo(0); };

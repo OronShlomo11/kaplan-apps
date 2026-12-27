@@ -154,6 +154,7 @@ let historyOpen = false, expandedDiaryId = null;
 // bumps the diary's own version (גרסה 1, 2, 3...).
 let editingDiaryVersion = null, editingWasOpen = false;
 let historyQuery = "";
+let diaryRangeDays = 7; // Oron 27/12/2026: default load = last week
 // Three separate screens, not one long page: "home" (צור יומן חדש /
 // יומנים שמורים), "form" (new diary or editing a saved one) and
 // "saved" (the saved diaries list). Login and saving land on home.
@@ -324,22 +325,8 @@ async function login(){
 function syncPhoto(row){
   const has = !!row.dataset.photo;
   const img = $(".entryPhotoPreview", row);
-  img.hidden = !has; if(has) img.src = row.dataset.photo;
+  img.hidden = !has; if(has) img.src = row.dataset.photoThumb || row.dataset.photo;
   $(".removePhoto", row).hidden = !has;
-}
-function compressPhoto(file){
-  return new Promise(resolve=>{
-    const img = new Image();
-    img.onload = ()=>{
-      const scale = Math.min(1, 1280/Math.max(img.width,img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      resolve(c.toDataURL("image/jpeg",0.8));
-    };
-    img.onerror = ()=>resolve("");
-    img.src = URL.createObjectURL(file);
-  });
 }
 
 // One cascade entry row.
@@ -522,13 +509,17 @@ function addEntry(preset = {}){
   $(".labPlus", row).onclick = () => { row.dataset.labManual="1"; labInput.value = (parseInt(labInput.value||"0",10)||0)+1; recalc(); };
   $(".labMinus", row).onclick = () => { row.dataset.labManual="1"; labInput.value = Math.max(0,(parseInt(labInput.value||"0",10)||0)-1); recalc(); };
   labInput.addEventListener("input", ()=>{ row.dataset.labManual="1"; });
-  $(".removeEntry", row).onclick = () => { row.remove(); recalc(); };
+  $(".removeEntry", row).onclick = () => { if(confirm("למחוק את שורת העבודה?")){ row.remove(); recalc(); } };
   $(".entryPhoto", row).addEventListener("change", async ev=>{
     const file = ev.target.files?.[0]; if(!file) return;
-    row.dataset.photo = await compressPhoto(file);
+    try{
+      const pair = await photoPairToDataUrls(file);
+      row.dataset.photo = pair.photo; row.dataset.photoThumb = pair.thumb;
+      $("#formError").textContent = "";
+    }catch(e){ $("#formError").textContent = e.message; ev.target.value=""; return; }
     syncPhoto(row); recalc();
   });
-  $(".removePhoto", row).onclick = ()=>{ delete row.dataset.photo; $(".entryPhoto",row).value=""; syncPhoto(row); recalc(); };
+  $(".removePhoto", row).onclick = ()=>{ delete row.dataset.photo; delete row.dataset.photoThumb; $(".entryPhoto",row).value=""; syncPhoto(row); recalc(); };
   row.addEventListener("input", recalc);
 
   // Compact one-line summary in the list; the full cascade lives
@@ -540,13 +531,13 @@ function addEntry(preset = {}){
   }
   row._renderSummary = renderEntrySummary;
   $(".editEntry",row).onclick = () => openEntryModal(row, false);
-  $(".removeEntrySummary",row).onclick = () => { row.remove(); recalc(); };
+  $(".removeEntrySummary",row).onclick = () => { if(confirm("למחוק את שורת העבודה?")){ row.remove(); recalc(); } };
   // Snapshot so closing the modal without saving reverts an edit.
   row._snapshot = () => ({
     place:place.value, area:area.value, section:section.value,
     action:action.value, contractor:contractor.value,
     contractorManual:row.dataset.contractorManual||"",
-    count:countInput.value, volume:$(".volume",row).value, photo:row.dataset.photo||"",
+    count:countInput.value, volume:$(".volume",row).value, photo:row.dataset.photo||"", photoThumb:row.dataset.photoThumb||"",
     labCount:$(".labCount",row).value, labManual:row.dataset.labManual||"",
     placeOther:$(".placeOther",row).value, areaOther:$(".areaOther",row).value,
     sectionOther:$(".sectionOther",row).value, actionOther:$(".actionOther",row).value,
@@ -557,7 +548,7 @@ function addEntry(preset = {}){
     action.value=st.action; contractor.value=st.contractor;
     if(st.contractorManual) row.dataset.contractorManual=st.contractorManual;
     else delete row.dataset.contractorManual;
-    countInput.value=st.count; $(".volume",row).value=st.volume||""; if(st.photo) row.dataset.photo=st.photo; else delete row.dataset.photo; syncPhoto(row);
+    countInput.value=st.count; $(".volume",row).value=st.volume||""; if(st.photo) row.dataset.photo=st.photo; else delete row.dataset.photo; if(st.photoThumb) row.dataset.photoThumb=st.photoThumb; else delete row.dataset.photoThumb; syncPhoto(row);
     $(".labCount",row).value=st.labCount||"0";
     if(st.labManual) row.dataset.labManual=st.labManual; else delete row.dataset.labManual;
     $(".placeOther",row).value=st.placeOther; $(".areaOther",row).value=st.areaOther;
@@ -578,7 +569,7 @@ function addEntry(preset = {}){
     $(".labCount",row).value = preset.labCount;
     row.dataset.labManual = "1";
   }
-  if(preset.photo){ row.dataset.photo = preset.photo; syncPhoto(row); }
+  if(preset.photo){ row.dataset.photo = preset.photo; if(preset.photoThumb) row.dataset.photoThumb=preset.photoThumb; syncPhoto(row); }
   if(preset.place) place.value = preset.place;
   if(preset.area) area.value = preset.area;
   if(preset.section) section.value = String(preset.section);
@@ -692,7 +683,7 @@ function readEntry(row){
     volume: entryNeedsLab(action, manual(".actionOther")) ? (parseFloat($(".volume", row).value)||0) : 0,
     labCount: entryNeedsLab(action, manual(".actionOther"))
       ? Math.max(0, parseInt($(".labCount", row).value || "0", 10) || 0) : 0,
-    photo: row.dataset.photo || "",
+    photo: row.dataset.photo || "", photoThumb: row.dataset.photoThumb || "",
     count: Math.max(0, parseInt($(".count", row).value || "0", 10) || 0)
   };
 }
@@ -724,7 +715,7 @@ function addEquipmentRow(type="forklift", location="station", quantity=1, owner=
     type:$(".eqType",row).value, location:$(".eqLoc",row).value,
     quantity:parseInt(row.dataset.quantity||"1",10)||1,
     owner:row.dataset.owner||"", editingRow:row});
-  $(".removeEquipment",row).onclick=()=>{row.remove();recalc();};
+  $(".removeEquipment",row).onclick=()=>{ if(confirm("למחוק את שורת הציוד?")){ row.remove(); recalc(); } };
   $("#equipment").appendChild(row);
   renderEquipmentRow(row);
   return row;
@@ -863,6 +854,7 @@ function recalc(){
   const msg = buildMessage(d);
   $("#message").textContent = msg;
   $("#waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
+  persistDiaryDraft();
 }
 
 // סיכום לענת — יוצא אוטומטית, אין צורך להעתיק. ארבע שורות בלבד.
@@ -941,7 +933,7 @@ function validate(d){
 }
 
 async function loadDiaries(){
-  const rows = await Store.list("diary");
+  const rows = await Store.list("diary", {since: rangeSince(diaryRangeDays)});
   diaries = rows.filter(r=>r.kind==="diary").map(r=>({id:r.id, ...r.payload}));
   renderHistory();
 }
@@ -1003,15 +995,23 @@ function diarySummaryData(d){
       details: entries.filter(e=>labCountOf(e)>0).map(e=>({...e,
         contractor:LAB_CONTRACTOR, action:"lab_test",
         work:"בדיקות מעבדה", workEn:"Lab tests",
-        count:labCountOf(e), volume:0, photo:"", autoLab:true}))}];
+        count:labCountOf(e), volume:0, photo:"", photoThumb:"", autoLab:true}))}];
   }
   return {...d, entries, contractors, subcontractorTotal, labTotal, staffPresence, electraTotal:staffPresence.length,
     total:d.total ?? subcontractorTotal+staffPresence.length};
 }
+const diaryPhotoFull = new Map();
 function renderHistory(){
   $("#historyCard").hidden = !historyOpen;
   if($("#exportBtn")) $("#exportBtn").hidden = !isAdmin();
   if($("#anatExcelBtn")) $("#anatExcelBtn").hidden = !isAdmin();
+  if(!$("#diaryRange")){
+    const sel=document.createElement("select"); sel.id="diaryRange"; sel.setAttribute("aria-label","טווח יומנים");
+    sel.innerHTML=`<option value="7">שבוע אחרון</option><option value="30">חודש אחרון</option><option value="0">כל היומנים</option>`;
+    sel.value=String(diaryRangeDays);
+    sel.onchange=async()=>{ diaryRangeDays=Number(sel.value); try{await loadDiaries();}catch(e){$("#formError").textContent=e.message;} };
+    $("#historySearch")?.before(sel);
+  }
   const q = historyQuery.trim();
   const visible = diaries.filter(raw=>{
     if(!q) return true;
@@ -1027,6 +1027,8 @@ function renderHistory(){
     ? `${visible.length} מתוך ${diaries.length} יומנים`
     : diaries.length===1 ? "יומן אחד" : `${diaries.length} יומנים`;
   updateHome();
+  diaryPhotoFull.clear();
+  visible.forEach(raw=>diaryActivities(diarySummaryData(raw)).forEach((e,i)=>{ e.id = raw.id+"-"+i; if(e.photo) diaryPhotoFull.set(e.id,e.photo); }));
   $("#history").innerHTML = visible.length ? visible.map(raw=>{
     const d=diarySummaryData(raw);
     const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
@@ -1057,7 +1059,7 @@ function renderHistory(){
         <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
       </div>
       <h3 class="diary-history-sub">פעילויות (${diaryActivities(d).length})</h3>
-      ${diaryActivities(d).length ? diaryActivities(d).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span class="diary-history-entry-text"><strong>${esc(entryActivityText(e))}</strong><small>${esc(e.contractor||"")} · ${esc(entryLocationLabel(e))}${entryWorkLabel(e)?` · ${esc(entryWorkLabel(e))}`:""}${e.volume?` · ${e.volume} קוב`:""}</small></span><span class="diary-history-count-pill">${e.count||0} פועלים</span></div>`).join("") : `<p class="muted small">אין פעילויות ביומן הזה.</p>`}
+      ${diaryActivities(d).length ? diaryActivities(d).map((e,ei)=>`<div class="diary-history-entry">${e.photo?`<button type="button" class="diary-history-photo-btn" data-photo-full="${esc(d.id+"-"+ei)}" aria-label="הצג תמונת משימה">${e.photoThumb?`<img class="diary-history-photo" src="${e.photoThumb}" alt="">`:`<span class="diary-history-photo diary-history-photo-icon">📷</span>`}</button>`:""}<span class="diary-history-entry-text"><strong>${esc(entryActivityText(e))}</strong><small>${esc(e.contractor||"")} · ${esc(entryLocationLabel(e))}${entryWorkLabel(e)?` · ${esc(entryWorkLabel(e))}`:""}${e.volume?` · ${e.volume} קוב`:""}</small></span><span class="diary-history-count-pill">${e.count||0} פועלים</span></div>`).join("") : `<p class="muted small">אין פעילויות ביומן הזה.</p>`}
       <h3 class="diary-history-sub">סיכום לענת</h3>
       <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
       ${isAdmin()?`<button type="button" class="diary-secondary-btn diary-wide diary-anat-excel-btn" data-anat-excel="${d.id}">⬇️ סיכום לענת באקסל</button>`:""}
@@ -1088,6 +1090,12 @@ function renderHistory(){
     toggleDiary(card);
   });
   $$("#history [data-close]").forEach(b=> b.onclick = () => toggleDiary(b.closest("[data-diary-card]"), false));
+  $$("#history [data-photo-full]").forEach(b=> b.onclick = ev=>{
+    ev.stopPropagation();
+    const full=diaryPhotoFull.get(b.dataset.photoFull); if(!full) return;
+    b.innerHTML=`<img class="diary-history-photo diary-history-photo-full" src="${full}" alt="תמונת משימה">`;
+    b.disabled=true;
+  });
   $$("#history [data-edit]").forEach(b=> b.onclick = () => editDiary(b.dataset.edit));
   $$("#history [data-export]").forEach(b=> b.onclick = () => exportCsv(b.dataset.export));
   $$("#history [data-anat-excel]").forEach(b=> b.onclick = () => exportAnatExcel(b.dataset.anatExcel));
@@ -1147,6 +1155,7 @@ function editDiary(id){
 // Back to the home screen with a clean form behind "צור יומן חדש" —
 // nothing left mid-process. Saved diaries are their own screen.
 function resetToHome(){
+  clearDiaryDraft();
   editingDiaryId = null;
   editingDiaryVersion = null;
   editingWasOpen = false;
@@ -1173,8 +1182,15 @@ function resetToHome(){
   showView("home");
 }
 
+let diarySaving=false;
 async function saveDiary(ev){
   ev.preventDefault();
+  if(diarySaving) return;
+  const unlock=lockSubmit(ev.target,"שומר…"); if(!unlock) return;
+  diarySaving=true;
+  try{ await saveDiaryInner(ev); } finally { diarySaving=false; unlock(); }
+}
+async function saveDiaryInner(ev){
   const d = readForm();
   const err = validate(d);
   $("#formError").textContent = err;
@@ -1201,6 +1217,7 @@ async function saveDiary(ev){
     d.lastEditedBy = session.name;
     d.lastEditedAt = new Date().toISOString();
     await Store.upsert("diary", "diary", editingDiaryId || uid(), d);
+    clearDiaryDraft();
     alert(editingDiaryId ? `היומן עודכן לגרסה ${d.diaryVersion}.` : "היומן נשמר ומרוכז אצל אורון.");
     try{ await loadDiaries(); }catch(e){}
     resetToHome();
@@ -1283,6 +1300,56 @@ async function exportAnatExcel(diaryId){
   }catch(e){ alert("ייצוא האקסל נכשל: "+e.message); }
 }
 
+
+// Draft on device (Oron 27/12/2026): closing the browser mid-fill
+// must not lose the diary. Saved on every recalc, restored on entry,
+// cleared only after a successful save or explicit reset.
+const DIARY_DRAFT_KEY="github-apps:diary-draft";
+let diaryDraftRestoring=false, diaryDraftTimer=null;
+function persistDiaryDraft(){
+  if(diaryDraftRestoring || !session) return;
+  clearTimeout(diaryDraftTimer);
+  diaryDraftTimer=setTimeout(()=>{
+    try{
+      if(!hasDraft()){ localStorage.removeItem(DIARY_DRAFT_KEY); return; }
+      const draft={
+        editingDiaryId, editingDiaryVersion, editingWasOpen,
+        date:$("#date").value, shift:$("#shift").value, inspectors,
+        notes:$("#notes").value,
+        staff:$$(".staffPresence:checked").map(x=>x.value),
+        entries:$$("#entries .entryRow, #entryModalSlot .entryRow").map(r=>r._snapshot()),
+        equipment:$$("#equipment .equipmentRow").map(r=>({type:$(".eqType",r).value,location:$(".eqLoc",r).value,quantity:parseInt(r.dataset.quantity||"1",10)||1,owner:r.dataset.owner||""})),
+        aconex:readAconex(), savedAt:new Date().toISOString()
+      };
+      localStorage.setItem(DIARY_DRAFT_KEY, JSON.stringify(draft));
+    }catch(e){ /* storage full (photos): keep working, draft is best-effort */ }
+  },250);
+}
+function clearDiaryDraft(){ try{localStorage.removeItem(DIARY_DRAFT_KEY);}catch{} }
+function restoreDiaryDraft(){
+  let draft=null;
+  try{ draft=JSON.parse(localStorage.getItem(DIARY_DRAFT_KEY)||"null"); }catch{}
+  if(!draft || hasDraft()) return false;
+  diaryDraftRestoring=true;
+  try{
+    editingDiaryId=draft.editingDiaryId||null;
+    editingDiaryVersion=draft.editingDiaryVersion||null;
+    editingWasOpen=!!draft.editingWasOpen;
+    $("#date").value=draft.date||todayISO();
+    $("#shift").value=draft.shift||"day";
+    $$("#shiftPills button").forEach(b=>b.classList.toggle("active",b.dataset.shift===$("#shift").value));
+    inspectors=draft.inspectors||0;
+    $("#notes").value=draft.notes||"";
+    $$(".staffPresence").forEach(x=>x.checked=(draft.staff||[]).includes(x.value));
+    (draft.entries||[]).forEach(st=>{ const row=addEntry(st); row._restore(st); });
+    (draft.equipment||[]).forEach(eq=>addEquipmentRow(eq.type,eq.location,eq.quantity,eq.owner));
+    if(draft.aconex) setAconex(draft.aconex);
+    if(editingDiaryId){ const b=$(".diary-save-btn"); if(b) b.textContent="שמור שינויים ביומן"; }
+  }finally{ diaryDraftRestoring=false; }
+  recalc();
+  return true;
+}
+
 async function showApp(){
   $("#login").hidden = !!session;
   $("#app").hidden = !session;
@@ -1295,6 +1362,7 @@ async function showApp(){
   $$(".staffPresence").forEach(x=>x.disabled=session.role!=="main");
   $("#who").textContent = `${session.name} · ${session.role==="main"?"משתמש ראשי":"משתמש משני"}`;
   $("#date").value ||= todayISO();
+  restoreDiaryDraft();
   recalc();
   try{ await loadDiaries(); }catch(e){ $("#formError").textContent = e.message; }
 }

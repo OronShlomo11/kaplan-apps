@@ -847,3 +847,8 @@ body.swipe-handoff #login,body.swipe-handoff #homeView,
 body.swipe-handoff #listView,body.swipe-handoff #newForm,
 body.swipe-handoff #diaryFormView,body.swipe-handoff #savedView,
 body.swipe-handoff .qa-defect-detail{animation:none!important}
+
+/* Traffic cut 27/12/2026: photos open on click, range picker */
+.qa-photo-btn,.diary-history-photo-btn{padding:0;border:0;background:transparent;cursor:pointer}
+.qa-photo-icon,.diary-history-photo-icon{display:flex;align-items:center;justify-content:center;min-height:72px;font-size:28px}
+#diaryRange,#qaRange{width:100%;margin:8px 0;padding:10px;border-radius:12px}

@@ -37,24 +37,41 @@ const Store = {
     try{ const b = await res.json(); detail = b.message || b.hint || b.code || ""; }catch{}
     throw new Error(`Supabase ${what} failed (${res.status})${detail ? ": " + detail : ""}`);
   },
-  async list(app){
+  async list(app, opts={}){
+    const since = opts.since || "";
     if(!this.configured){
-      if(app !== "dashboard") return this.localAll(app);
+      if(app !== "dashboard"){
+        let rows=this.localAll(app);
+        if(since && app==="diary") rows=rows.filter(r=>r.kind!=="diary" || String(r.payload?.date||"")>=since);
+        if(since && app==="qa") rows=rows.filter(r=>r.kind!=="defect" || String(r.payload?.openedAt||"")>=since || r.payload?.status!=="closed");
+        return rows;
+      }
       const seen = new Set(), rows = [];
       for(const r of [...this.localAll("dashboard"),
                       ...this.localAll("qa").filter(r=>DASH_KINDS.includes(r.kind))])
         if(!seen.has(r.id)){ seen.add(r.id); rows.push(r); }
       return rows;
     }
-    const filter = app === "dashboard"
+    let filter = app === "dashboard"
       ? `or=(app.eq.dashboard,and(app.eq.qa,kind.in.(${DASH_KINDS.join(",")})))`
       : `app=eq.${encodeURIComponent(app)}`;
+    // Traffic cut (Oron 27/12/2026): default load is the last week.
+    // Diary rows filter on the diary date; QA keeps every non-closed
+    // defect (work must not disappear) plus closed ones from the range.
+    if(since && app==="diary") filter += `&kind=eq.diary&payload-%3E%3Edate=gte.${encodeURIComponent(since)}`;
+    if(since && app==="qa") filter += `&kind=eq.defect&or=%28payload-%3E%3EopenedAt.gte.${encodeURIComponent(since)}%2Cpayload-%3E%3Estatus.neq.closed%29`;
     const res = await fetch(`${this.base()}?${filter}&select=*&order=created_at.desc`, {headers:this.headers()});
     if(!res.ok) await this.fail(res, "load");
     const rows = await res.json();
     if(app !== "dashboard") return rows;
     const seen = new Set();
     return rows.filter(r=>!seen.has(r.id) && seen.add(r.id));
+  },
+  async maxQaNumber(){
+    if(!this.configured) return Math.max(0,...this.localAll("qa").filter(r=>r.kind==="defect").map(r=>r.payload?.number||0));
+    const res=await fetch(`${this.base()}?app=eq.qa&kind=eq.defect&select=number%3Apayload-%3Enumber&order=payload-%3Enumber.desc&limit=1`,{headers:this.headers()});
+    if(!res.ok) await this.fail(res,"load");
+    const rows=await res.json(); return Number(rows[0]?.number)||0;
   },
   async upsert(app, kind, id, payload){
     const bucket = bucketOf(app);
@@ -79,24 +96,59 @@ function sessionKey(app){ return `github-apps:session:${app}`; }
 function getSession(app){ try{ return JSON.parse(localStorage.getItem(sessionKey(app))||"null"); }catch{ return null; } }
 function setSession(app, s){ s ? localStorage.setItem(sessionKey(app), JSON.stringify(s)) : localStorage.removeItem(sessionKey(app)); }
 
-// Compress a chosen photo in-browser. Falls back to the raw file as a
-// data URL if decoding fails (e.g. some HEIC files), instead of blocking.
-async function photoToDataUrl(file){
-  if(!file) return "";
+// Compress a chosen photo in-browser (Oron 27/12/2026): full photo
+// max 1024px at quality 0.7, plus a ~20KB thumbnail for lists and
+// Excel. A decode failure is a clear Hebrew error — never store a
+// huge original file silently.
+async function decodePhoto(file){
+  if(!file) throw new Error("לא נבחרה תמונה.");
   const raw = await new Promise((resolve,reject)=>{
-    const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=reject; r.readAsDataURL(file);
+    const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=()=>reject(new Error("קריאת התמונה נכשלה. נסה לצלם שוב.")); r.readAsDataURL(file);
   });
   try{
-    const img = await new Promise((resolve,reject)=>{
+    return await new Promise((resolve,reject)=>{
       const i=new Image(); i.onload=()=>resolve(i); i.onerror=reject; i.src=raw;
     });
-    const scale = Math.min(1, 1280/Math.max(img.naturalWidth, img.naturalHeight));
-    const canvas=document.createElement("canvas");
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-    return canvas.toDataURL("image/jpeg",0.72);
-  }catch{ return raw; }
+  }catch{ throw new Error("לא ניתן לקרוא את התמונה הזו. צלם תמונה חדשה או בחר תמונה אחרת."); }
+}
+function drawPhoto(img, maxSide, quality){
+  const scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+  return canvas.toDataURL("image/jpeg",quality);
+}
+async function photoPairToDataUrls(file){
+  const img=await decodePhoto(file);
+  const photo=drawPhoto(img,1024,0.7);
+  let thumb=drawPhoto(img,320,0.62);
+  if(thumb.length>42000) thumb=drawPhoto(img,240,0.5);
+  if(thumb.length>42000) thumb=drawPhoto(img,180,0.45);
+  return {photo, thumb};
+}
+async function photoToDataUrl(file){ return (await photoPairToDataUrls(file)).photo; }
+async function thumbFromDataUrl(src){
+  if(!src) return "";
+  try{
+    const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});
+    let thumb=drawPhoto(img,320,0.62);
+    if(thumb.length>42000) thumb=drawPhoto(img,240,0.5);
+    return thumb;
+  }catch{ return ""; }
+}
+// Lock a submit button while saving: double-tap with gloves or slow
+// reception must not create two records.
+function lockSubmit(form, savingText="שומר…"){
+  const btn=form?.querySelector('button[type="submit"], .diary-save-btn');
+  if(!btn || btn.disabled) return null;
+  const old=btn.textContent; btn.disabled=true; btn.textContent=savingText;
+  return ()=>{ btn.disabled=false; btn.textContent=old; };
+}
+function rangeSince(days){
+  if(!days) return "";
+  const d=new Date(todayISO()+"T12:00:00"); d.setDate(d.getDate()-(days-1));
+  return d.toISOString().slice(0,10);
 }
 
 // Free Hebrew -> English translation for the contractor view.
