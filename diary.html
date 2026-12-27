@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>יומן עבודה — תת״ק קפלן</title>
-<link rel="stylesheet" href="common.css?v=221">
+<link rel="stylesheet" href="common.css?v=227">
 <style>
 .diary-summary{flex-wrap:wrap}.diary-summary-cell{flex:1 1 28%}
-.diary-staff-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.diary-staff-option{display:flex;gap:8px;align-items:center;padding:12px;border:1px solid rgba(0,90,160,.18);border-radius:14px;background:rgba(255,255,255,.55)}
+.diary-staff-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.diary-staff-option{display:flex;gap:10px;align-items:center;margin:0;padding:10px 12px;min-height:48px;line-height:1.3;font-size:15px;border:1px solid rgba(0,90,160,.18);border-radius:14px;background:rgba(255,255,255,.55);cursor:pointer}
+.diary-staff-option>span{flex:1;min-width:0;overflow-wrap:break-word}
+.diary-staff-option input[type=checkbox]{width:22px;height:22px;min-width:22px;min-height:22px;padding:0;margin:0;flex:0 0 22px;accent-color:#0b6fa4}
 .diary-anat-pre{white-space:pre-wrap;font:inherit;line-height:1.55;background:rgba(255,255,255,.65);border-radius:14px;padding:12px}
 .diary-history-head{display:flex;flex-direction:column;gap:4px;width:100%;text-align:right;background:none;border:0;font:inherit;padding:6px 0;cursor:pointer}
 .diary-history-item.expanded{outline:2px solid #f5c400}
@@ -17,7 +19,7 @@
 .diary-history-actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
 .diary-history-item{cursor:pointer}
 .diary-home-state{font-weight:800;color:#0b3d66;margin:8px 2px}
-@media(max-width:560px){.diary-staff-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.diary-staff-grid{grid-template-columns:1fr}.diary-presence-grid{grid-template-columns:1fr 1fr}.diary-presence-grid .diary-staff-option{padding:9px 10px;font-size:14px}}
 </style>
 </head>
 <body class="diary-page">
@@ -90,11 +92,11 @@
 
       <section class="diary-card"><h2 class="diary-card-title">נוכחות עובדי אלקטרה</h2>
       <p class="muted small">עימאד וסובי ממלאים עבודות, תמונות, מספרי אנשים ופקחים. בכיר מסמן נוכחות של כל אחד בנפרד — לא חייבים להיות כולם.</p>
-      <div class="diary-staff-grid">
-        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="אורון"> אורון — מהנדס ביצוע</label>
-        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="לידן"> לידן — מנהל פרויקט</label>
-        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="סובי"> סובי — עוזר מנהל עבודה</label>
-        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="עימאד"> עימאד — מנהל עבודה</label>
+      <div class="diary-staff-grid diary-presence-grid">
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="אורון"><span>אורון — מהנדס ביצוע</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="לידן"><span>לידן — מנהל פרויקט</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="סובי"><span>סובי — עוזר מנהל עבודה</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="עימאד"><span>עימאד — מנהל עבודה</span></label>
       </div></section>
       <h2 class="diary-section-title">עבודות ופועלים</h2>
       <p class="muted small">הקש «הוסף שורת עבודה» — ייפתח חלון: קבלן ← תחנה/כניסה ← אזור ← מקטע ← פעולה ← פועלים. «שמור» סוגר את החלון, ואפשר לפתוח עוד אחת. ברירת המחדל היא CSCEC אינפרא 2, ובאיטום/תיקון סלארי CSCEC אינפרא 1; לחיצה על CSCEC פותחת חלון־בן אינפרא 1 / אינפרא 2 (ברירת מחדל: אינפרא 2).</p>
@@ -138,12 +140,12 @@
       <h2 class="diary-card-title">הערות ליומן Aconex</h2>
       <p class="muted small">הערות קבועות 1–6 בלבד. הערות יומיות לפי קטגוריה, בעברית ובאנגלית. ההערות באנגלית מועתקות בנפרד לאקונקס — לא שולחים לאישור בלי אישור אורון.</p>
       <div class="diary-staff-grid">
-        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="1" checked> 1 · אינפרא 1 מרמורק / לוגיסטיקה</label>
-        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="2" checked> 2 · ועדת הסדר תנועה Stage 0</label>
-        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="3" checked> 3 · סיור מנהלת הרק״ל</label>
-        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="4" checked> 4 · היתר אינפרא 2 מתעכב</label>
-        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="5" checked> 5 · כבל חשמל בלסקוב</label>
-        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="6" checked> 6 · טוסקניני מוקפא</label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="1" checked><span>1 · אינפרא 1 מרמורק / לוגיסטיקה</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="2" checked><span>2 · ועדת הסדר תנועה Stage 0</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="3" checked><span>3 · סיור מנהלת הרק״ל</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="4" checked><span>4 · היתר אינפרא 2 מתעכב</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="5" checked><span>5 · כבל חשמל בלסקוב</span></label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="6" checked><span>6 · טוסקניני מוקפא</span></label>
       </div>
       <label for="aconexCategory">קטגוריית הערה יומית</label>
       <select id="aconexCategory">
@@ -242,6 +244,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=221"></script>
-<script src="diary.js?v=226"></script>
+<script src="diary.js?v=227"></script>
 </body>
 </html>
