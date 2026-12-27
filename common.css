@@ -546,3 +546,27 @@ body.diary-editing .diary-save-btn{outline:3px solid #0b3d66;outline-offset:2px}
   .diary-history-actions button{flex:1 1 40%}
   .diary-history-edit{flex:1 1 100%!important}
 }
+
+/* ===== Diary v233: home screen — צור יומן חדש / יומנים שמורים ===== */
+#homeView[hidden],#diaryFormView[hidden],#savedView[hidden]{display:none!important}
+.diary-home-title{margin:6px 2px 14px;font-size:22px;font-weight:900;color:#0b3d66}
+.diary-home-card{display:flex;align-items:center;gap:14px;width:100%;text-align:start;border-radius:22px;padding:22px 18px;margin:0 0 14px;cursor:pointer;font:inherit;min-height:104px;transition:transform .12s ease,box-shadow .12s ease}
+.diary-home-card:active{transform:scale(.985)}
+.diary-home-new{background:linear-gradient(135deg,#ffd60a,#f5b301);color:#1a1400;border:1px solid rgba(245,179,1,.8);box-shadow:0 14px 30px rgba(245,179,1,.38)}
+.diary-home-saved{background:rgba(255,255,255,.9);color:#12212e;border:1.5px solid rgba(11,61,102,.22);box-shadow:0 10px 24px rgba(11,61,102,.12)}
+.diary-home-icon{flex:0 0 56px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;border-radius:18px;font-size:30px;font-weight:900;line-height:1}
+.diary-home-new .diary-home-icon{background:rgba(255,255,255,.55);color:#0b3d66}
+.diary-home-saved .diary-home-icon{background:#e8eff5;font-size:27px}
+.diary-home-card-text{flex:1;min-width:0}
+.diary-home-card-text strong{display:block;font-size:23px;font-weight:900;line-height:1.25}
+.diary-home-saved .diary-home-card-text strong{color:#0b3d66}
+.diary-home-card-text small{display:block;margin-top:4px;font-size:14.5px;font-weight:600;line-height:1.45;opacity:.82}
+.diary-home-count{flex:0 0 auto;background:#0b3d66;color:#fff;border-radius:999px;min-width:34px;padding:5px 11px;text-align:center;font-size:16px;font-weight:900}
+.diary-home-chevron{flex:0 0 auto;font-size:34px;font-weight:300;line-height:1;opacity:.55}
+.diary-home-hint{text-align:center;margin:4px 0 0}
+@media(prefers-reduced-motion:reduce){.diary-home-card{transition:none}}
+@media(max-width:420px){
+  .diary-home-card{padding:18px 15px;min-height:96px;gap:12px}
+  .diary-home-icon{flex-basis:50px;width:50px;height:50px;font-size:27px}
+  .diary-home-card-text strong{font-size:21px}
+}

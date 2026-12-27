@@ -129,6 +129,10 @@ let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
 let historyOpen = false, expandedDiaryId = null;
 let historyQuery = "";
+// Three separate screens, not one long page: "home" (צור יומן חדש /
+// יומנים שמורים), "form" (new diary or editing a saved one) and
+// "saved" (the saved diaries list). Login and saving land on home.
+let diaryView = "home";
 // Version number must be visible in the diary header itself (static pill
 // in diary.html), not only via common.js — a cached old common.js meant
 // no badge at all. Sync the pill to the diary.js actually loaded and
@@ -147,6 +151,48 @@ const extraContractors = [];
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
 // Edit / delete / export of saved diaries: admin Oron only.
 function isAdmin(){ return session?.role==="main" && isMainName(session.name||""); }
+// A half-filled diary is a draft: going home and back must not wipe
+// it, so the home card then says "המשך" instead of "צור יומן חדש".
+function hasDraft(){
+  return !!(editingDiaryId || $$("#entries .entryRow").length ||
+    $$("#equipment .equipmentRow").length || inspectors ||
+    ($("#notes")?.value||"").trim() || $$(".staffPresence:checked").length ||
+    aconexDailyRemarks.length);
+}
+function updateHome(){
+  const title=$("#newDiaryTitle"), sub=$("#newDiarySub");
+  if(title && sub){
+    if(editingDiaryId){
+      title.textContent = "המשך עריכת יומן";
+      sub.textContent = "היומן השמור שפתחת לעריכה מחכה — שום דבר לא אבד";
+    } else if(hasDraft()){
+      title.textContent = "המשך את היומן";
+      sub.textContent = "התחלת למלא יומן — הוא מחכה כמו שהשארת אותו";
+    } else {
+      title.textContent = "צור יומן חדש";
+      sub.textContent = "מילוי יומן עבודה — עבודות, פועלים, ציוד ופקחים";
+    }
+  }
+  const pill=$("#savedCountPill"), savedSub=$("#savedDiariesSub");
+  if(pill){ pill.hidden = !diaries.length; pill.textContent = diaries.length; }
+  if(savedSub) savedSub.textContent = diaries.length
+    ? `צפייה ביומנים שכבר נשמרו · אחרון: ${fmtDate(diaries[0].date)}`
+    : "צפייה ביומנים שכבר נשמרו";
+}
+function showView(view){
+  diaryView = view;
+  historyOpen = view === "saved";
+  if($("#homeView")) $("#homeView").hidden = view !== "home";
+  if($("#diaryFormView")) $("#diaryFormView").hidden = view !== "form";
+  if($("#savedView")) $("#savedView").hidden = view !== "saved";
+  if($("#historyCard")) $("#historyCard").hidden = view !== "saved";
+  // Save / WhatsApp / copy belong to the form screen only.
+  if($("#bottomBar")) $("#bottomBar").hidden = !session || view !== "form";
+  if($("#homeBtn")) $("#homeBtn").hidden = view === "home";
+  if(view === "saved") renderHistory();
+  if(view === "home") updateHome();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
 function labelOf(list, value, he=true){
   const item = list.find(([v])=>v===value);
   return item ? (he ? item[1] : item[2]) : (value || "");
@@ -808,6 +854,7 @@ function renderHistory(){
   if(countEl) countEl.textContent = q
     ? `${visible.length} מתוך ${diaries.length} יומנים`
     : diaries.length===1 ? "יומן אחד" : `${diaries.length} יומנים`;
+  updateHome();
   $("#history").innerHTML = visible.length ? visible.map(raw=>{
     const d=diarySummaryData(raw);
     const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
@@ -906,29 +953,24 @@ function editDiary(id){
   setAconex(d.aconex);
   const saveBtn = $(".diary-save-btn");
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
-  historyOpen = false; $("#historyCard").hidden = true;
   if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = false;
-  if($("#savedBtn")) $("#savedBtn").hidden = true;
   document.body.classList.add("diary-editing");
   $("#modeBanner")?.classList.add("editing");
   if($("#homeState")) $("#homeState").innerHTML =
     "✏️ עורך יומן שמור · " + fmtDate(d.date) + " · " + (d.shift==="night"?"לילה":"בוקר") +
-    "<small>שנה מה שצריך ולחץ «שמור שינויים ביומן» למטה — היומן יתעדכן ותחזור למסך בית נקי.</small>";
+    "<small>שנה מה שצריך ולחץ «שמור שינויים ביומן» למטה — היומן יתעדכן ותחזור למסך הבית.</small>";
   $("#formError").textContent = "";
   recalc();
-  window.scrollTo({top:0, behavior:"smooth"});
+  showView("form");
 }
 
-// Clean home screen: a brand-new diary, nothing left mid-process.
-// Saved diaries stay behind the "יומנים שמורים" button.
+// Back to the home screen with a clean form behind "צור יומן חדש" —
+// nothing left mid-process. Saved diaries are their own screen.
 function resetToHome(){
   editingDiaryId = null;
   expandedDiaryId = null;
-  historyOpen = false;
-  if($("#historyCard")) $("#historyCard").hidden = true;
   const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
   if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = true;
-  if($("#savedBtn")){ $("#savedBtn").hidden = false; $("#savedBtn").textContent = "יומנים שמורים"; }
   document.body.classList.remove("diary-editing");
   $("#modeBanner")?.classList.remove("editing");
   if($("#homeState")) $("#homeState").textContent = "יומן עבודה חדש";
@@ -946,7 +988,7 @@ function resetToHome(){
   $("#langHe")?.classList.add("active"); $("#langEn")?.classList.remove("active");
   $("#formError").textContent = "";
   recalc();
-  window.scrollTo({top:0, behavior:"smooth"});
+  showView("home");
 }
 
 async function saveDiary(ev){
@@ -980,9 +1022,11 @@ function exportCsv(diaryId){
 async function showApp(){
   $("#login").hidden = !!session;
   $("#app").hidden = !session;
-  if($("#bottomBar")) $("#bottomBar").hidden = !session;
   document.body.classList.toggle("diary-logged-in", !!session);
   renderEquipmentQuick();
+  // Entering the app lands on the home screen: צור יומן חדש /
+  // יומנים שמורים — not straight into the form.
+  showView("home");
   if(!session) return;
   $$(".staffPresence").forEach(x=>x.disabled=session.role!=="main");
   $("#who").textContent = `${session.name} · ${session.role==="main"?"משתמש ראשי":"משתמש משני"}`;
@@ -1051,12 +1095,9 @@ syncBanner($("#sync"));
 showApp();
 setInterval(()=>{ if(session) loadDiaries().catch(()=>{}); }, 60000);
 
-document.getElementById("savedBtn")?.addEventListener("click",()=>{
-  historyOpen = !historyOpen;
-  const c=document.getElementById("historyCard"); c.hidden=!historyOpen;
-  document.getElementById("savedBtn").textContent = historyOpen ? "סגור יומנים שמורים" : "יומנים שמורים";
-  if(historyOpen){ renderHistory(); c.scrollIntoView({behavior:"smooth",block:"start"}); }
-});
+document.getElementById("newDiaryBtn")?.addEventListener("click",()=>showView("form"));
+document.getElementById("savedDiariesBtn")?.addEventListener("click",()=>showView("saved"));
+document.getElementById("homeBtn")?.addEventListener("click",()=>showView("home"));
 document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
   if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
   resetToHome();
