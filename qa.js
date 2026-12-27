@@ -108,16 +108,16 @@ const SOURCE_OPTIONS=["plan","ssr","other"];
 // Longest phrases first, so יריעות איטום wins over יריעות and איטום.
 const SITE_TERMS_EN = [
   ["יריעות איטום","Waterproofing membrane"],["יריעת איטום","Waterproofing membrane"],
-  ["הד וואל","Headwall"],["הדוול","Headwall"],["הד-וול","Headwall"],["הד וול","Headwall"],["headwall","Headwall"],["head wall","Headwall"],
+  ["הד וואל","Headwall"],["הדוול","Headwall"],["הד-וול","Headwall"],["הד־וול","Headwall"],["הד וול","Headwall"],["headwall","Headwall"],["head wall","Headwall"],
   ["קירות תמך","Retaining walls"],["קיר תמך","Retaining wall"],
   ["קירות צד","Side walls"],["קיר צד","Side wall"],
-  ["קירות פנים","Inner walls"],["קיר פנים","Inner wall"],
+  ["קירות פנים","Internal walls"],["קיר פנים","Internal wall"],
   ["קיר היקפי","Perimeter wall"],["קיר חיצוני","External wall"],["קיר פנימי","Internal wall"],
   ["חדר מדרגות","Stair room"],["מהלך מדרגות","Stair flight"],["חדר פיצוץ","Blast room"],
   ["חדר טכני","Technical room"],["אזור טכני","Technical area"],["אזור ציבורי","Public area"],
   ["רצפת בסיס","Base Slab"],["תקרה עליונה","Top slab"],["בטון רזה","Lean concrete"],
   ["עצר מים","Waterstop"],["sikaswell","SikaSwell waterstop profile"],["סיקה סוול","SikaSwell waterstop profile"],
-  ["שוחות","Manholes"],["שוחה","Manhole"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
+  ["צינורות ניקוז","Drainage pipes"],["צינור ניקוז","Drainage pipe"],["שוחות","Manholes"],["שוחה","Manhole"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
   ["תעלת ניקוז","Drainage channel"],["מעלית משא","Freight elevator"],
   ["טראק פלור","Track floor"],["טראקבד","Trackbed"],
   ["יריעות","Membrane"],["יריעה","Membrane"],["איטום","Waterproofing"],
@@ -125,7 +125,7 @@ const SITE_TERMS_EN = [
   ["מקטעים","Sections"],["מקטע","Section"],["תחנה","Station"],["כניסות","Entrances"],["כניסה","Entrance"],
   ["לסקוב","Laskov"],["טוסקניני","Toscanini"],["קפלן","Kaplan"],
   ["עמודים","Columns"],["עמוד","Column"],["קירות","Walls"],["קיר","Wall"],
-  ["תקרה","Ceiling"],["רצפה","Floor"],["סלאב","Slab"],["ברזל","Rebar"],["זיון","Reinforcement"],
+  ["תקרה","Ceiling"],["רצפה","Floor slab"],["אצפה","Floor slab"],["סלאב","Slab"],["ברזל","Rebar"],["זיון","Reinforcement"],
   ["בטון","Concrete"],["תבניות","Formwork"],["תבנית","Formwork"],
   ["הארקות","Grounding"],["הארקה","Grounding"],["צנרת","Piping"],["צינור","Pipe"],
   ["פתחים","Openings"],["פתח","Opening"],["בלוקים","Blocks"],["סטרטים","Struts"],["סטראטים","Struts"],
@@ -138,23 +138,23 @@ const SITE_TERMS_EN = [
   ["מערביים","West"],["מערביות","West"],["מערבית","West"],["מערבי","West"],["מערב","West"],
   ["מזרחיים","East"],["מזרחיות","East"],["מזרחית","East"],["מזרחי","East"],["מזרח","East"],
   ["ניקיון ברזל","Rebar Cleaning"],["עבודות ברזל","Rebar Works"],["טפסנות","Formwork"],["ניקיון","Cleaning"],
-  ["ברזל חיזוק","Reinforcement"],["מוטות ברזל","Rebar"],["מוט ברזל","Rebar"],["רשת ברזל","Reinforcement mesh"],
-  ["חפיפת ברזל","Rebar overlap"],["חפיפה","Overlap"],["עיגון","Anchorage"],["ווים","Hooks"],["קרסים","Hooks"],
-  ["קלמרות","Shear links"],["חישוקים","Stirrups"],["מרווחים","Spacers"],["כיסוי בטון","Concrete cover"],
+  ["תוספת ברזל","Additional reinforcement"],["ברזל חיזוק","Additional reinforcement"],["מוטות L","L-shaped rebar"],["ברזלים L","L-shaped rebar"],["מוטות ברזל","Rebar bars"],["מוט ברזל","Rebar bar"],["מוטות","Rebar bars"],["רשת ברזל","Reinforcement mesh"],
+  ["אורך חפיפה","Lap length"],["חפיפת ברזל","Rebar lap"],["חפיפה","Lap"],["הפחייה","Lap"],["עיגון","Anchorage"],["ווים","Hooks"],["קרסים","Hooks"],
+  ["קלמרות","Shear links"],["חישוקים","Stirrups"],["ספייסרים","Spacers"],["מרווחים","Spacers"],["כיסוי בטון","Concrete cover"],
   ["גובה סטטי","Effective depth"],["מפלס יציקה","Casting level"],["סדקים","Cracks"],["סדק","Crack"],
   ["חלות","Honeycombing"],["קיני חצץ","Honeycombing"],["גמר בטון","Concrete finish"],["משטח חלק","Smooth surface"],
   ["יריעת ניקוז","Drainage membrane"],["חיבור הארקה","Grounding connection"],["כבל הארקה","Grounding cable"],
   ["מוט הארקה","Grounding rod"],["ריתוך הארקה","Grounding weld"],["הארקת יסוד","Foundation grounding"],
-  ["צנרת חשמל","Electrical conduits"],["תעלת כבלים","Cable tray"],["קופסת חיבורים","Junction box"],
+  ["צינורות","Pipes"],["צנרת חשמל","Electrical conduits"],["תעלת כבלים","Cable tray"],["קופסת חיבורים","Junction box"],
   ["פתח זמני","Temporary opening"],["חיזוק פתחים","Opening reinforcement"],["שופ דרוינג","Shop drawing"],
   ["תוכנית יציקה","Casting Plan"],["פיקוח עליון","Supervision inspection"],["בקרת איכות","Quality Control"],
-  ["אשפרת בטון","Concrete curing"],["בד אשפרה","Curing blanket"],["פירוק תבניות","Formwork dismantling"],
+  ["אשפרת בטון","Concrete curing"],["בד אשפרה","Curing blanket"],["פירוק תבניות","Formwork dismantling / striking"],
   ["תבנית קיר","Wall formwork"],["ספסל ברזל","Rebar bench"],["שכבה העליונה","Top layer"],["שכבה התחתונה","Bottom layer"],["שכבה עליונה","Top layer"],["שכבה תחתונה","Bottom layer"],
   ["ברזל עליון","Top rebar"],["ברזל תחתון","Bottom rebar"],["קיר מדרגות","Stair wall"],["מהלכי מדרגות","Stair flights"],
   ["פודסט","Landing"],["מעקה","Handrail"],["בלוקים","Blocks"],["טיח","Plaster"],["ריצוף","Tiling"],
   ["איטום קירות","Wall waterproofing"],["איטום רצפה","Floor waterproofing"],["חומר איטום","Waterproofing material"],
   ["הד-וול צפוני","North headwall"],["הד וואל צפוני","North headwall"],["הד-וול דרומי","South headwall"],["הד וואל דרומי","South headwall"],
-  ["לא מעוגן","not anchored"],["מעוגן","anchored"],["לא מחובר","not connected"],["מחובר","connected"],["של","of"],
+  ["חסרים","Missing"],["חסרות","Missing"],["חסרה","Missing"],["חסר","Missing"],["עליון","Top"],["תחתון","Bottom"],["פנימי","Internal"],["חיצוני","External"],["לא מעוגן","not anchored"],["מעוגן","anchored"],["לא מחובר","not connected"],["מחובר","connected"],["של","of"],
 ].sort((a,b)=>b[0].length-a[0].length);
 const HE_PREFIX_EN = {"ו":"and ","ב":"in ","ל":"to ","מ":"from ","ה":"the ","ש":"that "};
 function translateSiteTerms(text){
@@ -176,10 +176,10 @@ function translateSiteTerms(text){
 
 // --- Better Hebrew -> English: phrase templates first, API second, site-term fixes last ---
 const PHRASE_EN = [
-  [/חסרים?\s+/g,"Missing "],[/חסרה\s+/g,"Missing "],[/לא בוצע/g,"was not executed"],[/לא בוצעה/g,"was not executed"],
-  [/לא תקין/g,"is not in good condition"],[/לא תקינה/g,"is not in good condition"],[/נדרש לתקן/g,"must be repaired"],
-  [/יש לתקן/g,"must be repaired"],[/נדרש/g,"is required"],[/לפי התוכנית/g,"according to the drawings"],
-  [/לפי תוכנית/g,"according to the drawings"],[/לפי הנחיות המתכנן/g,"according to the designer's instructions"],
+  [/חסרים\s+/g,"Missing "],[/חסרות\s+/g,"Missing "],[/חסרה\s+/g,"Missing "],[/חסר\s+/g,"Missing "],[/לא בוצע/g,"was not executed"],[/לא בוצעה/g,"was not executed"],
+  [/לא תקין/g,"is not installed correctly"],[/לא תקינה/g,"is not installed correctly"],[/ממתין לבדיקה/g,"Awaiting inspection"],[/ממתינה לבדיקה/g,"Awaiting inspection"],[/נדרש לתקן/g,"must be repaired"],
+  [/יש לתקן/g,"must be repaired"],[/נדרש/g,"is required"],[/לפי התוכנית/g,"as per the drawings"],
+  [/לפי תוכנית/g,"as per the drawings"],[/לפי הנחיות המתכנן/g,"per the designer's instructions"],
   [/לפחות/g,"at least"],[/במקום/g,"instead of"],[/סביב/g,"around"],[/מתחת ל/g,"below "],[/מעל/g,"above"],
   [/בצד הצפוני/g,"on the north side"],[/בצד הדרומי/g,"on the south side"],[/בצד המערבי/g,"on the west side"],[/בצד המזרחי/g,"on the east side"],
   [/נבדק באתר/g,"checked on site"],[/התיקון תקין/g,"the repair is in good condition"],[/עדיין חסר/g,"still missing"],
@@ -187,31 +187,53 @@ const PHRASE_EN = [
   [/לא הותקן/g,"was not installed"],[/לא הותקנה/g,"was not installed"],[/יש להוסיף/g,"must be added"],
   [/ס״מ/g,"cm"],[/ס"מ/g,"cm"],[/מ״מ/g,"mm"],[/מ"מ/g,"mm"],[/מ״ר/g,"m²"],[/קוב/g,"m³"]
 ];
-function polishEnglish(text){
+function polishEnglish(text, heSource){
   let out = translateSiteTerms(String(text||""));
+  const he = String(heSource||"");
   out = out.replace(/\biron bars?\b/gi,"rebar").replace(/\bsteel bars?\b/gi,"rebar")
     .replace(/\bwaterproofing sheets?\b/gi,"waterproofing membrane")
     .replace(/\bsheeting\b/gi,"waterproofing membrane")
     .replace(/\bwater barrier\b/gi,"waterstop").replace(/\bwater stop\b/gi,"waterstop")
     .replace(/\btrenches\b/gi,"manholes").replace(/\btrench\b/gi,"manhole")
-    .replace(/\breinforcing steel\b/gi,"reinforcement").replace(/\bL-shaped rebars\b/gi,"L-shaped rebar")
+    .replace(/\breinforcing steel\b/gi,"additional reinforcement")
+    .replace(/\bL-shaped rebars\b/gi,"L-shaped rebar")
     .replace(/\bnot in good condition\b/gi,"not installed correctly")
+    .replace(/\balso needs to be added\b/gi,"is also required")
+    .replace(/\baccording to the designer'?s instructions\b/gi,"per the designer's instructions")
+    .replace(/\baccording to the drawings\b/gi,"as per the drawings")
+    .replace(/(\d+)\s*cm are required\b/gi,"$1 cm is required")
     .replace(/\bSikaSwell\b(?!\s+waterstop)/g,"SikaSwell waterstop profile")
     .replace(/\bheadwall\b/gi,"Headwall").replace(/\bformworks\b/gi,"formwork")
-    .replace(/\bgroundings\b/gi,"grounding").replace(/\s+([.,;:])/g,"$1").replace(/\s{2,}/g," ").trim();
-  if(out) out = out.charAt(0).toUpperCase()+out.slice(1);
+    .replace(/\bgroundings\b/gi,"grounding");
+  // Context fixes: only when the Hebrew source proves the term, so a real
+  // retaining wall / roof / stairs elsewhere is never rewritten.
+  if(/הד[-־ ]?וול|הד וואל|הדוול/.test(he))
+    out = out.replace(/\bretaining wall\b/gi,"headwall");
+  if(/רצפה|אצפה/.test(he))
+    out = out.replace(/\broof\b/gi,"floor slab")
+             .replace(/\bwaterproofing membranes of the\b/gi,"waterproofing membrane of the");
+  if(/חפיפה|הפחייה/.test(he))
+    out = out.replace(/\bA\s+(\d+)-cm overlap was performed\b/gi,"lap length is $1 cm")
+             .replace(/\boverlap\b/gi,"lap");
+  if(/מהלך מדרגות|מהלכי מדרגות/.test(he))
+    out = out.replace(/\bin the stairs\b/gi,"in the stair flight")
+             .replace(/\bstairs\b/gi,"stair flight");
+  if(/ברזל חיזוק|תוספת ברזל/.test(he) && !/additional reinforcement/i.test(out))
+    out = out.replace(/\breinforcement\b/i,"additional reinforcement");
+  out = out.replace(/\s+([.,;:])/g,"$1").replace(/\s{2,}/g," ").trim();
+  out = out.replace(/(^|[.!?]\s+|\n\s*)([a-z])/g,(m,pre,c)=>pre+c.toUpperCase());
   return out;
 }
 async function translateDescriptionHeToEn(text){
   const src = String(text||"").trim();
-  if(!src || !/[\u0590-\u05FF]/.test(src)) return polishEnglish(src);
+  if(!src || !/[\u0590-\u05FF]/.test(src)) return polishEnglish(src, src);
   // Try phrase templates + glossary; if fully English, no API needed.
   let local = src;
   for(const [re,enPhrase] of PHRASE_EN) local = local.replace(re,enPhrase);
-  local = polishEnglish(local);
+  local = polishEnglish(local, src);
   if(!/[\u0590-\u05FF]/.test(local)) return local;
   const api = await translateHeToEn(src); // existing service in common.js
-  return polishEnglish(api && api!==src ? api : local);
+  return polishEnglish(api && api!==src ? api : local, src);
 }
 
 // --- Autocorrect suggestions: never change text silently, user taps a suggestion ---
@@ -367,7 +389,7 @@ function sectionLabel(element, section, lang){
 function locationLabel(d, lang){
   const L = locOf(d), i = (lang || (en()?"en":"he")) === "en" ? 1 : 0;
   const area = [AREAS[L.area].he, AREAS[L.area].en][i];
-  const detail = i ? translateSiteTerms(L.detail) : L.detail;
+  const detail = i ? polishEnglish(L.detail, L.detail) : L.detail;
   const el = ELEMENT_DEFS[L.element];
   if(!el || L.element === "other") return detail ? `${area} · ${detail}` : area;
   const parts = [area, [el.he, el.en][i]];
@@ -564,11 +586,11 @@ function renderList(){
     : `${openInList} פתוחים · ${awaitingInList} ממתינים לבדיקה · ${list.length-openInList-awaitingInList} סגורים`;
 
   $("#list").innerHTML = list.length ? list.map(d=>{
-    const desc = en() ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
-    const closeDesc = en() ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description) : d.closure?.description;
+    const desc = en() ? polishEnglish(d.descriptionEn || d.description, d.description) : d.description;
+    const closeDesc = en() ? polishEnglish(d.closure?.descriptionEn || d.closure?.description, d.closure?.description) : d.closure?.description;
     const photos = photosOf(d), cPhotos = closurePhotosOf(d), rPhotos = repairPhotosOf(d);
-    const repairDesc = en() ? (d.repair?.description || "") : (d.repair?.descriptionHe || d.repair?.description || "");
-    const returnNote = en() ? (d.lastReturn?.noteEn || d.lastReturn?.note || "") : (d.lastReturn?.note || "");
+    const repairDesc = en() ? polishEnglish(d.repair?.description || "") : (d.repair?.descriptionHe || d.repair?.description || "");
+    const returnNote = en() ? polishEnglish(d.lastReturn?.noteEn || d.lastReturn?.note || "", d.lastReturn?.note) : (d.lastReturn?.note || "");
     const expanded = expandedId === d.id;
     // Edit select: the six current types; an old defect in a removed type keeps
     // its own type as an extra option, so saving an edit never retypes it silently.
@@ -584,7 +606,7 @@ function renderList(){
             <span class="qa-badge ${d.status}">${d.status==="awaiting" ? (en()?"Awaiting inspection":"ממתין לבדיקה") : d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed ✓":"סגור ✓")}</span>
           </div>
           <p class="qa-defect-desc">${esc(desc)}</p>
-          <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc(categoryLabel(d.category)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(en() ? translateSiteTerms(d.sourceDetail) : d.sourceDetail)}`:""}</p>
+          <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc(categoryLabel(d.category)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(en() ? polishEnglish(d.sourceDetail, d.sourceDetail) : d.sourceDetail)}`:""}</p>
           ${ageChip(d)}
         </div>
       </div>
@@ -1008,7 +1030,7 @@ async function editDefectInner(ev, form){
     const {id, ...payload} = d; // same id -> updates same defect, no duplicate
     payload.description = description;
     const manualEn = $(".editDescEn", form)?.value.trim();
-    payload.descriptionEn = manualEn ? polishEnglish(manualEn) : await translateDescriptionHeToEn(description);
+    payload.descriptionEn = manualEn ? polishEnglish(manualEn, description) : await translateDescriptionHeToEn(description);
     payload.category = isElco() ? "grounding" : $(".editCategory", form).value;
     payload.sourceType = $(".editSource", form).value;
     payload.sourceDetail = $(".editSourceDetail", form).value.trim();
@@ -1098,14 +1120,14 @@ async function exportCsv(lang){
   for(const d of exportDefects){
     const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
       categoryLabel(d.category)[i],
-      isEn ? polishEnglish(d.descriptionEn || d.description) : d.description,
+      isEn ? polishEnglish(d.descriptionEn || d.description, d.description) : d.description,
       ...Array(maxOpenPhotos).fill(""),
-      ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail):""),
+      ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? polishEnglish(d.sourceDetail, d.sourceDetail) : d.sourceDetail):""),
       d.opener, d.openedAt, statusLabel(d, isEn),
-      isEn ? (d.repair?.description||"") : (d.repair?.descriptionHe || d.repair?.description || ""),
+      isEn ? polishEnglish(d.repair?.description||"") : (d.repair?.descriptionHe || d.repair?.description || ""),
       ...Array(maxRepairPhotos).fill(""),
       d.repair?.submittedBy||"", d.repair?.submittedAt||"",
-      isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
+      isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "", d.closure?.description) : (d.closure?.description||""),
       ...Array(maxClosurePhotos).fill(""),
       d.closure?.closedBy||"", d.closure?.closedAt||""]);
     r.height = 108; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
@@ -1176,12 +1198,12 @@ async function exportPdf(lang){
     ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Contractor Repair","Repair Photo","Closure","Closure Photo"]
     : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","תיקון קבלן","תמונת תיקון","סגירה","תמונת סגירה"];
   const rows = (await Promise.all(scopedDefects().map(async d=>{
-    const desc = isEn ? polishEnglish(d.descriptionEn || d.description) : d.description;
-    const closeDesc = isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
+    const desc = isEn ? polishEnglish(d.descriptionEn || d.description, d.description) : d.description;
+    const closeDesc = isEn ? polishEnglish(d.closure?.descriptionEn || d.closure?.description || "", d.closure?.description) : (d.closure?.description || "");
     const status = statusLabel(d, isEn);
-    const repair = d.repair ? `${esc(isEn ? d.repair.description : (d.repair.descriptionHe || d.repair.description))}<br><small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small>` : "";
+    const repair = d.repair ? `${esc(isEn ? polishEnglish(d.repair.description) : (d.repair.descriptionHe || d.repair.description))}<br><small>${esc(d.repair.submittedBy||"")} · ${fmtDate(d.repair.submittedAt)}</small>` : "";
     const rPhotos = (await exportThumbs(repairPhotosOf(d), repairThumbsOf(d))).map(src=>`<img src="${src}" style="width:90px">`).join(" ");
-    const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + (isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail) : "");
+    const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + (isEn ? polishEnglish(d.sourceDetail, d.sourceDetail) : d.sourceDetail) : "");
     const opened = `${esc(d.opener)}<br>${fmtDate(d.openedAt)}`;
     const closure = d.closure
       ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
