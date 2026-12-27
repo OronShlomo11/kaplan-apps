@@ -1,7 +1,8 @@
 "use strict";
 // דשבורד מהנדס ביצוע — מסך אחד: יומנים, בקרת איכות, יציקות, צ׳קליסטים, לו״ז, סיכומים, חשבון.
 // קורא מ־Supabase app_records כמו diary/qa (Store מ־common.js, config.js).
-const MAIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"; // קוד ראשי, כמו ביומן
+const MAIN_HASH = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"; // קוד דשבורד
+const MAIN_NAME = "אורון שלמה";
 let diaries = [], defects = [], checklists = [], schedule = [];
 let month = todayISO().slice(0,7); // YYYY-MM
 
@@ -143,9 +144,9 @@ async function refresh(){
 
 async function login(ev){
   ev.preventDefault();
-  const name = $("#name").value.trim(), code = $("#code").value.trim();
-  if(await sha256(code) !== MAIN_HASH){ $("#loginError").textContent = "קוד שגוי"; return; }
-  setSession("dashboard",{name:name||"אורון",role:"main"});
+  const name = $("#name").value.trim().replace(/\s+/g," "), code = $("#code").value.trim();
+  if(name !== MAIN_NAME || await sha256(code) !== MAIN_HASH){ $("#loginError").textContent = "שם או קוד שגויים"; return; }
+  setSession("dashboard",{name:MAIN_NAME,role:"main"});
   showApp();
 }
 function showApp(){
@@ -159,5 +160,6 @@ document.addEventListener("DOMContentLoaded", ()=>{
   $("#refreshBtn").addEventListener("click", refresh);
   $("#accountBtn").addEventListener("click", produceAccount);
   $("#logoutBtn").addEventListener("click", ()=>{ setSession("dashboard",null); location.reload(); });
-  if(getSession("dashboard")?.role === "main") showApp();
+  const s = getSession("dashboard");
+  if(s?.role === "main" && s?.name === MAIN_NAME) showApp(); else if(s) setSession("dashboard",null);
 });
