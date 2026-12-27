@@ -166,16 +166,20 @@ document.addEventListener("dragstart", e=>e.preventDefault());
     bannerHash = hash;
     const bar = document.createElement("div");
     bar.setAttribute("role","alert");
-    bar.style.cssText = "position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99999;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:rgba(11,42,61,.92);color:#fff;font:600 15px -apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px)";
+    // Inline width:auto on the buttons is load-bearing: common.css sets
+    // button{width:100%} on mobile, which otherwise inflates "עדכן עכשיו"
+    // to the full bar width and pushes the banner off-screen (RTL: left).
+    bar.style.cssText = "position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99999;box-sizing:border-box;max-width:calc(100vw - 24px);display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:rgba(11,42,61,.92);color:#fff;font:600 15px -apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)";
     const text = document.createElement("span");
     text.textContent = "יש גרסה חדשה של האפליקציה";
+    text.style.cssText = "flex:1 1 auto;min-width:0;line-height:1.35";
     const btn = document.createElement("button");
     btn.textContent = "עדכן עכשיו";
-    btn.style.cssText = "flex:0 0 auto;border:0;border-radius:999px;padding:9px 16px;background:#ffd60a;color:#0b2a3d;font:700 15px inherit;cursor:pointer";
+    btn.style.cssText = "flex:0 0 auto;width:auto;min-width:0;min-height:44px;white-space:nowrap;box-shadow:none;border:0;border-radius:999px;padding:9px 16px;background:#ffd60a;color:#0b2a3d;font:700 15px inherit;cursor:pointer";
     btn.onclick = ()=> location.replace(targetUrl(hash));
     const x = document.createElement("button");
     x.textContent = "✕"; x.setAttribute("aria-label","סגור");
-    x.style.cssText = "flex:0 0 auto;border:0;background:transparent;color:#fff;font-size:16px;cursor:pointer;padding:6px";
+    x.style.cssText = "flex:0 0 auto;width:auto;min-width:0;min-height:44px;box-shadow:none;border:0;background:transparent;color:#fff;font-size:16px;cursor:pointer;padding:6px";
     x.onclick = ()=>{ sessionStorage.setItem("autoupdate:dismissed", hash); bar.remove(); bannerHash=""; };
     bar.append(text, btn, x);
     (document.body || document.documentElement).appendChild(bar);
