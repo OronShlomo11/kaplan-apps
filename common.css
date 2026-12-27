@@ -840,3 +840,10 @@ html[dir="ltr"] .diary-shell.swipe-dragging,html[dir="ltr"] .diary-shell.swipe-s
   will-change:transform}
 @media(prefers-reduced-motion:reduce){
   .qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{transition:none!important}}
+/* Swipe handoff frame: the real destination screen is swapped in under
+   the underlay clone that already showed it — its entrance fade/rise
+   must not replay, or the previous screen visibly jumps at drag end. */
+body.swipe-handoff #login,body.swipe-handoff #homeView,
+body.swipe-handoff #listView,body.swipe-handoff #newForm,
+body.swipe-handoff #diaryFormView,body.swipe-handoff #savedView,
+body.swipe-handoff .qa-defect-detail{animation:none!important}

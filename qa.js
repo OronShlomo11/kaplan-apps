@@ -3,6 +3,14 @@
 // so scroll over ~0.55-0.85s with an ease-in-out curve instead.
 let qaScrollAnim = null;
 function qaSlowScrollTo(targetY){
+  // Swipe handoff: the underlay already shows the destination at its
+  // final scroll position — land there instantly, no scroll jump.
+  if(document.body && document.body.classList.contains("swipe-handoff")){
+    if(qaScrollAnim) cancelAnimationFrame(qaScrollAnim);
+    qaScrollAnim = null;
+    window.scrollTo({top:targetY, behavior:"instant"});
+    return;
+  }
   const startY = window.scrollY;
   const distance = targetY - startY;
   if(!distance) return;
@@ -1240,6 +1248,7 @@ function qaSwipeReset(animate, dx, vel){
   } else if(!animate) qaRemoveUnderlay();
   qaSwipeEls().forEach(el=>{
     el.classList.remove("swipe-dragging");
+    if(!dur){ el.classList.remove("swipe-settling"); el.style.transitionDuration = ""; }
     if(dur){
       el.classList.add("swipe-settling");
       el.style.transitionDuration = dur + "ms";
@@ -1254,11 +1263,22 @@ function qaSwipeFinish(dx, vel){
   const dir = dx < 0 ? -1 : 1;
   const instant = qaSwipeInstant();
   const done = ()=>{
-    // The underlay already IS the destination screen, in place and
-    // undimmed — swap in the real one with no extra fade-in.
+    // Seamless handoff (no end-of-drag jump): the underlay already IS
+    // the destination screen, in place and undimmed. Render the real
+    // destination underneath it first — entrance animation suppressed
+    // (.swipe-handoff) and scroll landed instantly at the position the
+    // underlay was showing — then remove the underlay and clear the
+    // slide transform in the same frame, so nothing moves.
+    const keepY = window.scrollY || 0;
+    document.body.classList.add("swipe-handoff");
+    const went = qaGoBack();
+    window.scrollTo({top: view === "home" ? 0 : keepY, behavior:"instant"});
     qaRemoveUnderlay();
     qaSwipeReset(false);
-    if(qaGoBack() && navigator.vibrate) navigator.vibrate(15);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      document.body.classList.remove("swipe-handoff");
+    }));
+    if(went && navigator.vibrate) navigator.vibrate(15);
   };
   if(instant){ done(); return; }
   const w = window.innerWidth || 390;

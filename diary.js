@@ -271,7 +271,9 @@ function showView(view){
   if($("#diaryBackRow")) $("#diaryBackRow").hidden = view === "home";
   if(view === "saved") renderHistory();
   if(view === "home") updateHome();
-  window.scrollTo({top:0, behavior:"smooth"});
+  // Swipe handoff: land instantly where the underlay already was.
+  window.scrollTo({top:0,
+    behavior: document.body.classList.contains("swipe-handoff") ? "instant" : "smooth"});
 }
 function labelOf(list, value, he=true){
   const item = list.find(([v])=>v===value);
@@ -1517,6 +1519,7 @@ function diarySwipeReset(animate, dx, vel){
   } else if(!animate) diaryRemoveUnderlay();
   diarySwipeEls().forEach(el=>{
     el.classList.remove("swipe-dragging");
+    if(!dur){ el.classList.remove("swipe-settling"); el.style.transitionDuration = ""; }
     if(dur){
       el.classList.add("swipe-settling");
       el.style.transitionDuration = dur + "ms";
@@ -1533,11 +1536,22 @@ function diarySwipeFinish(dx, vel){
   // spring back first, then let diaryGoBack decide.
   const instant = diarySwipeInstant();
   const done = ()=>{
-    // The underlay already IS the destination screen, in place and
-    // undimmed — swap in the real one with no extra fade-in.
+    // Seamless handoff (no end-of-drag jump): the underlay already IS
+    // the destination screen, in place and undimmed. Render the real
+    // destination underneath it first — entrance animation suppressed
+    // (.swipe-handoff) and scroll landed instantly at the position the
+    // underlay was showing — then remove the underlay and clear the
+    // slide transform in the same frame, so nothing moves.
+    const keepY = window.scrollY || 0;
+    document.body.classList.add("swipe-handoff");
+    const went = diaryGoBack();
+    window.scrollTo({top: diaryView === "home" ? 0 : keepY, behavior:"instant"});
     diaryRemoveUnderlay();
     diarySwipeReset(false);
-    if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      document.body.classList.remove("swipe-handoff");
+    }));
+    if(went && navigator.vibrate) navigator.vibrate(15);
   };
   if(instant){ const d = diarySwipeReset(true, dx, vel);
     setTimeout(done, d ? d + 30 : 0); return; }
