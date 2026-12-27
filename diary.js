@@ -839,3 +839,5 @@ $$("#shiftPills [data-shift]").forEach(b=> b.onclick = () => {
 syncBanner($("#sync"));
 showApp();
 setInterval(()=>{ if(session?.role==="main") loadDiaries().catch(()=>{}); }, 60000);
+
+document.getElementById("savedBtn")?.addEventListener("click",()=>{const c=document.getElementById("historyCard");c.hidden=false;c.scrollIntoView({behavior:"smooth"});});
