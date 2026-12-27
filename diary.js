@@ -56,8 +56,56 @@ const ACTIONS = [
 // plain אינפרא 1/2. Waterproofing / slurry repairs default to
 // CSCEC אינפרא 1, everything else to CSCEC אינפרא 2. Manual override wins.
 const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_repair"]);
-const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט"]; // אין קבלן משנה בשם אלקטרה
+const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט", "אבוס", "זייפקס"]; // אין קבלן משנה בשם אלקטרה
 const STAFF = [["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
+// ===== Aconex remarks mechanism =====
+// Permanent remarks 1-6 only (remark 7 was deleted by Oron
+// 24/12/2026). Daily remarks are added per diary with a category;
+// the English remarks block is generated separately for copying
+// into Aconex, and the Hebrew explanation stays out of the copy.
+// Never submit to Aconex for approval without Oron's approval.
+const ACONEX_PERMANENT_REMARKS = [
+ [1,"אינפרא 1 — פיתוח בצומת מרמורק, לוגיסטיקה בלסקוב/טוסקניני ודרום התחנה","INFRA 1 is carrying out development works at Marmorek Junction and uses Laskov and Toscanini entrances and the southern station area for logistics/operations, which may affect INFRA 2 works there."],
+ [2,"ועדת הסדר תנועה Stage 0 לאינפרא 2","On 26/08/2026 committee No. 2024-2850-02 convened to approve the Stage 0 traffic arrangement for INFRA 2, identical to the final INFRA 1 arrangement approved on 11/08/2026."],
+ [3,"סיור מנהלת הרק״ל — הסדר שהועבר מאינפרא 1","On 30/08/2026 a site tour was held with representatives of the LRT administration to examine the arrangement transferred from INFRA 1."],
+ [4,"היתר תחילת עבודות אינפרא 2 מתעכב","The INFRA 2 commencement-of-works permit is delayed due to additional comments/requirements of the municipality representatives."],
+ [5,"פגיעת חפירות אינפרא 1 בכבל חשמל בלסקוב","INFRA 1 excavations at Laskov entrance damaged an electricity cable and the hazard has not yet been repaired."],
+ [6,"עבודות בטוסקניני מוקפאות עד תיאום ואישורים","Works at Toscanini entrance are frozen pending design coordination, BRA approval and further designer instructions."]
+];
+const ACONEX_CATEGORIES = [["safety","בטיחות","Safety"],["quality","איכות","Quality"],["schedule","לו״ז / עיכוב","Schedule / delay"],["logistics","ציוד / לוגיסטיקה","Equipment / logistics"],["weather","מזג אוויר","Weather"],["other","אחר","Other"]];
+let aconexDailyRemarks = [];
+function aconexCategoryLabel(v,he=true){ const c=ACONEX_CATEGORIES.find(([x])=>x===v); return c?(he?c[1]:c[2]):v; }
+function readAconex(){
+  const permanent = $$(".aconexPermanent:checked").map(x=>parseInt(x.value,10)).filter(n=>n>=1&&n<=6);
+  return { permanent,
+    daily: aconexDailyRemarks.map(r=>({category:r.category, textHe:r.textHe, textEn:r.textEn||""})),
+    catalogNumber: ($("#aconexCatalog")?.value||"").trim(),
+    status: $("#aconexCatalog")?.value.trim() ? "catalogued" : "awaiting_catalog" };
+}
+function buildAconexRemarksEn(d){
+  const a=d.aconex||{permanent:[],daily:[]};
+  const lines=["Remarks:"];
+  let n=0;
+  for(const id of a.permanent||[]){ const r=ACONEX_PERMANENT_REMARKS.find(([x])=>x===id); if(r) lines.push(`${++n}. ${r[2]}`); }
+  for(const r of a.daily||[]) lines.push(`${++n}. [${aconexCategoryLabel(r.category,false)}] ${r.textEn||r.textHe}`);
+  if(n===0) lines.push("No remarks.");
+  return lines.join("\n");
+}
+function renderAconexDaily(){
+  const box=$("#aconexDailyList"); if(!box) return;
+  box.innerHTML = aconexDailyRemarks.length ? aconexDailyRemarks.map((r,i)=>
+    `<div class="diary-history-entry"><span><strong>${esc(aconexCategoryLabel(r.category))}:</strong> ${esc(r.textHe)}${r.textEn?` · <span dir="ltr">${esc(r.textEn)}</span>`:""}</span><button type="button" class="diary-remove-btn" data-aconex-del="${i}">מחק</button></div>`).join("")
+    : `<p class="muted small">אין הערות יומיות עדיין.</p>`;
+  $$("#aconexDailyList [data-aconex-del]").forEach(b=>b.onclick=()=>{ aconexDailyRemarks.splice(parseInt(b.dataset.aconexDel,10),1); renderAconexDaily(); recalc(); });
+}
+function setAconex(a){
+  a=a||{};
+  const perm=new Set(a.permanent||[1,2,3,4,5,6]);
+  $$(".aconexPermanent").forEach(x=>x.checked=perm.has(parseInt(x.value,10)));
+  aconexDailyRemarks=(a.daily||[]).map(r=>({category:r.category||"other",textHe:r.textHe||r.text||"",textEn:r.textEn||""})).filter(r=>r.textHe||r.textEn);
+  if($("#aconexCatalog")) $("#aconexCatalog").value=a.catalogNumber||"";
+  renderAconexDaily();
+}
 const DEFAULT_CONTRACTOR = "CSCEC אינפרא 2";
 const INFRA1 = "CSCEC אינפרא 1";
 // Old saved/preset names -> current contractor names.
@@ -605,7 +653,7 @@ function readForm(){
   }));
   return {
     date: $("#date").value, shift: $("#shift").value,
-    entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(),
+    entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(), aconex: readAconex(),
     staffPresence, staffTemplate: staff, subcontractorTotal, electraTotal: staff,
     total: subcontractorTotal+staff,
     savedBy: session.name, savedAt: new Date().toISOString()
@@ -618,6 +666,8 @@ function recalc(){
   if($("#summarySubcontractors")) $("#summarySubcontractors").textContent = d.subcontractorTotal;
   if($("#summaryElectra")) $("#summaryElectra").textContent = d.electraTotal;
   if($("#anatSummary")) $("#anatSummary").textContent = buildAnatSummary(d);
+  if($("#aconexRemarksEn")) $("#aconexRemarksEn").textContent = buildAconexRemarksEn(d);
+  if($("#aconexStatus")) $("#aconexStatus").textContent = d.aconex.catalogNumber ? `מספר קטלוג: ${d.aconex.catalogNumber}` : "ממתין למספר הקטלוג";
   $("#inspectors").textContent = inspectors;
   if($("#summaryInspectors")) $("#summaryInspectors").textContent = inspectors;
   if($("#summaryEquipment")) $("#summaryEquipment").textContent =
@@ -742,6 +792,7 @@ function renderHistory(){
       <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
       ${(d.entries||[]).map(e=>`<div class="diary-history-entry">${e.photo?`<img class="diary-history-photo" src="${e.photo}" alt="תמונת משימה">`:""}<span>${esc(e.locationLabel||e.location||"")} · ${esc(e.work||"")} · ${esc(e.contractor||"")} · ${e.count||0} פועלים${e.volume?` · ${e.volume} קוב`:""}</span></div>`).join("")}
       ${d.notes?`<p class="muted small">הערות: ${esc(d.notes)}</p>`:""}
+      ${d.aconex?`<p class="muted small">Aconex: ${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
       <div class="diary-history-actions">
         <button type="button" class="diary-edit-btn" data-edit="${d.id}">✏️ ערוך יומן</button>
         ${session.role==="main"?`<button type="button" class="red" data-del="${d.id}">מחק יומן</button>`:""}
@@ -789,6 +840,7 @@ function editDiary(id){
   const present = new Set((diarySummaryData(d).staffPresence||[]).map(x=>x.name));
   $$(".staffPresence").forEach(x=>{ x.checked=present.has(x.value); x.disabled=session?.role!=="main"; });
   $("#notes").value = d.notes || "";
+  setAconex(d.aconex);
   const saveBtn = $(".diary-save-btn");
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
   $("#formError").textContent = "עורך יומן שמור מ־" + fmtDate(d.date) + ". שמירה תעדכן את אותו יומן.";
@@ -813,6 +865,7 @@ async function saveDiary(ev){
     inspectors = 0;
     $$(".staffPresence").forEach(x=>x.checked=false);
     $("#notes").value = "";
+    setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
     $("#date").value = todayISO();
     $("#shift").value = "day";
     $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift==="day"));
@@ -914,4 +967,19 @@ $$(".staffPresence").forEach(x=>{ x.disabled=session?.role!=="main"; x.addEventL
 $("#copyAnatBtn")?.addEventListener("click",async()=>{
   await navigator.clipboard.writeText($("#anatSummary").textContent);
   $("#copyAnatBtn").textContent="הועתק"; setTimeout(()=>$("#copyAnatBtn").textContent="העתק סיכום לענת",1500);
+});
+
+setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
+$$(".aconexPermanent").forEach(x=>x.addEventListener("change",recalc));
+$("#aconexCatalog")?.addEventListener("input",recalc);
+$("#addAconexRemarkBtn")?.addEventListener("click",()=>{
+  const textHe=$("#aconexDailyHe").value.trim(), textEn=$("#aconexDailyEn").value.trim();
+  if(!textHe && !textEn){ $("#formError").textContent="יש לכתוב הערה יומית לאקונקס."; return; }
+  aconexDailyRemarks.push({category:$("#aconexCategory").value, textHe:textHe||textEn, textEn});
+  $("#aconexDailyHe").value=""; $("#aconexDailyEn").value="";
+  renderAconexDaily(); recalc();
+});
+$("#copyAconexBtn")?.addEventListener("click",async()=>{
+  await navigator.clipboard.writeText($("#aconexRemarksEn").textContent);
+  $("#copyAconexBtn").textContent="הועתק"; setTimeout(()=>$("#copyAconexBtn").textContent="העתק הערות Aconex באנגלית",1500);
 });

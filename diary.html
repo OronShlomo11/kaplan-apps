@@ -131,6 +131,36 @@
     </form>
 
     <section class="diary-card">
+      <h2 class="diary-card-title">הערות ליומן Aconex</h2>
+      <p class="muted small">הערות קבועות 1–6 בלבד. הערות יומיות לפי קטגוריה, בעברית ובאנגלית. ההערות באנגלית מועתקות בנפרד לאקונקס — לא שולחים לאישור בלי אישור אורון.</p>
+      <div class="diary-staff-grid">
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="1" checked> 1 · אינפרא 1 מרמורק / לוגיסטיקה</label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="2" checked> 2 · ועדת הסדר תנועה Stage 0</label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="3" checked> 3 · סיור מנהלת הרק״ל</label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="4" checked> 4 · היתר אינפרא 2 מתעכב</label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="5" checked> 5 · כבל חשמל בלסקוב</label>
+        <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="6" checked> 6 · טוסקניני מוקפא</label>
+      </div>
+      <label for="aconexCategory">קטגוריית הערה יומית</label>
+      <select id="aconexCategory">
+        <option value="safety">בטיחות</option><option value="quality">איכות</option>
+        <option value="schedule">לו״ז / עיכוב</option><option value="logistics">ציוד / לוגיסטיקה</option>
+        <option value="weather">מזג אוויר</option><option value="other">אחר</option>
+      </select>
+      <label for="aconexDailyHe">הערה יומית בעברית</label>
+      <textarea id="aconexDailyHe" placeholder="לדוגמה: גשם עיכב את העברת התמיכות"></textarea>
+      <label for="aconexDailyEn">אותה הערה באנגלית (לאקונקס)</label>
+      <textarea id="aconexDailyEn" dir="ltr" placeholder="Rain delayed the support transfer"></textarea>
+      <button id="addAconexRemarkBtn" class="diary-secondary-btn diary-wide" type="button">＋ הוסף הערה יומית</button>
+      <div id="aconexDailyList"></div>
+      <label for="aconexCatalog">מספר קטלוג Aconex</label>
+      <input id="aconexCatalog" placeholder="ממתין למספר הקטלוג">
+      <p class="muted small" id="aconexStatus">ממתין למספר הקטלוג</p>
+      <pre id="aconexRemarksEn" class="diary-anat-pre" dir="ltr"></pre>
+      <button id="copyAconexBtn" class="diary-secondary-btn diary-wide" type="button">העתק הערות Aconex באנגלית</button>
+    </section>
+
+    <section class="diary-card">
       <h2 class="diary-card-title">סיכום ברור לענת</h2>
       <pre id="anatSummary" class="diary-anat-pre"></pre>
       <button id="copyAnatBtn" class="diary-secondary-btn diary-wide" type="button">העתק סיכום לענת</button>
@@ -208,6 +238,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=221"></script>
-<script src="diary.js?v=224"></script>
+<script src="diary.js?v=225"></script>
 </body>
 </html>
