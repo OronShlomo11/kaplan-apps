@@ -288,7 +288,7 @@ function renderList(){
     const closeDesc = en() ? (d.closure?.descriptionEn || d.closure?.description) : d.closure?.description;
     const photos = photosOf(d), cPhotos = closurePhotosOf(d);
     const expanded = expandedId === d.id;
-    return `<article class="qa-defect">
+    return `<article class="qa-defect${expanded?" qa-defect-expanded":""}" data-defect-id="${d.id}">
       <div class="qa-defect-main" data-toggle="${d.id}" role="button" tabindex="0">
         ${photos[0] ? `<img class="qa-thumb" src="${photos[0]}" alt="">` : `<div class="qa-thumb qa-thumb-empty">📷</div>`}
         <div class="qa-defect-body">
@@ -302,11 +302,13 @@ function renderList(){
         </div>
       </div>
       ${expanded ? `<div class="qa-defect-detail">
-        ${photos.length ? `<div class="qa-photo-grid">${photos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+        <h3 class="qa-detail-head">${en()?"Description":"הערה / תיאור מלא"}</h3>
+        <p class="qa-full-desc">${esc(desc||"")}</p>
+        ${photos.length ? `<h3 class="qa-detail-head">${en()?"Opening photos":"תמונות פתיחה"}</h3><div class="qa-photo-grid">${photos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
         ${d.status==="closed" && d.closure ? `
           <div class="qa-closure-box"><h3>${en()?"Closure reply":"תגובת סגירה"}</h3>
-          ${cPhotos.length ? `<div class="qa-photo-grid">${cPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
-          <p>${esc(closeDesc||"")}</p>
+          ${cPhotos.length ? `<h3 class="qa-detail-head">${en()?"Closure photos":"תמונות סגירה"}</h3><div class="qa-photo-grid">${cPhotos.map(src=>`<img src="${src}" alt="">`).join("")}</div>` : ""}
+          <p class="qa-full-desc">${esc(closeDesc||"")}</p>
           <p class="muted small">${en()?"Closed":"נסגר"}: ${fmtDate(d.closure.closedAt)} · ${en()?"By":"על ידי"}: ${esc(d.closure.closedBy)}</p></div>` : ""}
         ${d.status==="open" && canClose(d) ? `
           <form class="closeForm" data-id="${d.id}">
@@ -342,7 +344,15 @@ function renderList(){
   }).join("") : `<p class="muted">${en()?"No defects.":"אין ליקויים."}</p>`;
 
   $$("#list [data-toggle]").forEach(el=>{
-    const toggle = ()=>{ expandedId = expandedId===el.dataset.toggle ? null : el.dataset.toggle; render(); };
+    const toggle = ()=>{
+      const opening = expandedId !== el.dataset.toggle;
+      expandedId = opening ? el.dataset.toggle : null;
+      render();
+      if(opening) requestAnimationFrame(()=>{
+        document.querySelector(`[data-defect-id="${CSS.escape(expandedId)}"]`)
+          ?.scrollIntoView({behavior:"smooth", block:"start"});
+      });
+    };
     el.onclick = toggle;
     el.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); } };
   });
