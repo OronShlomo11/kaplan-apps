@@ -153,6 +153,7 @@
       <label for="aconexCategory">קטגוריית הערה יומית</label>
       <select id="aconexCategory">
         <option value="safety">בטיחות</option><option value="quality">איכות</option>
+        <option value="ssr">פיקוח עליון (SSR)</option>
         <option value="schedule">לו״ז / עיכוב</option><option value="logistics">ציוד / לוגיסטיקה</option>
         <option value="weather">מזג אוויר</option><option value="other">אחר</option>
       </select>
@@ -161,6 +162,8 @@
       <label for="aconexDailyEn">אותה הערה באנגלית (לאקונקס)</label>
       <textarea id="aconexDailyEn" dir="ltr" placeholder="Rain delayed the support transfer"></textarea>
       <button id="addAconexRemarkBtn" class="diary-secondary-btn diary-wide" type="button">＋ הוסף הערה יומית</button>
+      <button id="addSsrRemarkBtn" class="diary-secondary-btn diary-wide" type="button">＋ הוסף הערת פיקוח עליון (SSR)</button>
+      <p class="muted small">אפשר לכתוב פרטים למעלה (איפה / מה נבדק) ואז ללחוץ על כפתור הפיקוח העליון, או ללחוץ בלי פרטים ותתווסף הערה קבועה.</p>
       <div id="aconexDailyList"></div>
       <label for="aconexCatalog">מספר קטלוג Aconex</label>
       <input id="aconexCatalog" placeholder="ממתין למספר הקטלוג">
@@ -247,6 +250,6 @@
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=232"></script>
-<script src="diary.js?v=230"></script>
+<script src="diary.js?v=231"></script>
 </body>
 </html>

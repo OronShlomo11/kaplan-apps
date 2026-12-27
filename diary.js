@@ -72,7 +72,7 @@ const ACONEX_PERMANENT_REMARKS = [
  [5,"פגיעת חפירות אינפרא 1 בכבל חשמל בלסקוב","INFRA 1 excavations at Laskov entrance damaged an electricity cable and the hazard has not yet been repaired."],
  [6,"עבודות בטוסקניני מוקפאות עד תיאום ואישורים","Works at Toscanini entrance are frozen pending design coordination, BRA approval and further designer instructions."]
 ];
-const ACONEX_CATEGORIES = [["safety","בטיחות","Safety"],["quality","איכות","Quality"],["schedule","לו״ז / עיכוב","Schedule / delay"],["logistics","ציוד / לוגיסטיקה","Equipment / logistics"],["weather","מזג אוויר","Weather"],["other","אחר","Other"]];
+const ACONEX_CATEGORIES = [["safety","בטיחות","Safety"],["quality","איכות","Quality"],["ssr","פיקוח עליון","SSR (top supervision)"],["schedule","לו״ז / עיכוב","Schedule / delay"],["logistics","ציוד / לוגיסטיקה","Equipment / logistics"],["weather","מזג אוויר","Weather"],["other","אחר","Other"]];
 let aconexDailyRemarks = [];
 function aconexCategoryLabel(v,he=true){ const c=ACONEX_CATEGORIES.find(([x])=>x===v); return c?(he?c[1]:c[2]):v; }
 function readAconex(){
@@ -1015,6 +1015,14 @@ $("#addAconexRemarkBtn")?.addEventListener("click",()=>{
   const textHe=$("#aconexDailyHe").value.trim(), textEn=$("#aconexDailyEn").value.trim();
   if(!textHe && !textEn){ $("#formError").textContent="יש לכתוב הערה יומית לאקונקס."; return; }
   aconexDailyRemarks.push({category:$("#aconexCategory").value, textHe:textHe||textEn, textEn});
+  $("#aconexDailyHe").value=""; $("#aconexDailyEn").value="";
+  renderAconexDaily(); recalc();
+});
+$("#addSsrRemarkBtn")?.addEventListener("click",()=>{
+  const textHe=$("#aconexDailyHe").value.trim(), textEn=$("#aconexDailyEn").value.trim();
+  aconexDailyRemarks.push({category:"ssr",
+    textHe:textHe||"התקיים פיקוח עליון (SSR) היום.",
+    textEn:textEn||"SSR (top supervision) inspection was held today."});
   $("#aconexDailyHe").value=""; $("#aconexDailyEn").value="";
   renderAconexDaily(); recalc();
 });
