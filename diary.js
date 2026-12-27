@@ -591,8 +591,10 @@ function readForm(){
     c.details.push(e); c.total += e.count;
   }
   const contractors = [...byContractor.values()];
-  const staff = document.getElementById("staffTemplate")?.checked ? 4 : 0;
-  if(staff && !contractors.some(c=>c.name==="אלקטרה")) contractors.push({name:"אלקטרה",details:[{locationLabel:"צוות קבוע",locationLabelEn:"Fixed staff",work:"מהנדס ביצוע, מנהל עבודה, עוזר בטיחות, מנהל פרויקט",workEn:"Execution engineer, work manager, safety assistant, project manager",count:staff}],total:staff});
+  const STAFF=[["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
+  const manualElectra = entries.some(e=>e.contractor==="אלקטרה");
+  const staff = (session?.role==="main" && document.getElementById("staffTemplate")?.checked && !manualElectra) ? 4 : 0;
+  if(staff) contractors.push({name:"אלקטרה",details:STAFF.map(([n,r,en,ren])=>({locationLabel:"צוות קבוע",locationLabelEn:"Fixed staff",work:`${n} — ${r}`,workEn:`${en} — ${ren}`,count:1})),total:staff});
   const equipment = $$("#equipment .equipmentRow").map(row=>({
     type:$(".eqType",row).value, location:$(".eqLoc",row).value,
     quantity: Math.min(MAX_QTY, Math.max(1, parseInt(row.dataset.quantity||"1",10)||1)),
@@ -727,6 +729,7 @@ function editDiary(id){
   $("#equipment").innerHTML = "";
   for(const eq of d.equipment||[]) addEquipmentRow(eq.type, eq.location, eq.quantity||1, eq.owner||"");
   inspectors = d.inspectors || 0;
+  const _st=document.getElementById("staffTemplate"); if(_st){_st.checked=!!d.staffTemplate; _st.disabled=session?.role!=="main";}
   $("#notes").value = d.notes || "";
   const saveBtn = $(".diary-save-btn");
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
@@ -750,6 +753,7 @@ async function saveDiary(ev){
     $("#entries").innerHTML = "";
     $("#equipment").innerHTML = "";
     inspectors = 0;
+    const _st=document.getElementById("staffTemplate"); if(_st) _st.checked=false;
     $("#notes").value = "";
     $("#date").value = todayISO();
     $("#shift").value = "day";
@@ -777,6 +781,7 @@ async function showApp(){
   document.body.classList.toggle("diary-logged-in", !!session);
   renderEquipmentQuick();
   if(!session) return;
+  const _st=document.getElementById("staffTemplate"); if(_st) _st.disabled=session.role!=="main";
   $("#who").textContent = `${session.name} · ${session.role==="main"?"משתמש ראשי":"משתמש משני"}`;
   $("#date").value ||= todayISO();
   recalc();
