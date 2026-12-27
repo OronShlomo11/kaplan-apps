@@ -128,6 +128,11 @@ const MAX_QTY = 6;
 let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
 let historyOpen = false, expandedDiaryId = null;
+// Diary states (Oron 27/12/2026): today's diary is "floating" —
+// anyone can still open and fix it the same day; once the day has
+// passed it is locked and only admin Oron can edit it. Every save
+// bumps the diary's own version (גרסה 1, 2, 3...).
+let editingDiaryVersion = null, editingWasOpen = false;
 let historyQuery = "";
 // Three separate screens, not one long page: "home" (צור יומן חדש /
 // יומנים שמורים), "form" (new diary or editing a saved one) and
@@ -151,6 +156,16 @@ const extraContractors = [];
 function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.trim()); }
 // Edit / delete / export of saved diaries: admin Oron only.
 function isAdmin(){ return session?.role==="main" && isMainName(session.name||""); }
+function diaryVersionOf(d){ return Math.max(1, parseInt(d?.diaryVersion,10)||1); }
+// Floating = dated today (or later, e.g. prepared ahead): still
+// editable by everyone. Past date = locked, admin only.
+function isDiaryOpen(d){ return !!d?.date && d.date >= todayISO(); }
+function canEditDiary(d){ return !!session && (isAdmin() || isDiaryOpen(d)); }
+function diaryStateLabel(d){
+  return d.date === todayISO() ? "🟢 צף — ניתן לעריכה היום"
+    : isDiaryOpen(d) ? "🟢 פתוח לעריכה"
+    : "🔒 נעול — רק אורון יכול לערוך";
+}
 // A half-filled diary is a draft: going home and back must not wipe
 // it, so the home card then says "המשך" instead of "צור יומן חדש".
 function hasDraft(){
@@ -173,11 +188,34 @@ function updateHome(){
       sub.textContent = "מילוי יומן עבודה — עבודות, פועלים, ציוד ופקחים";
     }
   }
+  renderTodayDiaries();
   const pill=$("#savedCountPill"), savedSub=$("#savedDiariesSub");
   if(pill){ pill.hidden = !diaries.length; pill.textContent = diaries.length; }
   if(savedSub) savedSub.textContent = diaries.length
     ? `צפייה ביומנים שכבר נשמרו · אחרון: ${fmtDate(diaries[0].date)}`
     : "צפייה ביומנים שכבר נשמרו";
+}
+// Today's diary sits on the home screen, floating: tap it to open
+// it, or press ערוך to fix it right away (everyone, same day).
+function renderTodayDiaries(){
+  const box=$("#todayDiaries"); if(!box) return;
+  const today=diaries.filter(d=>d.date===todayISO());
+  box.hidden = !today.length;
+  box.innerHTML = today.length ? `<h3 class="diary-today-title">יומן היום — צף, ניתן לעריכה</h3>` +
+    today.map(raw=>{
+      const d=diarySummaryData(raw);
+      return `<div class="diary-today-card">
+        <button type="button" class="diary-today-main" data-today-open="${d.id}">
+          <strong>${d.shift==="night"?"🌙 לילה":"☀️ בוקר"} · סה״כ ${d.total} עובדים</strong>
+          <small>גרסה ${diaryVersionOf(d)} · נשמר על ידי ${esc(d.savedBy||"—")} · לחץ לפתיחה</small>
+        </button>
+        <button type="button" class="diary-today-edit" data-today-edit="${d.id}">✏️ ערוך</button>
+      </div>`;
+    }).join("") : "";
+  $$("#todayDiaries [data-today-edit]").forEach(b=>b.onclick=()=>editDiary(b.dataset.todayEdit));
+  $$("#todayDiaries [data-today-open]").forEach(b=>b.onclick=()=>{
+    expandedDiaryId=b.dataset.todayOpen; showView("saved");
+  });
 }
 function showView(view){
   diaryView = view;
@@ -847,6 +885,7 @@ function renderHistory(){
     const d=diarySummaryData(raw);
     const hay=[fmtDate(d.date), d.date, d.shift==="night"?"לילה":"בוקר", d.savedBy||"",
       ...(d.entries||[]).flatMap(e=>[e.contractor||"", e.locationLabel||e.location||"", e.work||""]),
+      `גרסה ${diaryVersionOf(d)}`, diaryStateLabel(d),
       ...(d.staffPresence||[]).map(x=>x.name)].join(" ");
     return hay.includes(q);
   });
@@ -866,22 +905,23 @@ function renderHistory(){
       <span class="diary-history-head-main">
         <strong class="diary-history-date">${fmtDate(d.date)} · ${d.shift==="night"?"🌙 לילה":"☀️ בוקר"}</strong>
         <span class="diary-history-total">סה״כ ${d.total} עובדים</span>
+        <span class="diary-state-pill ${isDiaryOpen(d)?"open":"locked"}">${diaryStateLabel(d)}</span>
+        <span class="diary-version-pill">גרסה ${diaryVersionOf(d)}</span>
       </span>
       <span class="diary-history-chevron" aria-hidden="true">▾</span>
       <span class="diary-history-stats">
         ${stat(d.subcontractorTotal,"קבלני משנה")}${stat(d.electraTotal,"אלקטרה")}${stat(d.inspectors||0,"פקחים")}${stat(eqTotal,"צמ״ה")}
       </span>
-      <span class="diary-history-meta">נשמר על ידי ${esc(d.savedBy||"—")}${isEditing?" · ✏️ בעריכה עכשיו":""} · ${isOpen?"לחץ לסגירה":"לחץ לפתיחה"}</span>
+      <span class="diary-history-meta">נשמר על ידי ${esc(d.savedBy||"—")}${d.lastEditedBy&&d.lastEditedBy!==d.savedBy?` · נערך אחרון על ידי ${esc(d.lastEditedBy)}`:""}${isEditing?" · ✏️ בעריכה עכשיו":""} · ${isOpen?"לחץ לסגירה":"לחץ לפתיחה"}</span>
     </button>
     <div class="diary-history-detail"${isOpen?"":" hidden"}>
-      ${isAdmin()?`<div class="diary-history-actions">
-        <button type="button" class="diary-history-edit" data-edit="${d.id}">✏️ ערוך יומן</button>
-        <button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא</button>
-        <button type="button" class="red diary-history-del" data-del="${d.id}">מחק</button>
+      <div class="diary-history-actions">
+        ${canEditDiary(d)?`<button type="button" class="diary-history-edit" data-edit="${d.id}">✏️ ערוך יומן</button>`
+          :`<span class="diary-locked-note">🔒 היום עבר — היומן נעול, רק אורון יכול לערוך</span>`}
+        ${isAdmin()?`<button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא</button>
+        <button type="button" class="red diary-history-del" data-del="${d.id}">מחק</button>`:""}
         <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
-      </div>`:`<div class="diary-history-actions">
-        <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
-      </div>`}
+      </div>
       <h3 class="diary-history-sub">סיכום לענת</h3>
       <pre class="diary-anat-pre">${esc(buildAnatSummary(d))}</pre>
       <h3 class="diary-history-sub">עבודות (${(d.entries||[]).length})</h3>
@@ -925,10 +965,12 @@ function renderHistory(){
 }
 
 function editDiary(id){
-  if(!isAdmin()) return;
   const d = diaries.find(x=>x.id===id);
   if(!d) return;
+  if(!canEditDiary(d)){ alert("היום עבר — היומן נעול ורק אורון יכול לערוך אותו."); return; }
   editingDiaryId = id;
+  editingDiaryVersion = diaryVersionOf(d);
+  editingWasOpen = isDiaryOpen(d);
   $("#date").value = d.date || todayISO();
   $("#shift").value = d.shift === "night" ? "night" : "day";
   $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift===$("#shift").value));
@@ -958,7 +1000,9 @@ function editDiary(id){
   $("#modeBanner")?.classList.add("editing");
   if($("#homeState")) $("#homeState").innerHTML =
     "✏️ עורך יומן שמור · " + fmtDate(d.date) + " · " + (d.shift==="night"?"לילה":"בוקר") +
-    "<small>שנה מה שצריך ולחץ «שמור שינויים ביומן» למטה — היומן יתעדכן ותחזור למסך הבית.</small>";
+    " · גרסה " + diaryVersionOf(d) + " · " + diaryStateLabel(d) +
+    "<small>שנה מה שצריך ולחץ «שמור שינויים ביומן» למטה — היומן יתעדכן לגרסה " +
+    (diaryVersionOf(d)+1) + " ותחזור למסך הבית.</small>";
   $("#formError").textContent = "";
   recalc();
   showView("form");
@@ -968,6 +1012,8 @@ function editDiary(id){
 // nothing left mid-process. Saved diaries are their own screen.
 function resetToHome(){
   editingDiaryId = null;
+  editingDiaryVersion = null;
+  editingWasOpen = false;
   expandedDiaryId = null;
   const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
   if($("#cancelEditBtn")) $("#cancelEditBtn").hidden = true;
@@ -993,14 +1039,33 @@ function resetToHome(){
 
 async function saveDiary(ev){
   ev.preventDefault();
-  if(editingDiaryId && !isAdmin()){ $("#formError").textContent = "עריכת יומן שמור מותרת לאדמין בלבד."; return; }
   const d = readForm();
   const err = validate(d);
   $("#formError").textContent = err;
   if(err) return;
   try{
+    let existing = null;
+    if(editingDiaryId){
+      // Re-read before saving so two people fixing today's floating
+      // diary do not silently overwrite each other, and so the
+      // version always rises from the latest saved one.
+      try{ await loadDiaries(); }catch(e){}
+      existing = diaries.find(x=>x.id===editingDiaryId) || null;
+      if(existing && !isAdmin() && !isDiaryOpen(existing) && !editingWasOpen){
+        $("#formError").textContent = "היום עבר — היומן נעול ורק אורון יכול לערוך אותו.";
+        return;
+      }
+      if(existing && diaryVersionOf(existing) > (editingDiaryVersion||1)){
+        const ok = confirm(`היומן כבר עודכן בינתיים לגרסה ${diaryVersionOf(existing)} על ידי ${existing.savedBy||"מישהו אחר"}.\nלשמור את שלך עליו? השמירה שלך תהיה גרסה ${diaryVersionOf(existing)+1}.`);
+        if(!ok){ $("#formError").textContent = "השמירה בוטלה — פתח את היומן מחדש כדי לראות את הגרסה האחרונה."; return; }
+      }
+    }
+    d.diaryVersion = existing ? diaryVersionOf(existing)+1 : 1;
+    d.firstSavedBy = existing?.firstSavedBy || existing?.savedBy || session.name;
+    d.lastEditedBy = session.name;
+    d.lastEditedAt = new Date().toISOString();
     await Store.upsert("diary", "diary", editingDiaryId || uid(), d);
-    alert(editingDiaryId ? "היומן עודכן." : "היומן נשמר ומרוכז אצל אורון.");
+    alert(editingDiaryId ? `היומן עודכן לגרסה ${d.diaryVersion}.` : "היומן נשמר ומרוכז אצל אורון.");
     try{ await loadDiaries(); }catch(e){}
     resetToHome();
   }catch(e){ $("#formError").textContent = "השמירה נכשלה: " + e.message; }
@@ -1009,13 +1074,13 @@ async function saveDiary(ev){
 function exportCsv(diaryId){
   if(!isAdmin()) return;
   const list = typeof diaryId==="string" ? diaries.filter(d=>d.id===diaryId) : diaries;
-  const rows = [["תאריך","משמרת","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
+  const rows = [["תאריך","משמרת","גרסת יומן","מצב","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
   for(const d of list) for(const c of d.contractors||[]) for(const det of c.details||[])
-    rows.push([d.date,d.shift,d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"צף":"נעול",d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
   for(const raw of list){ const d=diarySummaryData(raw);
-    rows.push([d.date,d.shift,d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"צף":"נעול",d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
   for(const d of list) for(const eq of d.equipment||[])
-    rows.push([d.date,d.shift,d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"צף":"נעול",d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
   downloadCsv(list.length===1 ? `yoman-${list[0].date}.csv` : "yoman-avoda.csv", rows);
 }
 
