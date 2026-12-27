@@ -46,6 +46,56 @@ const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניס�
 const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],other:["אחר","Other"]};
 const SOURCES = {plan:["תוכנית","Plan / Drawings"], ssr:["SSR פיקוח עליון","SSR (Supervision)"], other:["אחר","Other"], no_plan:["אחר","Other"], supervision:["SSR פיקוח עליון","SSR (Supervision)"]};
 const SOURCE_OPTIONS=["plan","ssr","other"];
+// Free-text location terms are typed in Hebrew (e.g. יריעות איטום), so the
+// English contractor view / export translates known site terms in place.
+// Longest phrases first, so יריעות איטום wins over יריעות and איטום.
+const SITE_TERMS_EN = [
+  ["יריעות איטום","Waterproofing membrane"],["יריעת איטום","Waterproofing membrane"],
+  ["הד וואל","Head Wall"],["הדוול","Head Wall"],["head wall","Head Wall"],
+  ["קירות תמך","Retaining walls"],["קיר תמך","Retaining wall"],
+  ["קירות צד","Side walls"],["קיר צד","Side wall"],
+  ["קירות פנים","Inner walls"],["קיר פנים","Inner wall"],
+  ["קיר היקפי","Perimeter wall"],["קיר חיצוני","External wall"],["קיר פנימי","Internal wall"],
+  ["חדר מדרגות","Stair room"],["מהלך מדרגות","Stair flight"],["חדר פיצוץ","Blast room"],
+  ["חדר טכני","Technical room"],["אזור טכני","Technical area"],["אזור ציבורי","Public area"],
+  ["רצפת בסיס","Base Slab"],["תקרה עליונה","Top slab"],["בטון רזה","Lean concrete"],
+  ["עצר מים","Water stop"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
+  ["תעלת ניקוז","Drainage channel"],["מעלית משא","Freight elevator"],
+  ["טראק פלור","Track floor"],["טראקבד","Trackbed"],
+  ["יריעות","Membrane"],["יריעה","Membrane"],["איטום","Waterproofing"],
+  ["חדרי מדרגות","Stair rooms"],["מדרגות","Stairs"],["כניסת","Entrance"],["תחנת","Station"],["רצפת","Floor"],["תקרת","Ceiling"],["קונקורס","Concourse"],["פלטפורמה","Platform"],["פלטפורם","Platform"],
+  ["מקטעים","Sections"],["מקטע","Section"],["תחנה","Station"],["כניסות","Entrances"],["כניסה","Entrance"],
+  ["לסקוב","Laskov"],["טוסקניני","Toscanini"],["קפלן","Kaplan"],
+  ["עמודים","Columns"],["עמוד","Column"],["קירות","Walls"],["קיר","Wall"],
+  ["תקרה","Ceiling"],["רצפה","Floor"],["סלאב","Slab"],["ברזל","Rebar"],["זיון","Reinforcement"],
+  ["בטון","Concrete"],["תבניות","Formwork"],["תבנית","Formwork"],
+  ["הארקות","Grounding"],["הארקה","Grounding"],["צנרת","Piping"],["צינור","Pipe"],
+  ["פתחים","Openings"],["פתח","Opening"],["בלוקים","Blocks"],["סטרטים","Struts"],["סטראטים","Struts"],
+  ["תמיכות","Supports"],["פיגומים","Scaffolding"],["מנוף","Crane"],["משאבה","Pump"],["מיקסר","Mixer"],
+  ["יציקה","Casting"],["אשפרה","Curing"],["כיסוי","Cover"],["דרגנועים","Escalators"],["דרגנוע","Escalator"],
+  ["ולידטורים","Validators"],["ניקוז","Drainage"],["מילוי","Fill"],["חפירה","Excavation"],
+  ["מנהרה","Tunnel"],["קרוסלה","Turnstile"],["שער","Gate"],["אחר","Other"],
+  ["צפוניים","North"],["צפוניות","North"],["צפונית","North"],["צפוני","North"],["צפון","North"],
+  ["דרומיים","South"],["דרומיות","South"],["דרומית","South"],["דרומי","South"],["דרום","South"],
+  ["מערביים","West"],["מערביות","West"],["מערבית","West"],["מערבי","West"],["מערב","West"],
+  ["מזרחיים","East"],["מזרחיות","East"],["מזרחית","East"],["מזרחי","East"],["מזרח","East"]
+].sort((a,b)=>b[0].length-a[0].length);
+const HE_PREFIX_EN = {"ו":"and ","ב":"in ","ל":"to ","מ":"from ","ה":"the ","ש":"that "};
+function translateSiteTerms(text){
+  let out = String(text ?? "");
+  if(!out) return out;
+  for(const [he,enTerm] of SITE_TERMS_EN){
+    const term = he.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"[\\s\\-־]+");
+    // Optional attached Hebrew prefix (בקיר, מהד וואל…) becomes its own word.
+    const re = new RegExp(`(^|[\\s([{"'\\-–—/·,;:])((?:ו|ב|ל|מ|ה|ש)?)(${term})(?=$|[\\s)\\]}\\"'\\-–—/·,;:!?.])`,"gi");
+    out = out.replace(re,(m,before,prefix)=>{
+      const termEn = prefix && !/^(Head Wall|Laskov|Toscanini|Kaplan|Base Slab|North|South|West|East)$/.test(enTerm)
+        ? enTerm.charAt(0).toLowerCase()+enTerm.slice(1) : enTerm;
+      return before + (prefix ? HE_PREFIX_EN[prefix] : "") + termEn;
+    });
+  }
+  return out;
+}
 
 let session = getSession("qa");
 let defects = [], statusFilter = "all", preview = null; // preview: main user viewing qa/contractor
@@ -100,21 +150,22 @@ function locOf(d){
 function locationLabel(d, lang){
   const L = locOf(d), i = (lang || (en()?"en":"he")) === "en" ? 1 : 0;
   const area = [AREAS[L.area].he, AREAS[L.area].en][i];
+  const detail = i ? translateSiteTerms(L.detail) : L.detail;
   if(L.area === "station"){
     const el = STATION_ELEMENTS[L.element];
-    if(!el) return area;
+    if(!el) return detail ? `${area} · ${detail}` : area;
     const base = [el.he, el.en][i];
     const withSec = L.section && el.sections.length
       ? (i ? `${base} ${el.sectionEn} ${L.section}` : `${base} ${el.sectionHe} ${L.section}`) : base;
-    return `${area} · ${withSec}`;
+    return detail ? `${area} · ${withSec} · ${detail}` : `${area} · ${withSec}`;
   }
   if(L.area.startsWith("entrance")){
     const sub = ENTRANCE_ELEMENTS[L.subElement];
-    if(!sub) return L.detail ? `${area} · ${L.detail}` : area;
-    const subLabel = L.subElement === "other" && L.detail ? L.detail : [sub.he, sub.en][i];
+    if(!sub) return detail ? `${area} · ${detail}` : area;
+    const subLabel = L.subElement === "other" && detail ? detail : [sub.he, sub.en][i];
     return `${area} · ${subLabel}`;
   }
-  return L.detail ? `${area} · ${L.detail}` : area;
+  return detail ? `${area} · ${detail}` : area;
 }
 function elementLabel(d){ return locationLabel(d); }
 async function loadDefects(){
@@ -284,8 +335,8 @@ function renderList(){
     : `${openInList} פתוחים · ${list.length-openInList} סגורים · הישנים קודם`;
 
   $("#list").innerHTML = list.length ? list.map(d=>{
-    const desc = en() ? (d.descriptionEn || d.description) : d.description;
-    const closeDesc = en() ? (d.closure?.descriptionEn || d.closure?.description) : d.closure?.description;
+    const desc = en() ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
+    const closeDesc = en() ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description) : d.closure?.description;
     const photos = photosOf(d), cPhotos = closurePhotosOf(d);
     const expanded = expandedId === d.id;
     return `<article class="qa-defect${expanded?" qa-defect-expanded":""}" data-defect-id="${d.id}">
@@ -297,7 +348,7 @@ function renderList(){
             <span class="qa-badge ${d.status}">${d.status==="open" ? (en()?"Open":"פתוח") : (en()?"Closed ✓":"סגור ✓")}</span>
           </div>
           <p class="qa-defect-desc">${esc(desc)}</p>
-          <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(d.sourceDetail)}`:""}</p>
+          <p class="qa-defect-meta">#${d.number||""} · ${en()?"Defect No.":"ליקוי מספר"} ${d.number||""} · ${en()?"Opened by":"נפתח על ידי"}: ${esc(d.opener)} · ${fmtDate(d.openedAt)} · ${esc((CATEGORIES[d.category]||CATEGORIES.other)[en()?1:0])} · ${en()?"Source":"מקור"}: ${esc((SOURCES[d.sourceType]||SOURCES.other)[en()?1:0])}${d.sourceDetail?` — ${esc(en() ? translateSiteTerms(d.sourceDetail) : d.sourceDetail)}`:""}</p>
           ${ageChip(d)}
         </div>
       </div>
@@ -587,10 +638,10 @@ async function exportCsv(lang){
   scopedDefects().forEach(d=>{
     const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
       (CATEGORIES[d.category]||CATEGORIES.other)[i],
-      isEn ? (d.descriptionEn || d.description) : d.description, "",
-      ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+d.sourceDetail:""),
+      isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description, "",
+      ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail):""),
       d.opener, d.openedAt, d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור"),
-      isEn ? (d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
+      isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
       "", d.closure?.closedBy||"", d.closure?.closedAt||""]);
     r.height = 78; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
     addPhotos(photosOf(d), 5, r.number);
@@ -644,10 +695,10 @@ function exportPdf(lang){
     ? ["Defect No.","Location","Type","Description","Photo","Source","Opened","Status","Closure","Closure Photo"]
     : ["ליקוי מספר","מיקום","סוג","תיאור","תמונה","מקור","נפתח","סטטוס","סגירה","תמונת סגירה"];
   const rows = scopedDefects().map(d=>{
-    const desc = isEn ? (d.descriptionEn || d.description) : d.description;
-    const closeDesc = isEn ? (d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
+    const desc = isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description;
+    const closeDesc = isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description || "");
     const status = d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור");
-    const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + d.sourceDetail : "");
+    const source = (SOURCES[d.sourceType]||SOURCES.other)[i] + (d.sourceDetail ? " — " + (isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail) : "");
     const opened = `${esc(d.opener)}<br>${fmtDate(d.openedAt)}`;
     const closure = d.closure
       ? `${esc(closeDesc)}<br><small>${isEn?"Closed by":"סגר"}: ${esc(d.closure.closedBy)} · ${fmtDate(d.closure.closedAt)}</small>`
