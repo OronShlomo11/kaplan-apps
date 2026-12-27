@@ -100,6 +100,39 @@ function taskCountdown(t, today){
   }
   return {text:"הסתיים", cls:""};
 }
+// משימות לו״ז CSCEC בראש המסך: מה קורה היום, מחר ובשבוע הקרוב.
+function renderTasks(){
+  const today = todayISO();
+  const tomorrow = isoOf(parseDay(today)+dayMs);
+  const weekEnd = isoOf(parseDay(today)+7*dayMs);
+  const byStart = (a,b)=>a.start.localeCompare(b.start) || a.end.localeCompare(b.end);
+  const groups = [
+    {title:`היום · ${fmtDate(today)}`, cls:"today-group", empty:"אין משימות היום",
+     tasks:CSCEC_SCHEDULE.filter(t=>t.start<=today && today<=t.end).sort(byStart)},
+    {title:`מחר · ${fmtDate(tomorrow)}`, cls:"", empty:"אין משימות שמתחילות מחר",
+     tasks:CSCEC_SCHEDULE.filter(t=>t.start===tomorrow).sort(byStart)},
+    {title:"השבוע הקרוב · 7 ימים", cls:"", empty:"אין משימות שמתחילות בשבוע הקרוב",
+     tasks:CSCEC_SCHEDULE.filter(t=>t.start>tomorrow && t.start<=weekEnd).sort(byStart)},
+  ];
+  const row = t=>{
+    const c = taskCountdown(t,today);
+    const range = t.start===t.end ? fmtDate(t.start) : `${fmtDate(t.start)} – ${fmtDate(t.end)}`;
+    return `<li><div class="task-title">${esc(t.title)}
+      ${t.casting?`<span class="task-badge casting">יציקה</span>`:""}
+      ${t.check?`<span class="task-badge check">לבדיקה</span>`:""}</div>
+      <div class="task-meta"><span>📅 ${range}</span>
+      <span class="task-days ${c.cls}">${c.text}</span>
+      <span>${esc(t.source)}${t.note?` · ${esc(t.note)}`:""}</span></div></li>`;
+  };
+  $("#tasksCard").innerHTML = `<section class="tasks-hero">
+    <h2>משימות לו״ז CSCEC</h2>
+    <p class="tasks-sub">מה קורה היום, מחר ובשבוע הקרוב — לפי הלו״ז שהועלה לדשבורד</p>
+    <div class="tasks-cols">${groups.map(g=>`<div class="tasks-group ${g.cls}">
+      <h3>${esc(g.title)} (${g.tasks.length})</h3>
+      ${g.tasks.length?`<ul class="tasks-list">${g.tasks.map(row).join("")}</ul>`
+        :`<p class="tasks-empty">${esc(g.empty)}</p>`}
+    </div>`).join("")}</div></section>`;
+}
 function renderCalendar(){
   const today = todayISO();
   const [y,m] = month.split("-").map(Number);
@@ -145,6 +178,7 @@ function render(){
     kpi("ליקויים פתוחים", open, awaiting?`${awaiting} ממתינים לבדיקה`:"") +
     kpi("ליקויים סגורים", closed, `סה״כ ${defects.length}`);
 
+  renderTasks();
   renderCalendar();
 
   $("#diaryCard").innerHTML = card("יומני עבודה",
@@ -236,6 +270,7 @@ async function login(ev){
 function showApp(){
   $("#login").hidden = true; $("#app").hidden = false;
   $("#month").value = month;
+  renderTasks(); // לו״ז מקומי — מוצג מיד, גם לפני טעינת הנתונים
   refresh();
 }
 document.addEventListener("DOMContentLoaded", ()=>{

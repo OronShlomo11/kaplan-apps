@@ -63,6 +63,24 @@ footer{text-align:center;color:#5b7183;padding:24px 8px 8px;font-size:13px}
 .task-days{font-weight:800;color:#0077b6;white-space:nowrap}
 .task-days.urgent{color:#c0392b}.task-days.ongoing{color:#00836f}
 @media(max-width:640px){.cal-day{min-height:58px;padding:4px}.cal-ev{font-size:10px}}
+#tasksCard{margin:18px 0 14px}
+.tasks-hero{padding:20px;border-radius:24px;background:linear-gradient(135deg,rgba(0,119,182,.88),rgba(0,180,162,.85));
+ color:#fff;border:2px solid rgba(255,214,10,.85);box-shadow:0 14px 36px rgba(0,90,140,.28)}
+.tasks-hero h2{margin:0 0 4px;font-size:26px}
+.tasks-hero .tasks-sub{margin:0 0 14px;color:#e6f7ff}
+.tasks-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.tasks-group{background:rgba(255,255,255,.94);color:#0b2a3d;border-radius:18px;padding:14px 16px}
+.tasks-group h3{margin:0 0 8px;font-size:19px;color:#0077b6}
+.tasks-group.today-group{outline:3px solid #ffd60a}
+.tasks-list{list-style:none;margin:0;padding:0}
+.tasks-list li{padding:10px 0;border-bottom:1px solid rgba(11,90,140,.14)}
+.tasks-list li:last-child{border-bottom:0}
+.task-title{font-weight:800;font-size:16px;line-height:1.35}
+.task-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:4px;color:#38607a;font-size:13px}
+.task-badge{border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}
+.task-badge.casting{background:#ffe873;color:#5c4a00}
+.task-badge.check{background:#ffe0e0;color:#7a1f1f}
+.tasks-empty{color:#5b7183;margin:6px 0}
 
 </style>
 </head>
@@ -90,6 +108,7 @@ footer{text-align:center;color:#5b7183;padding:24px 8px 8px;font-size:13px}
       </div>
     </header>
     <p id="status"></p>
+    <div id="tasksCard"></div>
     <div id="kpis"></div>
     <div id="calendarCard"></div>
     <div class="grid">
@@ -105,6 +124,6 @@ footer{text-align:center;color:#5b7183;padding:24px 8px 8px;font-size:13px}
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=220"></script>
-<script src="dashboard.js?v=3"></script>
+<script src="dashboard.js?v=4"></script>
 </body>
 </html>
