@@ -193,7 +193,7 @@ function attachSpellHelp(textarea){
   const update = ()=>{
     const sug = spellSuggestions(textarea.value);
     box.innerHTML = sug.length ? `<span class="muted small">הצעות תיקון:</span>` + sug.map(x=>
-      `<button type="button" class="secondary" data-from="${esc(x.from)}" data-to="${esc(x.to)}" style="padding:4px 10px;border-radius:999px">${esc(x.from)} ← ${esc(x.to)}</button>`).join("") : "";
+      `<button type="button" class="secondary" data-from="${esc(x.from)}" data-to="${esc(x.to)}" style="min-height:36px;padding:5px 12px;border-radius:999px;font-size:14px">${esc(x.from)} ← ${esc(x.to)}</button>`).join("") : "";
     box.querySelectorAll("button").forEach(b=> b.onclick = ()=>{
       textarea.value = textarea.value.split(b.dataset.from).join(b.dataset.to);
       textarea.dispatchEvent(new Event("input",{bubbles:true})); update(); textarea.focus();
