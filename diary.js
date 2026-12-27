@@ -699,6 +699,17 @@ async function saveDiary(ev){
     alert(editingDiaryId ? "היומן עודכן." : "היומן נשמר ומרוכז אצל אורון.");
     editingDiaryId = null;
     const saveBtn = $(".diary-save-btn"); if(saveBtn) saveBtn.textContent = "שמור יומן";
+    // Back to a clean home screen: clear everything filled in.
+    $("#entries").innerHTML = "";
+    $("#equipment").innerHTML = "";
+    inspectors = 0;
+    $("#notes").value = "";
+    $("#date").value = todayISO();
+    $("#shift").value = "day";
+    $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift==="day"));
+    $("#formError").textContent = "";
+    recalc();
+    window.scrollTo({top:0, behavior:"smooth"});
     if(session.role === "main") await loadDiaries();
   }catch(e){ $("#formError").textContent = "השמירה נכשלה: " + e.message; }
 }
