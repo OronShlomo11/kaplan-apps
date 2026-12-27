@@ -620,32 +620,55 @@ async function exportCsv(lang){
   }
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(isEn ? "Quality Control" : "בקרת איכות", {views:[{rightToLeft:!isEn}]});
+  // All photos of every defect: one column per photo, sized to the
+  // largest photo count among the exported defects (at least 1).
+  const exportDefects = scopedDefects();
+  const maxOpenPhotos = Math.max(1, ...exportDefects.map(d=>photosOf(d).length));
+  const maxClosurePhotos = Math.max(1, ...exportDefects.map(d=>closurePhotosOf(d).length));
+  const photoHeaders = (count, enLabel, heLabel) =>
+    Array.from({length:count}, (_,idx)=> count===1 ? (isEn?enLabel:heLabel) : `${isEn?enLabel:heLabel} ${idx+1}`);
   const headers = isEn
-    ? ["Defect No.","Area","Location / Element","Defect Type","Description","Defect Photo","Source","Opened By","Opening Date","Status","Closure Description","Closure Photo","Closed By","Closure Date"]
-    : ["ליקוי מספר","אזור","מיקום / אלמנט","סוג ליקוי","תיאור","תמונת ליקוי","מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה","תמונת סגירה","סגר","תאריך סגירה"];
-  const widths = [12,20,34,14,42,24,16,14,14,12,42,24,14,14];
+    ? ["Defect No.","Area","Location / Element","Defect Type","Description",
+       ...photoHeaders(maxOpenPhotos, "Defect Photo", "תמונת ליקוי"),
+       "Source","Opened By","Opening Date","Status","Closure Description",
+       ...photoHeaders(maxClosurePhotos, "Closure Photo", "תמונת סגירה"),
+       "Closed By","Closure Date"]
+    : ["ליקוי מספר","אזור","מיקום / אלמנט","סוג ליקוי","תיאור",
+       ...photoHeaders(maxOpenPhotos, "Defect Photo", "תמונת ליקוי"),
+       "מקור","פתח","תאריך פתיחה","סטטוס","תיאור סגירה",
+       ...photoHeaders(maxClosurePhotos, "Closure Photo", "תמונת סגירה"),
+       "סגר","תאריך סגירה"];
+  const widths = [12,20,34,14,42,
+    ...Array(maxOpenPhotos).fill(16),
+    16,14,14,12,42,
+    ...Array(maxClosurePhotos).fill(16),
+    14,14];
+  const openPhotoCol = 5; // 0-based column of first defect photo
+  const closurePhotoCol = openPhotoCol + maxOpenPhotos + 5;
   ws.columns = headers.map((header,idx)=>({header, width:widths[idx]}));
   ws.getRow(1).font = {bold:true, color:{argb:"FFFFFFFF"}};
   ws.getRow(1).fill = {type:"pattern", pattern:"solid", fgColor:{argb:"FF0B2A4A"}};
   ws.getRow(1).alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
   const addPhotos = (photos, col, rowIdx) => {
-    (photos||[]).slice(0,3).forEach((src,idx)=>{
+    (photos||[]).forEach((src,idx)=>{
       const m = String(src).match(/^data:image\/(\w+);base64,(.*)$/); if(!m) return;
       const imgId = wb.addImage({base64:m[2], extension:m[1]==="jpg"?"jpeg":m[1]});
-      ws.addImage(imgId, {tl:{col:col+idx*0.55, row:rowIdx-1}, ext:{width:70, height:70}});
+      ws.addImage(imgId, {tl:{col:col+idx, row:rowIdx-1}, ext:{width:100, height:100}});
     });
   };
-  scopedDefects().forEach(d=>{
+  exportDefects.forEach(d=>{
     const r = ws.addRow([d.number||"", [AREAS[locOf(d).area].he, AREAS[locOf(d).area].en][i], locationLabel(d, isEn?"en":"he"),
       (CATEGORIES[d.category]||CATEGORIES.other)[i],
-      isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description, "",
+      isEn ? translateSiteTerms(d.descriptionEn || d.description) : d.description,
+      ...Array(maxOpenPhotos).fill(""),
       ((SOURCES[d.sourceType]||SOURCES.other)[i])+(d.sourceDetail?" — "+(isEn ? translateSiteTerms(d.sourceDetail) : d.sourceDetail):""),
       d.opener, d.openedAt, d.status==="open" ? (isEn?"Open":"פתוח") : (isEn?"Closed":"סגור"),
       isEn ? translateSiteTerms(d.closure?.descriptionEn || d.closure?.description || "") : (d.closure?.description||""),
-      "", d.closure?.closedBy||"", d.closure?.closedAt||""]);
-    r.height = 78; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
-    addPhotos(photosOf(d), 5, r.number);
-    addPhotos(closurePhotosOf(d), 11, r.number);
+      ...Array(maxClosurePhotos).fill(""),
+      d.closure?.closedBy||"", d.closure?.closedAt||""]);
+    r.height = 108; r.alignment = {horizontal:isEn?"left":"right", vertical:"middle", wrapText:true};
+    addPhotos(photosOf(d), openPhotoCol, r.number);
+    addPhotos(closurePhotosOf(d), closurePhotoCol, r.number);
   });
   // Credit at the bottom only
   const creditRow = ws.addRow(["Developed by Oron Shlomo"]);
