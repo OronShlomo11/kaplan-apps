@@ -1190,8 +1190,13 @@ async function exportPdf(lang){
   // blocks window.open after an await (thumbnails), which made the
   // PDF button silently do nothing.
   const w = window.open("", "_blank");
+  // Absolute link back to the app: on iPhone (especially from the
+  // home-screen app) the report can replace the app view with no
+  // browser back button, so the report itself must carry a way back.
+  const appUrl = new URL("qa.html", location.href).href;
+  const backBar = `<div class="backbar"><button type="button" onclick="try{window.close()}catch(e){} setTimeout(function(){location.href='${appUrl}'},150)">${isEn?"← Back to the app":"חזרה לאפליקציה ←"}</button><button type="button" onclick="window.print()">${isEn?"Print / Save as PDF":"הדפסה / שמירה כ־PDF"}</button></div>`;
   if(w){
-    w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title></head><body style="font-family:Arial,sans-serif;padding:24px">${isEn?"Preparing PDF…":"מכין PDF…"}</body></html>`);
+    w.document.write(`<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>.backbar{position:sticky;top:0;display:flex;gap:10px;padding:10px;background:#0b2a4a}.backbar button{flex:1;min-height:52px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#ffd23f;color:#0b2a4a}@media print{.backbar{display:none}}</style></head><body style="font-family:Arial,sans-serif;margin:0">${backBar}<p style="padding:24px">${isEn?"Preparing PDF…":"מכין PDF…"}</p></body></html>`);
     w.document.close();
   }
   const heads = isEn
@@ -1211,7 +1216,7 @@ async function exportPdf(lang){
     const photo = (await exportThumbs(photosOf(d), thumbsOf(d)))[0], cPhoto = (await exportThumbs(closurePhotosOf(d), closureThumbsOf(d)))[0];
     return `<tr><td>${d.number||""}</td><td>${esc(locationLabel(d, isEn?"en":"he"))}</td><td>${esc(categoryLabel(d.category)[i])}</td><td>${esc(desc)}</td><td>${photo?`<img src="${photo}" style="width:90px">`:""}</td><td>${esc(source)}</td><td>${opened}</td><td>${status}</td><td>${repair}</td><td>${rPhotos}</td><td>${closure}</td><td>${cPhoto?`<img src="${cPhoto}" style="width:90px">`:""}</td></tr>`;
   }))).join("");
-  const html = `<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}img{max-width:90px}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}</style></head><body><h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer></body></html>`;
+  const html = `<html lang="${isEn?"en":"he"}" dir="${isEn?"ltr":"rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;margin:0}h1{padding:0 12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:${isEn?"left":"right"}}th{background:#0b2a4a;color:#fff}img{max-width:90px}footer{text-align:center;color:#5b7183;padding:12px;font-size:12px}.backbar{position:sticky;top:0;display:flex;gap:10px;padding:10px;background:#0b2a4a;z-index:10}.backbar button{flex:1;min-height:52px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#ffd23f;color:#0b2a4a}@media print{.backbar{display:none}body{margin:8px}}</style></head><body>${backBar}<h1>${title}</h1><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows}</table><footer>Developed by Oron Shlomo</footer></body></html>`;
   if(w && !w.closed){
     w.document.open(); w.document.write(html); w.document.close();
     w.focus(); setTimeout(()=>{ try{ w.print(); }catch{} }, 350);
@@ -1225,8 +1230,8 @@ async function exportPdf(lang){
     setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
     const err=$("#listError");
     if(err) err.textContent = isEn
-      ? "The print window was blocked, so the report was downloaded as a file. Open it and print / save as PDF."
-      : "חלון ההדפסה נחסם, אז הדוח ירד כקובץ. פתחו אותו והדפיסו / שמרו כ־PDF.";
+      ? "The print window was blocked, so the report was downloaded as a file. You are still in the app. Open the file to print / save as PDF; it also has a Back to the app button."
+      : "חלון ההדפסה נחסם, אז הדוח ירד כקובץ ואתם עדיין באפליקציה. פתחו את הקובץ להדפסה / שמירה כ־PDF, יש בו גם כפתור חזרה לאפליקציה.";
   }
 }
 $("#exportPdfBtn").onclick = ()=>chooseExport("pdf");
