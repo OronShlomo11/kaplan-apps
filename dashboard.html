@@ -143,13 +143,44 @@ button,.open-app{min-height:44px}
 .mat-input{width:110px;text-align:center;font-weight:700}
 .delta-up{color:#c0392b;font-weight:800}.delta-down{color:#0c7a3e;font-weight:800}
 @media(max-width:640px){.mat-input{width:84px}.tbl{font-size:14px}}
+
+/* v8: professional, calmer, tabbed — less on screen at once */
+body{background:linear-gradient(160deg,#eef6fb,#f4fbf7 60%,#fffaf0)}
+.wrap{max-width:1120px;padding:16px 14px 36px}
+h1{font-size:25px;letter-spacing:-.02em}
+.card,.kpi{border-radius:16px;background:rgba(255,255,255,.82);box-shadow:0 4px 18px rgba(11,90,140,.08)}
+.card{padding:16px}.card h2{font-size:18px}
+#kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi{padding:14px 10px;border-top:4px solid #00b4a2}.kpi-num{font-size:30px}
+.tasks-hero{padding:16px;border-radius:18px}.tasks-hero h2{font-size:21px}
+.quick{margin:8px 0}.toolbar{margin:10px 0 2px}
+.tabs{position:sticky;top:8px;z-index:30;display:flex;gap:6px;overflow-x:auto;padding:6px;margin:12px 0;
+ border-radius:999px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ box-shadow:0 8px 26px rgba(11,90,140,.16);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-height:44px;padding:10px 16px;font-weight:700;color:#38607a;box-shadow:none;background:transparent}
+.tab.on{background:linear-gradient(90deg,#0077b6,#00b4a2);color:#fff;box-shadow:0 4px 14px rgba(0,119,182,.35)}
+.tab .badge{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:4px;border-radius:999px;
+ background:#ffe873;color:#5c4a00;font-size:12px;font-weight:800}
+.tab.on .badge{background:rgba(255,255,255,.9)}
+.panel[hidden]{display:none!important}
+.panel>*{margin-bottom:14px}
+.panel .grid{margin-bottom:0}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.insight{background:rgba(255,255,255,.82);border:1px solid rgba(11,90,140,.1);border-inline-start:4px solid #0077b6;
+ border-radius:14px;padding:12px 14px}
+.insight b{display:block;font-size:19px;color:#074b5a}
+.insight span{color:#5b7183;font-size:13px}
+.focus-line{margin:0 0 12px;padding:12px 16px;border-radius:14px;background:#fff3bf;color:#5c4a00;font-weight:700}
+@media(max-width:640px){.tab{padding:10px 12px;font-size:14px}.wrap{padding:12px 10px 32px}}
+@media print{.tabs{display:none!important}.panel[hidden]{display:block!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <section id="login" class="glass">
     <h1>דשבורד מהנדס ביצוע</h1>
-    <p class="sub">תת״ק קפלן — כל הנתונים במסך אחד</p>
+    <p class="sub">תת״ק קפלן — סקירה · לו״ז · ביצוע · איכות · חשבונות</p>
     <form id="loginForm">
       <input id="name" placeholder="שם" autocomplete="name">
       <input id="code" type="password" inputmode="numeric" placeholder="קוד ראשי" required>
@@ -183,25 +214,47 @@ button,.open-app{min-height:44px}
       <button type="button" id="helpBtn">⌨ קיצורים</button>
     </div>
     <p id="status"></p>
-    <div id="alertsCard"></div>
     <div id="searchCard" hidden></div>
     <div id="helpCard" hidden></div>
-    <div id="tasksCard"></div>
-    <div id="kpis"></div>
-    <div id="taskAlertsCard"></div>
-    <div id="calendarCard"></div>
-    <div id="dayCard"></div>
-    <div class="grid">
-      <div id="diaryCard"></div>
-      <div id="qaCard"></div>
-      <div id="castingCard"></div>
-      <div id="checklistCard"></div>
-      <div id="scheduleCard"></div>
+    <nav class="tabs" role="tablist" aria-label="אזורי הדשבורד">
+      <button type="button" class="tab on" role="tab" aria-selected="true" data-tab="overview">סקירה<span class="badge" id="badgeOverview" hidden></span></button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="schedule">לו״ז</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="execution">ביצוע</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="quality">איכות<span class="badge" id="badgeQuality" hidden></span></button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="accounts">חשבונות וניתוח</button>
+    </nav>
+    <section class="panel" id="panel-overview" role="tabpanel">
+      <div id="kpis"></div>
+      <div id="insightsCard"></div>
+      <div id="alertsCard"></div>
+      <div id="tasksCard"></div>
+      <div id="taskAlertsCard"></div>
+    </section>
+    <section class="panel" id="panel-schedule" role="tabpanel" hidden>
+      <div id="calendarCard"></div>
+      <div id="dayCard"></div>
+      <div class="grid">
+        <div id="scheduleCard"></div>
+        <div id="checklistCard"></div>
+      </div>
+    </section>
+    <section class="panel" id="panel-execution" role="tabpanel" hidden>
+      <div class="grid">
+        <div id="diaryCard"></div>
+        <div id="castingCard"></div>
+      </div>
       <div id="chartsCard"></div>
-      <div id="inspectorsCard"></div>
-      <div id="materialsCard"></div>
+    </section>
+    <section class="panel" id="panel-quality" role="tabpanel" hidden>
+      <div id="qaCard"></div>
+    </section>
+    <section class="panel" id="panel-accounts" role="tabpanel" hidden>
+      <div class="grid">
+        <div id="inspectorsCard"></div>
+        <div id="materialsCard"></div>
+      </div>
       <div id="summaryCard"></div>
-    </div>
+    </section>
   <nav class="sticky-bar" aria-label="פעולות מהירות">
       <a class="open-app" href="diary.html">יומן</a>
       <a class="open-app" href="qa.html">בקרת איכות</a>
@@ -214,6 +267,6 @@ button,.open-app{min-height:44px}
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=231"></script>
-<script src="dashboard.js?v=7"></script>
+<script src="dashboard.js?v=8"></script>
 </body>
 </html>

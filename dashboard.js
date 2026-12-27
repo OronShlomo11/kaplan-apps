@@ -47,6 +47,14 @@ let inspectorRate = num(localStorage.getItem("dashboard:inspectorRate")) || 0;
 let calView = "month", calFilter = "all", selectedDay = todayISO();
 let taskState = {}; try{ taskState = JSON.parse(localStorage.getItem("dashboard:taskState")||"{}"); }catch{}
 let materials = {}; try{ materials = JSON.parse(localStorage.getItem("dashboard:materials")||"{}"); }catch{}
+let activeTab = localStorage.getItem("dashboard:tab") || "overview";
+const TABS = ["overview","schedule","execution","quality","accounts"];
+function setTab(name){
+  if(!TABS.includes(name)) name = "overview";
+  activeTab = name; localStorage.setItem("dashboard:tab", name);
+  for(const t of TABS){ const p = document.getElementById("panel-"+t); if(p) p.hidden = t !== name; }
+  $$(".tab").forEach(b=>{ const on = b.dataset.tab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+}
 
 const monthOf = d => String(d||"").slice(0,7);
 const inMonth = d => monthOf(d) === month;
@@ -292,6 +300,43 @@ function renderMaterials(){
 }
 
 
+// ניתוח מהיר בסקירה: רק המספרים שדורשים החלטה, בלי להעמיס את המסך.
+function renderInsights(){
+  const md = monthDiaries();
+  const days = new Set(md.map(d=>d.date)).size;
+  const avgWorkers = days ? Math.round(monthWorkers()/days) : 0;
+  const closed = defects.filter(d=>d.status==="closed").length;
+  const closureRate = defects.length ? Math.round(closed/defects.length*100) : 100;
+  const openOld = defects.filter(d=>d.status==="open");
+  const oldest = openOld.length ? Math.max(...openOld.map(d=>ageDays(defectDate(d)))) : 0;
+  const awaiting = defects.filter(d=>d.status==="awaiting").length;
+  const today = todayISO();
+  const nextCast = CSCEC_SCHEDULE.filter(t=>t.casting && t.start>=today)
+    .sort((a,b)=>a.start.localeCompare(b.start))[0];
+  const checks = CSCEC_SCHEDULE.filter(t=>t.check && t.end>=today && daysBetween(today,t.start)<=14).length;
+  const top = byContractor()[0];
+  const topShare = top && monthWorkers() ? Math.round(top.workers/monthWorkers()*100) : 0;
+  const focus = awaiting ? `מחכים לאישורך: ${awaiting} תיקוני קבלן בבקרת איכות`
+    : checks ? `${checks} סתירות לו״ז לבדיקה בשבועיים הקרובים`
+    : nextCast ? `היציקה הבאה: ${nextCast.title} · ${fmtDate(nextCast.start)}`
+    : "אין פעולה דחופה — המצב תקין";
+  const tile = (value,label)=>`<div class="insight"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+  $("#insightsCard").innerHTML = `<section class="card"><div class="card-head"><h2>ניתוח מהיר</h2>
+    <small>החודש הנבחר</small></div>
+    <p class="focus-line">🎯 ${esc(focus)}</p>
+    <div class="insights">
+      ${tile(avgWorkers, `עובדים בממוצע ליום · ${days} ימי יומן`)}
+      ${tile(closureRate + "%", `ליקויים נסגרו · ${closed} מתוך ${defects.length}`)}
+      ${tile(oldest ? oldest + " ימים" : "—", "גיל הליקוי הפתוח הישן ביותר")}
+      ${tile(nextCast ? fmtDate(nextCast.start) : "—", nextCast ? "יציקה הבאה: " + nextCast.title : "אין יציקה קרובה בלו״ז")}
+      ${tile(top ? topShare + "%" : "—", top ? `חלק ${top.name} מימי הפועל` : "אין נתוני קבלן החודש")}
+      ${tile(checks, "סתירות לו״ז לבדיקה · 14 יום")}
+    </div></section>`;
+  const bq = $("#badgeQuality"), bo = $("#badgeOverview");
+  if(bq){ const n = openOld.length + awaiting; bq.hidden = !n; bq.textContent = n; }
+  if(bo){ const n = buildAlerts().length; bo.hidden = !n; bo.textContent = n; }
+}
+
 function render(){
   const md = monthDiaries();
   const open = defects.filter(d=>d.status==="open").length;
@@ -309,6 +354,7 @@ function render(){
 
   renderTasks();
   renderAlerts();
+  renderInsights();
   renderTaskAlerts();
   renderCalendar();
   renderDay();
@@ -530,7 +576,7 @@ function renderHelp(){
     <li><span><kbd>/</kbd> חיפוש</span><span><kbd>Esc</kbd> ניקוי חיפוש</span></li>
     <li><span><kbd>R</kbd> רענון</span><span><kbd>A</kbd> הפק חשבון</span></li>
     <li><span><kbd>P</kbd> הדפסה / PDF</span><span><kbd>?</kbd> עזרה</span></li>
-    <li><span><kbd>1</kbd>–<kbd>6</kbd> קפיצה לכרטיסים</span><span><kbd>←</kbd><kbd>→</kbd> חודש קודם / הבא</span></li>
+    <li><span><kbd>1</kbd>–<kbd>5</kbd> מעבר בין טאבים</span><span><kbd>←</kbd><kbd>→</kbd> חודש קודם / הבא</span></li>
     </ul></section>`;
 }
 
@@ -565,6 +611,7 @@ async function login(ev){
 function showApp(){
   $("#login").hidden = true; $("#app").hidden = false;
   $("#month").value = month;
+  setTab(activeTab);
   renderTasks(); // לו״ז מקומי — מוצג מיד, גם לפני טעינת הנתונים
   refresh();
 }
@@ -583,7 +630,8 @@ document.addEventListener("DOMContentLoaded", ()=>{
   $("#printBtn").addEventListener("click", ()=>window.print());
   $("#helpBtn").addEventListener("click", renderHelp);
   $("#stickyAccountBtn").addEventListener("click", produceAccount);
-  $("#stickyInspectorsBtn").addEventListener("click", ()=>$("#inspectorsCard").scrollIntoView({behavior:"smooth"}));
+  $("#stickyInspectorsBtn").addEventListener("click", ()=>{ setTab("accounts"); $("#inspectorsCard").scrollIntoView({behavior:"smooth"}); });
+  $$(".tab").forEach(b=>b.addEventListener("click", ()=>setTab(b.dataset.tab)));
   $("#stickyTopBtn").addEventListener("click", ()=>window.scrollTo({top:0,behavior:"smooth"}));
   document.addEventListener("keydown", e=>{
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"");
@@ -596,10 +644,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
     else if(e.key === "?") renderHelp();
     else if(e.key === "ArrowRight") shiftMonth(-1);
     else if(e.key === "ArrowLeft") shiftMonth(1);
-    else if(/^[1-6]$/.test(e.key)){
-      const ids = ["tasksCard","alertsCard","calendarCard","chartsCard","inspectorsCard","summaryCard"];
-      document.getElementById(ids[+e.key-1])?.scrollIntoView({behavior:"smooth"});
-    }
+    else if(/^[1-5]$/.test(e.key)) setTab(TABS[+e.key-1]);
   });
   document.addEventListener("click", async e=>{
     const day = e.target.closest("[data-day]");
