@@ -128,9 +128,11 @@ const MAX_QTY = 6;
 let session = getSession("diary");
 let inspectors = 0, lang = "he", diaries = [], editingDiaryId = null;
 let historyOpen = false, expandedDiaryId = null;
-// Diary states (Oron 27/12/2026): today's diary is "floating" —
-// anyone can still open and fix it the same day; once the day has
-// passed it is locked and only admin Oron can edit it. Every save
+// Diary states (Oron 27/12/2026): today's diary is "ראשון"
+// (preliminary) until 13:00 Israel time — anyone can open and fix
+// it, and it sits on the home screen. At 13:00 it locks, leaves
+// the home screen for the saved diaries, and only admin Oron can
+// edit it. Past diaries stay locked the same way. Every save
 // bumps the diary's own version (גרסה 1, 2, 3...).
 let editingDiaryVersion = null, editingWasOpen = false;
 let historyQuery = "";
@@ -157,13 +159,32 @@ function isMainName(name){ return ["אורון", "Oron", "oron"].includes(name.t
 // Edit / delete / export of saved diaries: admin Oron only.
 function isAdmin(){ return session?.role==="main" && isMainName(session.name||""); }
 function diaryVersionOf(d){ return Math.max(1, parseInt(d?.diaryVersion,10)||1); }
-// Floating = dated today (or later, e.g. prepared ahead): still
-// editable by everyone. Past date = locked, admin only.
-function isDiaryOpen(d){ return !!d?.date && d.date >= todayISO(); }
+// ראשון (preliminary) = dated today before 13:00 Israel time, or a
+// future date prepared ahead: still editable by everyone. From
+// 13:00 on its day — and for any past date — it is locked and
+// only admin Oron can edit it.
+const DIARY_LOCK_MINUTES = 13 * 60; // 13:00 Asia/Jerusalem
+function israelNowParts(now = new Date()){
+  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jerusalem",
+    year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+  const get = t => parts.find(x=>x.type===t)?.value || "00";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`,
+           minutes: (+get("hour"))*60 + (+get("minute")) };
+}
+function isDiaryOpen(d, now = new Date()){
+  if(!d?.date) return false;
+  const {date, minutes} = israelNowParts(now);
+  if(d.date > date) return true;
+  if(d.date < date) return false;
+  return minutes < DIARY_LOCK_MINUTES;
+}
 function canEditDiary(d){ return !!session && (isAdmin() || isDiaryOpen(d)); }
 function diaryStateLabel(d){
-  return d.date === todayISO() ? "🟢 צף — ניתן לעריכה היום"
-    : isDiaryOpen(d) ? "🟢 פתוח לעריכה"
+  if(isDiaryOpen(d))
+    return d.date === todayISO() ? "🟢 ראשון — ניתן לעריכה עד 13:00"
+      : "🟢 ראשון — ניתן לעריכה";
+  return d.date === todayISO() ? "🔒 נעול מ־13:00 — רק אורון יכול לערוך"
     : "🔒 נעול — רק אורון יכול לערוך";
 }
 // A half-filled diary is a draft: going home and back must not wipe
@@ -195,13 +216,15 @@ function updateHome(){
     ? `צפייה ביומנים שכבר נשמרו · אחרון: ${fmtDate(diaries[0].date)}`
     : "צפייה ביומנים שכבר נשמרו";
 }
-// Today's diary sits on the home screen, floating: tap it to open
-// it, or press ערוך to fix it right away (everyone, same day).
+// Today's ראשון diary sits on the home screen until 13:00: tap
+// it to open it, or press ערוך to fix it right away (everyone).
+// From 13:00 it is locked, so it leaves home and lives only in
+// the saved diaries (the 60s refresh re-renders this by itself).
 function renderTodayDiaries(){
   const box=$("#todayDiaries"); if(!box) return;
-  const today=diaries.filter(d=>d.date===todayISO());
+  const today=diaries.filter(d=>d.date===todayISO() && isDiaryOpen(d));
   box.hidden = !today.length;
-  box.innerHTML = today.length ? `<h3 class="diary-today-title">יומן היום — צף, ניתן לעריכה</h3>` +
+  box.innerHTML = today.length ? `<h3 class="diary-today-title">יומן היום — ראשון, ניתן לעריכה עד 13:00</h3>` +
     today.map(raw=>{
       const d=diarySummaryData(raw);
       return `<div class="diary-today-card">
@@ -957,7 +980,7 @@ function renderHistory(){
     <div class="diary-history-detail"${isOpen?"":" hidden"}>
       <div class="diary-history-actions">
         ${canEditDiary(d)?`<button type="button" class="diary-history-edit" data-edit="${d.id}">✏️ ערוך יומן</button>`
-          :`<span class="diary-locked-note">🔒 היום עבר — היומן נעול, רק אורון יכול לערוך</span>`}
+          :`<span class="diary-locked-note">🔒 היומן נעול — רק אורון יכול לערוך</span>`}
         ${isAdmin()?`<button type="button" class="diary-edit-btn" data-export="${d.id}">⬇️ ייצא</button>
         <button type="button" class="red diary-history-del" data-del="${d.id}">מחק</button>`:""}
         <button type="button" class="diary-edit-btn" data-close="${d.id}">סגור</button>
@@ -1009,7 +1032,7 @@ function renderHistory(){
 function editDiary(id){
   const d = diaries.find(x=>x.id===id);
   if(!d) return;
-  if(!canEditDiary(d)){ alert("היום עבר — היומן נעול ורק אורון יכול לערוך אותו."); return; }
+  if(!canEditDiary(d)){ alert("היומן נעול ורק אורון יכול לערוך אותו."); return; }
   editingDiaryId = id;
   editingDiaryVersion = diaryVersionOf(d);
   editingWasOpen = isDiaryOpen(d);
@@ -1088,13 +1111,13 @@ async function saveDiary(ev){
   try{
     let existing = null;
     if(editingDiaryId){
-      // Re-read before saving so two people fixing today's floating
+      // Re-read before saving so two people fixing today's ראשון
       // diary do not silently overwrite each other, and so the
       // version always rises from the latest saved one.
       try{ await loadDiaries(); }catch(e){}
       existing = diaries.find(x=>x.id===editingDiaryId) || null;
       if(existing && !isAdmin() && !isDiaryOpen(existing) && !editingWasOpen){
-        $("#formError").textContent = "היום עבר — היומן נעול ורק אורון יכול לערוך אותו.";
+        $("#formError").textContent = "היומן נעול ורק אורון יכול לערוך אותו.";
         return;
       }
       if(existing && diaryVersionOf(existing) > (editingDiaryVersion||1)){
@@ -1118,11 +1141,11 @@ function exportCsv(diaryId){
   const list = typeof diaryId==="string" ? diaries.filter(d=>d.id===diaryId) : diaries;
   const rows = [["תאריך","משמרת","גרסת יומן","מצב","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
   for(const d of list) for(const c of d.contractors||[]) for(const det of c.details||[])
-    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"צף":"נעול",d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
   for(const raw of list){ const d=diarySummaryData(raw);
-    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"צף":"נעול",d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
   for(const d of list) for(const eq of d.equipment||[])
-    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"צף":"נעול",d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
   downloadCsv(list.length===1 ? `yoman-${list[0].date}.csv` : "yoman-avoda.csv", rows);
 }
 
