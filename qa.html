@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>בקרת איכות</title>
 <link rel="stylesheet" href="common.css?v=228">
+<style>
+.qa-step{border:1px solid #d3dce4;border-radius:16px;margin:14px 0 0;background:rgba(255,255,255,.65);overflow:hidden}
+.qa-step-head{display:flex;align-items:center;gap:10px;width:100%;background:transparent;box-shadow:none;color:#12212f;padding:14px 16px;text-align:start;border-radius:0}
+.qa-step-num{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:#0b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800}
+.qa-step.open .qa-step-num{background:#f5b301;color:#1a1400}
+.qa-step-title{font-weight:800;font-size:17px}
+.qa-step-value{margin-inline-start:auto;color:#0b3d66;font-weight:800;text-align:end}
+.qa-step-chevron{flex:0 0 auto;color:#5b7183;transition:transform .2s}
+.qa-step.open .qa-step-chevron{transform:rotate(180deg)}
+.qa-step-body{padding:0 16px 16px}
+.qa-step-body[hidden]{display:none}
+.qa-step-body label:first-child{margin-top:0}
+#formSectionGrid button .qa-num-big{font-size:18px;overflow-wrap:anywhere}
+</style>
 </head>
 <body class="qa-page">
 <div class="qa-shell">
@@ -75,18 +89,43 @@
           <button type="button" id="cancelNewBtn" class="qa-close-x" aria-label="ביטול וחזרה למסך הבית">✕</button>
         </div>
 
-        <label>אזור</label>
-        <div id="formAreaTabs" class="qa-pill-row"></div>
-        <label id="formElementLabel">אלמנט בתחנה</label>
-        <div id="formElementTabs" class="qa-chip-row"></div>
-        <div id="formSectionGrid" class="qa-number-grid"></div>
-        <div id="columnNumberWrap" hidden>
-          <label for="columnNumber">מספר עמוד *</label>
-          <input id="columnNumber" inputmode="numeric" placeholder="לדוגמה: 12">
+        <div class="qa-step" id="formAreaStep">
+          <button type="button" class="qa-step-head" data-step="area" aria-expanded="true">
+            <span class="qa-step-num">1</span><span class="qa-step-title">אזור</span>
+            <span class="qa-step-value" id="formAreaValue"></span><span class="qa-step-chevron">▾</span>
+          </button>
+          <div class="qa-step-body" id="formAreaBody">
+            <div id="formAreaTabs" class="qa-pill-row"></div>
+          </div>
         </div>
-        <div id="locationDetailWrap" hidden>
-          <label for="locationDetail">מיקום בטקסט חופשי *</label>
-          <input id="locationDetail" placeholder="לדוגמה: קיר ליד המדרגות">
+
+        <div class="qa-step" id="formElementStep">
+          <button type="button" class="qa-step-head" data-step="element" aria-expanded="false">
+            <span class="qa-step-num">2</span><span class="qa-step-title">אלמנט</span>
+            <span class="qa-step-value" id="formElementValue"></span><span class="qa-step-chevron">▾</span>
+          </button>
+          <div class="qa-step-body" id="formElementBody" hidden>
+            <div id="formElementTabs" class="qa-chip-row"></div>
+          </div>
+        </div>
+
+        <div class="qa-step" id="formSectionStep">
+          <button type="button" class="qa-step-head" data-step="section" aria-expanded="false">
+            <span class="qa-step-num">3</span><span class="qa-step-title" id="formSectionTitle">מקטעים</span>
+            <span class="qa-step-value" id="formSectionValue"></span><span class="qa-step-chevron">▾</span>
+          </button>
+          <div class="qa-step-body" id="formSectionBody" hidden>
+            <div id="formSectionGrid" class="qa-number-grid"></div>
+            <div id="columnNumberWrap" hidden>
+              <label for="columnNumber">מספר עמוד *</label>
+              <input id="columnNumber" inputmode="numeric" placeholder="לדוגמה: 12">
+            </div>
+            <div id="locationDetailWrap" hidden>
+              <label for="locationDetail">מיקום בטקסט חופשי *</label>
+              <input id="locationDetail" placeholder="לדוגמה: קיר ליד המדרגות">
+            </div>
+            <button type="button" id="formSectionDone" class="secondary" style="width:100%;margin-top:12px">סגור</button>
+          </div>
         </div>
 
         <label id="formCategoryLabel">סוג הליקוי</label>
@@ -120,8 +159,8 @@
 
         <div class="qa-card qa-navigator">
           <div id="navTabs" class="qa-pill-row qa-nav-tabs"></div>
-          <div id="navGrid" class="qa-number-grid"></div>
           <div id="navMore" class="qa-chip-row"></div>
+          <div id="navGrid" class="qa-number-grid"></div>
         </div>
 
         <div class="qa-status-row" id="statusTabs">
@@ -171,6 +210,6 @@
 </div>
 <script src="config.js?v=99"></script>
 <script src="common.js?v=220"></script>
-<script src="qa.js?v=229"></script>
+<script src="qa.js?v=230"></script>
 <p style="text-align:center;color:#5b7183;padding:12px;font-size:13px">הבהרה: האפליקציה היא כלי עזר בלבד. לא כל הליקויים מופיעים בה, וייתכנו כפילויות. אין להסתמך עליה בלבד — האחריות לבדיקה באתר. Disclaimer: This app is an aid only. Not all defects are listed, duplicates may occur, and absence from the app does not mean the work is approved. The contractor remains responsible for checking all work on site according to the drawings and specifications.</p><footer style="text-align:center;color:#5b7183;padding:8px;font-size:13px">Developed by Oron Shlomo</footer></body>
 </html>

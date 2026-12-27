@@ -7,11 +7,12 @@ const QA_CODES = {
   elco: "3c2094062112c1511df9afc3c6d530a266eacaadcc5762080a5944d24804118f", // Elco QA: grounding (הארקות) only
   contractor: "9a25e6b2ac29a5e96329d59f453d85ace350960b8680aba5364137fa716c9fb7"
 };
-// Location hierarchy: Area -> Element (-> Section/Wall number)
-// Station (Box): platform, concourse 1-7, top of box, side walls 1-12,
-// columns (station only), blast room, north/south stair rooms.
-// Entrances A/B/C: base slab, inner walls, concrete elements, other/free text
-// (full entrance element list not known yet, so "other" keeps free text).
+// Location hierarchy, three screens that close on selection:
+// 1) Area: station (Box) / entrance A Laskov / B Toscanini / C Kaplan / other
+// 2) Element: concourse, Base Slab, Top of Box, walls, inner walls,
+//    stair room, blast room (plus platform / columns / concrete elements / other)
+// 3) Sections below the element: concourse 1-7; walls = wall 1-12 and
+//    Headwall north / Headwall south; stair room = north / south.
 const AREAS = {
   station:{he:"תחנה (Box)", en:"Station (Box)"},
   entranceA:{he:"כניסה A לסקוב", en:"Entrance A Laskov", entrance:"A"},
@@ -19,30 +20,44 @@ const AREAS = {
   entranceC:{he:"כניסה C קפלן", en:"Entrance C Kaplan", entrance:"C"},
   other:{he:"אחר", en:"Other"}
 };
-const STATION_ELEMENTS = {
-  platform:{he:"פלטפורם", en:"Platform", sections:[]},
-  concourse:{he:"קונקורס", en:"Concourse", sections:["1","2","3","4","5","6","7"], sectionHe:"מקטע", sectionEn:"Section"},
+const sec = (value, he, en, shortHe) => ({value:String(value), he, en, shortHe:shortHe||he});
+const ELEMENT_DEFS = {
+  concourse:{he:"קונקורס", en:"Concourse", sectionHe:"מקטעים", sectionEn:"Sections",
+    sections:[1,2,3,4,5,6,7].map(n=>sec(n, `מקטע ${n}`, `Section ${n}`, String(n)))},
+  base_slab:{he:"Base Slab", en:"Base Slab", sections:[]},
   top_of_box:{he:"Top of Box", en:"Top of Box", sections:[]},
-  sidewall:{he:"קירות צד", en:"Side Walls", sections:["1","2","3","4","5","6","7","8","9","10","11","12"], sectionHe:"קיר", sectionEn:"Wall"},
-  columns:{he:"עמודים", en:"Columns", sections:[], manualSection:true, sectionHe:"מספר עמוד", sectionEn:"Column No."},
+  walls:{he:"קירות", en:"Walls", sectionHe:"מקטעים — קיר / Headwall", sectionEn:"Sections — Wall / Headwall",
+    sections:[...Array.from({length:12},(_,i)=>sec(i+1, `קיר ${i+1}`, `Wall ${i+1}`, String(i+1))),
+      sec("headwall_north", "הד וואל צפוני", "Headwall North"),
+      sec("headwall_south", "הד וואל דרומי", "Headwall South")]},
+  inner_walls:{he:"קירות פנימיים", en:"Inner Walls", sections:[]},
+  stair_room:{he:"חדר מדרגות", en:"Stair Room", sectionHe:"צד", sectionEn:"Side",
+    sections:[sec("north", "צפוני", "North"), sec("south", "דרומי", "South")]},
   blast_room:{he:"חדר פיצוץ", en:"Blast Room", sections:[]},
+  platform:{he:"פלטפורם", en:"Platform", sections:[]},
+  columns:{he:"עמודים", en:"Columns", sections:[], manualSection:true, sectionHe:"מספר עמוד", sectionEn:"Column No."},
+  concrete_elements:{he:"אלמנטי בטון", en:"Concrete Elements", sections:[]},
+  other:{he:"אחר", en:"Other", sections:[]}
+};
+// Which elements each area offers on screen 2 (requested elements first).
+const AREA_ELEMENTS = {
+  station:["concourse","base_slab","top_of_box","walls","inner_walls","stair_room","blast_room","platform","columns","other"],
+  entranceA:["base_slab","walls","inner_walls","stair_room","concrete_elements","other"],
+  entranceB:["base_slab","walls","inner_walls","stair_room","concrete_elements","other"],
+  entranceC:["base_slab","walls","inner_walls","stair_room","concrete_elements","other"],
+  other:["other"]
+};
+// Legacy names kept so old defects still label / filter correctly.
+const STATION_ELEMENTS = ELEMENT_DEFS;
+const ENTRANCE_ELEMENTS = ELEMENT_DEFS;
+const ELEMENTS = {
+  ...ELEMENT_DEFS,
+  sidewall:{he:"קירות צד", en:"Side Walls", sections:ELEMENT_DEFS.walls.sections},
   headwall:{he:"הד וואל", en:"Headwall", sections:[]},
   north_stair:{he:"חדר מדרגות צפוני", en:"North Stair Room", sections:[]},
-  south_stair:{he:"חדר מדרגות דרומי", en:"South Stair Room", sections:[], }
-};
-const ENTRANCE_ELEMENTS = {
-  base_slab:{he:"Base Slab", en:"Base Slab"},
-  inner_walls:{he:"קירות פנים", en:"Inner Walls"},
-  headwall:{he:"הד וואל", en:"Headwall"},
-  concrete_elements:{he:"אלמנטי בטון", en:"Concrete Elements"},
-  other:{he:"אחר", en:"Other"}
-};
-// Legacy element names kept for old defects / Excel labels
-const ELEMENTS = {
-  ...STATION_ELEMENTS,
-  entrance:{he:"כניסה", en:"Entrance", sections:["A","B","C"], sectionHe:"איזו כניסה?", sectionEn:"Entrance"},
-  grounding:{he:"הארקות", en:"Grounding", sections:[]},
-  other:{he:"אחר", en:"Other", sections:[], sectionHe:"", sectionEn:""}
+  south_stair:{he:"חדר מדרגות דרומי", en:"South Stair Room", sections:[]},
+  entrance:{he:"כניסה", en:"Entrance", sections:[], sectionHe:"איזו כניסה?", sectionEn:"Entrance"},
+  grounding:{he:"הארקות", en:"Grounding", sections:[]}
 };
 const ENTRANCES={A:["כניסה A לסקוב","Entrance A Laskov"],B:["כניסה B טוסקניני","Entrance B Toscanini"],C:["כניסה C קפלן","Entrance C Kaplan"]};
 const CATEGORIES={rebar:["ברזל","Rebar"],concrete:["בטון","Concrete"],cover:["כיסוי","Cover"],grounding:["הארקות","Grounding"],formwork:["תבניות","Formwork"],waterproofing:["איטום","Waterproofing"],headwall:["הד וואל","Headwall"],other:["אחר","Other"]};
@@ -199,6 +214,7 @@ let navSection = null; // concourse section / side wall number
 let expandedId = null;
 let editingId = null, editDraft = null; // עריכת ליקוי קיים
 let formArea = "station", formElement = "concourse", formSection = "1", formCategory = "rebar", formSource = "plan";
+let formStep = "area"; // area | element | section | null — each screen closes on selection
 const role = () => preview || session?.role;
 const isPreview = () => !!preview && preview !== "main";
 const en = () => role() === "contractor";
@@ -244,37 +260,58 @@ async function login(){
   await showApp();
 }
 
-// Normalize new + legacy defects to {area, element, section, subElement, detail}
+// Normalize new + legacy defects to {area, element, section, subElement, detail}.
+// Legacy: sidewall -> walls 1-12, headwall -> walls/Headwall,
+// north/south stair room -> stair_room + north/south section,
+// entrance element was stored in subElement with the entrance letter as section.
+function normalizeLocation(element, subElement, section){
+  let el = element === "entrance" ? (subElement || "") : (element || "");
+  let secValue = section ? String(section) : "";
+  if(element === "entrance" && ["A","B","C"].includes(secValue)) secValue = "";
+  if(el === "sidewall") el = "walls";
+  if(el === "north_stair"){ el = "stair_room"; secValue = secValue || "north"; }
+  if(el === "south_stair"){ el = "stair_room"; secValue = secValue || "south"; }
+  if(el === "headwall"){ el = "walls"; secValue = secValue || "headwall"; }
+  return {element:el, section:secValue};
+}
 function locOf(d){
-  if(d.area && AREAS[d.area]) return {area:d.area, element:d.element||"", section:d.section?String(d.section):"", subElement:d.subElement||"", detail:d.locationDetail||""};
-  // Legacy: concourse/sidewall/other station elements, entrance+section letter
-  if(d.element === "entrance" && ENTRANCES[d.section])
-    return {area:"entrance"+d.section, element:"entrance", section:String(d.section), subElement:d.subElement||"", detail:d.locationDetail||""};
-  if(STATION_ELEMENTS[d.element])
-    return {area:"station", element:d.element, section:d.section?String(d.section):"", subElement:"", detail:d.locationDetail||""};
+  const detail = d.locationDetail || "";
+  if(d.area && AREAS[d.area]){
+    const n = normalizeLocation(d.element, d.subElement, d.section);
+    return {area:d.area, element:n.element, section:n.section, subElement:n.element, detail};
+  }
+  if(d.element === "entrance" && ENTRANCES[d.section]){
+    const n = normalizeLocation(d.element, d.subElement, d.section);
+    return {area:"entrance"+d.section, element:n.element, section:n.section, subElement:n.element, detail};
+  }
+  if(ELEMENTS[d.element] && d.element !== "grounding"){
+    const n = normalizeLocation(d.element, d.subElement, d.section);
+    return {area:"station", element:n.element, section:n.section, subElement:n.element, detail};
+  }
   if(d.element === "grounding") // very old: grounding was an element, now a category
-    return {area:"other", element:"other", section:"", subElement:"", detail:d.locationDetail||"הארקות"};
-  return {area:"other", element:"other", section:"", subElement:"", detail:d.locationDetail||""};
+    return {area:"other", element:"other", section:"", subElement:"other", detail:detail||"הארקות"};
+  return {area:"other", element:"other", section:"", subElement:"other", detail};
+}
+function sectionLabel(element, section, lang){
+  if(!section) return "";
+  const i = lang === "en" ? 1 : 0;
+  const opt = (ELEMENT_DEFS[element]?.sections || []).find(s=>s.value === String(section));
+  if(opt) return [opt.he, opt.en][i];
+  if(element === "columns") return i ? `Column No. ${section}` : `מספר עמוד ${section}`;
+  if(section === "headwall") return i ? "Headwall" : "הד וואל";
+  return String(section);
 }
 function locationLabel(d, lang){
   const L = locOf(d), i = (lang || (en()?"en":"he")) === "en" ? 1 : 0;
   const area = [AREAS[L.area].he, AREAS[L.area].en][i];
   const detail = i ? translateSiteTerms(L.detail) : L.detail;
-  if(L.area === "station"){
-    const el = STATION_ELEMENTS[L.element];
-    if(!el) return detail ? `${area} · ${detail}` : area;
-    const base = [el.he, el.en][i];
-    const withSec = L.section && (el.sections.length || el.manualSection)
-      ? (i ? `${base} ${el.sectionEn} ${L.section}` : `${base} ${el.sectionHe} ${L.section}`) : base;
-    return detail ? `${area} · ${withSec} · ${detail}` : `${area} · ${withSec}`;
-  }
-  if(L.area.startsWith("entrance")){
-    const sub = ENTRANCE_ELEMENTS[L.subElement];
-    if(!sub) return detail ? `${area} · ${detail}` : area;
-    const subLabel = L.subElement === "other" && detail ? detail : [sub.he, sub.en][i];
-    return `${area} · ${subLabel}`;
-  }
-  return detail ? `${area} · ${detail}` : area;
+  const el = ELEMENT_DEFS[L.element];
+  if(!el || L.element === "other") return detail ? `${area} · ${detail}` : area;
+  const parts = [area, [el.he, el.en][i]];
+  const secText = sectionLabel(L.element, L.section, i ? "en" : "he");
+  if(secText) parts.push(secText);
+  if(detail) parts.push(detail);
+  return parts.join(" · ");
 }
 function elementLabel(d){ return locationLabel(d); }
 async function loadDefects(){
@@ -291,12 +328,8 @@ function matchesNav(d){
   if(navTab === "all") return true;
   const L = locOf(d);
   if(L.area !== navTab) return false;
-  if(navTab === "station"){
-    if(navElement && L.element !== navElement) return false;
-    if(navSection && L.section !== navSection) return false;
-  } else if(navTab.startsWith("entrance")){
-    if(navElement && L.subElement !== navElement) return false;
-  }
+  if(navElement && L.element !== navElement) return false;
+  if(navSection && L.section !== navSection) return false;
   return true;
 }
 function visibleDefects(){
@@ -385,41 +418,35 @@ function renderNavigator(){
 
   const grid = $("#navGrid"), more = $("#navMore");
   grid.innerHTML = ""; more.innerHTML = "";
+  const elements = AREA_ELEMENTS[navTab] || [];
+  if(!elements.length) return;
   const chip = (val,label,fn,active)=>{ const m=markFor(fn);
     return `<button type="button" data-el="${val}" class="${active?"active":""}">${esc(label)} ${m.text}</button>`; };
-  if(navTab === "station"){
-    more.innerHTML = Object.entries(STATION_ELEMENTS).map(([v,el])=>
-      chip(v, en()?el.en:el.he, d=>{const L=locOf(d); return L.area==="station"&&L.element===v;}, navElement===v)).join("");
-    $$("#navMore [data-el]").forEach(b=> b.onclick = ()=>{
-      navElement = navElement===b.dataset.el ? null : b.dataset.el; navSection=null; render(); });
-    const el = STATION_ELEMENTS[navElement];
-    if(el && el.manualSection){
-      const cols = [...new Set(scopedDefects().map(d=>locOf(d)).filter(L=>L.area==="station"&&L.element===navElement&&L.section).map(L=>L.section))]
-        .sort((a,b)=>String(a).localeCompare(String(b), undefined, {numeric:true}));
-      grid.className = "qa-number-grid cols-6";
-      grid.innerHTML = cols.map(sec=>{
-        const m = markFor(d=>{const L=locOf(d); return L.area==="station"&&L.element===navElement&&L.section===sec;});
-        return `<button type="button" data-sec="${esc(sec)}" class="${navSection===sec?"active":""}">
-          <span class="qa-num-big">${esc(sec)}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
-      }).join("");
-      $$("#navGrid [data-sec]").forEach(b=> b.onclick = ()=>{
-        navSection = navSection===b.dataset.sec ? null : b.dataset.sec; render(); });
-    } else if(el && el.sections.length){
-      grid.className = "qa-number-grid " + (navElement==="concourse" ? "cols-7" : "cols-6");
-      grid.innerHTML = el.sections.map(sec=>{
-        const m = markFor(d=>{const L=locOf(d); return L.area==="station"&&L.element===navElement&&L.section===sec;});
-        return `<button type="button" data-sec="${sec}" class="${navSection===sec?"active":""}">
-          <span class="qa-num-big">${sec}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
-      }).join("");
-      $$("#navGrid [data-sec]").forEach(b=> b.onclick = ()=>{
-        navSection = navSection===b.dataset.sec ? null : b.dataset.sec; render(); });
-    }
-  } else if(navTab.startsWith("entrance")){
-    more.innerHTML = Object.entries(ENTRANCE_ELEMENTS).map(([v,el])=>
-      chip(v, en()?el.en:el.he, d=>{const L=locOf(d); return L.area===navTab&&L.subElement===v;}, navElement===v)).join("");
-    $$("#navMore [data-el]").forEach(b=> b.onclick = ()=>{
-      navElement = navElement===b.dataset.el ? null : b.dataset.el; render(); });
+  more.innerHTML = elements.map(v=>{ const el = ELEMENT_DEFS[v];
+    return chip(v, en()?el.en:el.he, d=>{const L=locOf(d); return L.area===navTab&&L.element===v;}, navElement===v); }).join("");
+  $$("#navMore [data-el]").forEach(b=> b.onclick = ()=>{
+    navElement = navElement===b.dataset.el ? null : b.dataset.el; navSection=null; render(); });
+  const el = ELEMENT_DEFS[navElement];
+  if(!el) return;
+  if(el.manualSection){
+    const cols = [...new Set(scopedDefects().map(d=>locOf(d)).filter(L=>L.area===navTab&&L.element===navElement&&L.section).map(L=>L.section))]
+      .sort((a,b)=>String(a).localeCompare(String(b), undefined, {numeric:true}));
+    grid.className = "qa-number-grid cols-6";
+    grid.innerHTML = cols.map(secValue=>{
+      const m = markFor(d=>{const L=locOf(d); return L.area===navTab&&L.element===navElement&&L.section===secValue;});
+      return `<button type="button" data-sec="${esc(secValue)}" class="${navSection===secValue?"active":""}">
+        <span class="qa-num-big">${esc(secValue)}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
+    }).join("");
+  } else if(el.sections.length){
+    grid.className = "qa-number-grid " + (navElement==="concourse" ? "cols-7" : "cols-3");
+    grid.innerHTML = el.sections.map(opt=>{
+      const m = markFor(d=>{const L=locOf(d); return L.area===navTab&&L.element===navElement&&L.section===opt.value;});
+      return `<button type="button" data-sec="${esc(opt.value)}" class="${navSection===opt.value?"active":""}">
+        <span class="qa-num-big">${esc(en()?opt.en:opt.shortHe)}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
+    }).join("");
   }
+  $$("#navGrid [data-sec]").forEach(b=> b.onclick = ()=>{
+    navSection = navSection===b.dataset.sec ? null : b.dataset.sec; render(); });
 }
 function ageChip(d){
   if(d.status === "awaiting")
@@ -588,50 +615,85 @@ function renderList(){
   });
 }
 
+function formSectionSummary(){
+  const el = ELEMENT_DEFS[formElement];
+  if(formElement === "columns") return formSection ? `מספר עמוד ${formSection}` : "טרם מולא";
+  if(formElement === "other" || formArea === "other") return $("#locationDetail").value.trim() || "טרם מולא";
+  if(el?.sections.length) return sectionLabel(formElement, formSection, "he") || "טרם נבחר";
+  return "אין מקטע";
+}
 function renderForm(){
-  // Area first: station (Box) / entrance A / B / C / other
+  const el = ELEMENT_DEFS[formElement];
+  const hasSections = !!el?.sections.length;
+  const isColumns = formElement === "columns";
+  const needDetail = formArea === "other" || formElement === "other";
+  const hasSectionStep = hasSections || isColumns || needDetail;
+
+  // Screen headers: summary of the choice, tap to reopen. Body shows only
+  // while that screen is open; choosing closes it and opens the next one.
+  const steps = [
+    ["area", "#formAreaStep", "#formAreaBody", "#formAreaValue", AREAS[formArea].he],
+    ["element", "#formElementStep", "#formElementBody", "#formElementValue", el ? el.he : ""],
+    ["section", "#formSectionStep", "#formSectionBody", "#formSectionValue", formSectionSummary()]
+  ];
+  for(const [step, stepSel, bodySel, valueSel, value] of steps){
+    const open = formStep === step && (step !== "section" || hasSectionStep);
+    $(stepSel).classList.toggle("open", open);
+    $(bodySel).hidden = !open;
+    $(valueSel).textContent = value;
+    $(stepSel + " .qa-step-head").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("#formSectionTitle").textContent = isColumns ? "מספר עמוד"
+    : needDetail ? "מיקום בטקסט חופשי"
+    : (el?.sectionHe || "מקטעים");
+  $$(".qa-step-head").forEach(head=> head.onclick = ()=>{
+    const step = head.dataset.step;
+    if(step === "section" && !hasSectionStep) return;
+    formStep = formStep === step ? null : step;
+    renderForm();
+  });
+
+  // Screen 1: area — station / entrance A / B / C / other. Closes on choice.
   $("#formAreaTabs").innerHTML = Object.entries(AREAS).map(([v,a])=>
     `<button type="button" data-area="${v}" class="${formArea===v?"active":""}">${esc(a.he)}</button>`).join("");
   $$("#formAreaTabs [data-area]").forEach(b=> b.onclick = ()=>{
     formArea = b.dataset.area;
     formElement = formArea==="station" ? "concourse" : formArea.startsWith("entrance") ? "base_slab" : "other";
     formSection = formElement==="concourse" ? "1" : "";
+    formStep = "element"; // screen 1 closes, screen 2 opens
     renderForm();
   });
-  const grid = $("#formSectionGrid");
-  if(formArea === "station"){
-    $("#formElementLabel").textContent = "אלמנט בתחנה";
-    $("#formElementTabs").innerHTML = Object.entries(STATION_ELEMENTS).map(([v,el])=>
-      `<button type="button" data-el="${v}" class="${formElement===v?"active":""}">${esc(el.he)}</button>`).join("");
-    const sections = STATION_ELEMENTS[formElement]?.sections || [];
-    grid.className = "qa-number-grid " + (formElement==="concourse" ? "cols-7" : "cols-6");
-    grid.innerHTML = sections.map(sec=>{
-      const m = markFor(d=>{const L=locOf(d); return L.area==="station"&&L.element===formElement&&L.section===sec;});
-      return `<button type="button" data-sec="${sec}" class="${formSection===sec?"active":""}"><span class="qa-num-big">${sec}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
-    }).join("");
-  } else if(formArea.startsWith("entrance")){
-    $("#formElementLabel").textContent = "אלמנט בכניסה";
-    $("#formElementTabs").innerHTML = Object.entries(ENTRANCE_ELEMENTS).map(([v,el])=>
-      `<button type="button" data-el="${v}" class="${formElement===v?"active":""}">${esc(el.he)}</button>`).join("");
-    grid.innerHTML = "";
-  } else {
-    $("#formElementLabel").textContent = "מיקום";
-    $("#formElementTabs").innerHTML = "";
-    grid.innerHTML = "";
-  }
+
+  // Screen 2: element. Closes on choice, sections open below it.
+  $("#formElementTabs").innerHTML = (AREA_ELEMENTS[formArea] || []).map(v=>
+    `<button type="button" data-el="${v}" class="${formElement===v?"active":""}">${esc(ELEMENT_DEFS[v].he)}</button>`).join("");
   $$("#formElementTabs [data-el]").forEach(b=> b.onclick = ()=>{
     formElement = b.dataset.el;
-    formSection = STATION_ELEMENTS[formElement]?.sections[0] || "";
+    formSection = ELEMENT_DEFS[formElement]?.sections[0]?.value || "";
+    const next = ELEMENT_DEFS[formElement];
+    formStep = (next?.sections.length || formElement==="columns" || formElement==="other") ? "section" : null;
     renderForm();
   });
-  const isColumns = formArea==="station" && formElement==="columns";
+
+  // Screen 3, below the element: sections (wall 1-12, Headwall north/south…).
+  const grid = $("#formSectionGrid");
+  grid.className = "qa-number-grid " + (formElement==="concourse" ? "cols-7" : "cols-3");
+  grid.innerHTML = (el?.sections || []).map(opt=>{
+    const m = markFor(d=>{const L=locOf(d); return L.area===formArea&&L.element===formElement&&L.section===opt.value;});
+    return `<button type="button" data-sec="${esc(opt.value)}" class="${formSection===opt.value?"active":""}"><span class="qa-num-big">${esc(opt.shortHe)}</span><span class="qa-num-mark ${m.cls}">${m.text}</span></button>`;
+  }).join("");
+  $$("#formSectionGrid [data-sec]").forEach(b=> b.onclick = ()=>{
+    formSection = b.dataset.sec;
+    formStep = null; // sections close on choice
+    renderForm();
+  });
   $("#columnNumberWrap").hidden = !isColumns;
   if(isColumns && $("#columnNumber").value !== formSection) $("#columnNumber").value = formSection;
-  $$("#formSectionGrid [data-sec]").forEach(b=> b.onclick = ()=>{ formSection=b.dataset.sec; renderForm(); });
-  $("#columnNumber").required = formArea==="station" && formElement==="columns";
-  const needDetail = formArea==="other" || (formArea.startsWith("entrance") && formElement==="other");
+  $("#columnNumber").required = isColumns;
   $("#locationDetailWrap").hidden = !needDetail;
   $("#locationDetail").required = needDetail;
+  const doneBtn = $("#formSectionDone");
+  if(doneBtn) doneBtn.onclick = ()=>{ formStep = null; renderForm(); };
 
   if(isElco()) formCategory = "grounding"; // Elco QA: הארקות only, no rebar/other
   $("#formCategoryLabel").textContent = isElco() ? "סוג הליקוי — הארקות בלבד" : "סוג הליקוי";
@@ -695,9 +757,9 @@ async function createDefect(ev){
   if(session.role === "elco") formCategory = "grounding"; // hard guard: Elco cannot open rebar/other
   const files = [...$("#photo").files];
   if(!files.length){ $("#formError").textContent = "חובה לצרף תמונה."; return; }
-  if(formArea==="station" && formElement==="columns" && !$("#columnNumber").value.trim()){
+  if(formElement==="columns" && !$("#columnNumber").value.trim()){
     $("#formError").textContent = "חובה לרשום מספר עמוד."; return; }
-  if((formArea==="other" || (formArea.startsWith("entrance") && formElement==="other")) && !$("#locationDetail").value.trim()){
+  if((formArea==="other" || formElement==="other") && !$("#locationDetail").value.trim()){
     $("#formError").textContent = "חובה לכתוב את המיקום בטקסט חופשי."; return; }
   $("#formError").textContent = "";
   try{
@@ -705,12 +767,11 @@ async function createDefect(ev){
     const defect = {
       number: Math.max(0, ...defects.map(d=>d.number||0)) + 1,
       area: formArea,
-      // legacy-compatible element/section + new subElement/locationDetail
-      element: formArea==="station" ? formElement : formArea.startsWith("entrance") ? "entrance" : "other",
-      section: formArea==="station" ? (formElement==="columns" ? $("#columnNumber").value.trim() : STATION_ELEMENTS[formElement]?.sections.length ? formSection : "")
-             : formArea.startsWith("entrance") ? AREAS[formArea].entrance : "",
+      element: formElement,
+      section: formElement==="columns" ? $("#columnNumber").value.trim()
+             : ELEMENT_DEFS[formElement]?.sections.length ? formSection : "",
       subElement: formArea.startsWith("entrance") ? formElement : "",
-      locationDetail: $("#locationDetail").value.trim(),
+      locationDetail: (formArea==="other" || formElement==="other") ? $("#locationDetail").value.trim() : "",
       category: formCategory,
       description, descriptionEn: await translateDescriptionHeToEn(description),
       sourceType: formSource, sourceDetail: $("#sourceDetail").value.trim(),
@@ -918,7 +979,8 @@ async function showApp(){
 }
 
 $("#loginBtn").onclick = login;
-$("#columnNumber").addEventListener("input", e=>{ formSection = e.target.value.trim(); });
+$("#columnNumber").addEventListener("input", e=>{ formSection = e.target.value.trim(); $("#formSectionValue").textContent = formSectionSummary(); });
+$("#locationDetail").addEventListener("input", ()=>{ $("#formSectionValue").textContent = formSectionSummary(); });
 $("#loginCode").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
 $("#switchBtn").onclick = ()=>{ session=null; preview=null; view="home"; setSession("qa",null); showApp(); };
 $("#refreshBtn").onclick = ()=>loadDefects().catch(e=>$("#listError").textContent=e.message);
@@ -965,7 +1027,7 @@ $$("#previewTabs button").forEach(b=> b.onclick=()=>{
   view = "home"; expandedId = null; render();
 });
 $("#exitPreviewBtn").onclick = ()=>{ preview=null; view="home"; render(); };
-const openNew = ()=>{ if(!canAct()) return; view="new"; render(); window.scrollTo({top:0,behavior:"smooth"}); };
+const openNew = ()=>{ if(!canAct()) return; view="new"; formStep="area"; render(); window.scrollTo({top:0,behavior:"smooth"}); };
 $("#openNewBtn").onclick = openNew;
 $("#bottomNewBtn").onclick = openNew;
 const goHome = ()=>{ view="home"; expandedId=null; render(); window.scrollTo({top:0,behavior:"smooth"}); };
