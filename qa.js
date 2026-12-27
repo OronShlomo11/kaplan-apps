@@ -623,10 +623,26 @@ function renderList(){
   $$("#list [data-toggle]").forEach(el=>{
     const toggle = ()=>{
       const opening = expandedId !== el.dataset.toggle;
-      expandedId = opening ? el.dataset.toggle : null;
+      const id = el.dataset.toggle;
+      // Keep the reader where they are: rebuilding the list can reset the
+      // scroll position in Safari, and forcing the card top to the viewport
+      // top threw the page upward on every open (reported 27/12/2026).
+      const keepY = window.scrollY;
+      if(qaScrollAnim){ cancelAnimationFrame(qaScrollAnim); qaScrollAnim = null; }
+      expandedId = opening ? id : null;
       render();
+      if(Math.abs(window.scrollY - keepY) > 1) window.scrollTo(0, keepY);
       if(opening) requestAnimationFrame(()=>{
-        qaSlowScrollToElement(document.querySelector(`[data-defect-id="${CSS.escape(expandedId)}"]`));
+        const card = document.querySelector(`[data-defect-id="${CSS.escape(id)}"]`);
+        if(!card) return;
+        const top = card.getBoundingClientRect().top;
+        // Minimal scroll only: card already on screen -> stay put and let
+        // the detail unfold below it. Card above the viewport -> bring its
+        // top back into view. Card near/below the fold -> lift it gently
+        // to the upper part of the screen, not all the way to the top.
+        if(top < 8) qaSlowScrollTo(Math.max(0, top + window.scrollY - 12));
+        else if(top > window.innerHeight * 0.6)
+          qaSlowScrollTo(Math.max(0, top + window.scrollY - window.innerHeight * 0.15));
       });
     };
     el.onclick = toggle;
