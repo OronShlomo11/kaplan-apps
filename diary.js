@@ -268,7 +268,7 @@ function showView(view){
   if($("#historyCard")) $("#historyCard").hidden = view !== "saved";
   // Save / WhatsApp / copy belong to the form screen only.
   if($("#bottomBar")) $("#bottomBar").hidden = !session || view !== "form";
-  if($("#homeBtn")) $("#homeBtn").hidden = view === "home";
+  if($("#diaryBackRow")) $("#diaryBackRow").hidden = view === "home";
   if(view === "saved") renderHistory();
   if(view === "home") updateHome();
   window.scrollTo({top:0, behavior:"smooth"});
@@ -1360,7 +1360,28 @@ setInterval(()=>{ if(session) loadDiaries().catch(()=>{}); }, 60000);
 
 document.getElementById("newDiaryBtn")?.addEventListener("click",()=>showView("form"));
 document.getElementById("savedDiariesBtn")?.addEventListener("click",()=>showView("saved"));
-document.getElementById("homeBtn")?.addEventListener("click",()=>showView("home"));
+// Back arrow (WhatsApp-style): one step back, like the swipe.
+// Open sheet closes, an open saved diary collapses to the list,
+// editing asks before discarding, form / saved return home.
+function diaryGoBack(){
+  if(!session) return false;
+  const help = document.getElementById("helpOverlay");
+  if(help){ help.querySelector(".help-close")?.click(); return true; }
+  if(!$("#equipmentModal").hidden){ closeEquipmentModal(); return true; }
+  if(!$("#entryModal").hidden){ cancelEntryModal(); return true; }
+  if(diaryView === "saved" && expandedDiaryId){
+    expandedDiaryId = null; renderHistory(); return true;
+  }
+  if(diaryView === "form" && editingDiaryId){
+    if(!confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return true;
+    resetToHome(); showView("home"); return true;
+  }
+  if(diaryView !== "home"){ showView("home"); return true; }
+  return false;
+}
+document.getElementById("diaryBackBtn")?.addEventListener("click",()=>{
+  if(diaryGoBack() && navigator.vibrate) navigator.vibrate(15);
+});
 document.getElementById("cancelEditBtn")?.addEventListener("click",()=>{
   if(editingDiaryId && !confirm("לבטל את העריכה? שינויים שלא נשמרו יאבדו, והיומן השמור לא ישתנה.")) return;
   resetToHome();

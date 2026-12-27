@@ -775,3 +775,16 @@ body.qa-page button:active,body.diary-page button:active,body>.wrap button:activ
 .help-cancel{flex:1;width:auto;min-height:52px;padding:13px 16px;border-radius:999px;
   border:1.5px solid rgba(11,42,61,.25);background:transparent;font-size:16px;font-weight:700;cursor:pointer}
 @media print{#helpFab,.help-overlay{display:none!important}}
+
+/* ===== Back arrow (WhatsApp-style), QA + diary ===== */
+.app-back-row{display:flex;justify-content:flex-start;margin:0 0 12px}
+.app-back-row[hidden]{display:none!important}
+.app-back-btn{display:inline-flex;align-items:center;gap:2px;width:auto;min-height:44px;
+  padding:6px 16px 6px 12px;border-radius:999px;border:1px solid rgba(11,42,61,.16);
+  background:rgba(255,255,255,.78);color:#0b2a4a;box-shadow:0 2px 10px rgba(11,42,61,.10);
+  font-size:16px;font-weight:800;cursor:pointer;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.app-back-chevron{font-size:30px;line-height:1;font-weight:400;margin-top:-3px}
+html[dir="ltr"] .app-back-chevron{transform:scaleX(-1)}
+html[dir="ltr"] .app-back-btn{padding:6px 12px 6px 16px}
+@media print{.app-back-row{display:none!important}}

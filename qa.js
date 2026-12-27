@@ -512,7 +512,8 @@ function renderList(){
   });
   $("#mineTab").hidden = role() !== "qa" && role() !== "elco";
   $("#search").placeholder = en() ? "Search: defect no., section, plan, description…" : "חיפוש: מספר ליקוי, מקטע, תוכנית, תיאור…";
-  $("#homeBtn").textContent = en() ? "⌂ Home" : "⌂ מסך בית";
+  $("#qaBackLabel").textContent = en() ? "Back" : "חזרה";
+  $("#qaBackBtn").setAttribute("aria-label", en() ? "Back to previous screen" : "חזרה למסך הקודם");
   $("#showAllBtn").textContent = en() ? "Show all" : "הצג הכל";
 
   const list = visibleDefects();
@@ -775,6 +776,7 @@ function render(){
   $("#previewBanner").hidden = !isPreview();
 
   if(!canAct() && view === "new") view = "home";
+  $("#qaBackRow").hidden = view === "home";
   $("#homeView").hidden = view !== "home";
   $("#listView").hidden = view !== "list";
   $("#newForm").hidden = view !== "new";
@@ -1070,7 +1072,7 @@ $("#bottomNewBtn").onclick = openNew;
 const goHome = ()=>{ view="home"; expandedId=null; render(); qaSlowScrollTo(0); };
 $("#cancelNewBtn").onclick = goHome;
 $("#cancelNewBtn2").onclick = goHome;
-$("#homeBtn").onclick = goHome;
+$("#qaBackBtn").onclick = ()=>{ if(qaGoBack() && navigator.vibrate) navigator.vibrate(15); };
 
 // Swipe right = back to the previous screen (QA v239):
 // open modal closes, editing returns to the defect, an open defect
