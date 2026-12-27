@@ -103,6 +103,8 @@ document.addEventListener("dragstart", e=>e.preventDefault());
 // (diary.js / qa.js / dashboard.js; common.js on the landing page), so it
 // always shows the version actually loaded on this device — if a phone is
 // still on a cached old version, the badge says so.
+// A strip is reserved above the page (body padding-top) so the fixed badge
+// sits in its own row and never covers the RTL header title under it.
 (function versionBadge(){
   const page = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/,"");
   const scripts = [...document.querySelectorAll("script[src]")].map(el=>{
@@ -113,13 +115,14 @@ document.addEventListener("dragstart", e=>e.preventDefault());
   const own = scripts.find(s=>s.name === page + ".js") || scripts.find(s=>s.name === "common.js");
   if(!own || document.getElementById("appVersionBadge")) return;
   const style = document.createElement("style");
-  style.textContent = "@media print{#appVersionBadge{display:none!important}}";
+  style.textContent = "body{padding-top:calc(34px + env(safe-area-inset-top))!important}"
+    + "@media print{#appVersionBadge{display:none!important}body{padding-top:0!important}}";
   document.head.appendChild(style);
   const badge = document.createElement("div");
   badge.id = "appVersionBadge";
   badge.textContent = "גרסה v" + own.v;
   badge.title = scripts.map(s=>s.name.replace(/\.js$/,"") + " v" + s.v).join(" · ");
-  badge.style.cssText = "position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:99998;pointer-events:none;padding:3px 10px;border-radius:999px;background:rgba(11,42,61,.55);color:#fff;font:700 12px -apple-system,'Segoe UI',Arial,sans-serif;letter-spacing:.02em;box-shadow:0 2px 10px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)";
+  badge.style.cssText = "position:fixed;top:calc(6px + env(safe-area-inset-top));right:10px;z-index:99998;pointer-events:none;padding:2px 9px;border-radius:999px;background:rgba(11,42,61,.55);color:#fff;font:700 12px/1.5 -apple-system,'Segoe UI',Arial,sans-serif;letter-spacing:.02em;box-shadow:0 2px 10px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)";
   (document.body || document.documentElement).appendChild(badge);
 })();
 
