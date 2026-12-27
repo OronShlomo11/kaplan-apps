@@ -1393,7 +1393,10 @@ let diarySwipe = null;
 // once dragged past half the screen — never only at the very
 // end. Releasing short springs the screen back into place.
 const diaryReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const diarySwipeEls = ()=>[document.querySelector(".diary-shell"), document.getElementById("bottomBar")].filter(Boolean);
+const diarySwipeEls = ()=>[document.querySelector(".diary-shell"), document.getElementById("bottomBar"),
+  document.getElementById("helpFab"), document.getElementById("appVersionBadge")].filter(Boolean);
+// WhatsApp back direction: RTL drags right-to-left, LTR left-to-right.
+const diaryBackDir = ()=> document.documentElement.dir === "ltr" ? 1 : -1;
 function diaryCanSwipeBack(){
   return !!session && (diaryView !== "home"
     || !$("#equipmentModal").hidden || !$("#entryModal").hidden
@@ -1456,8 +1459,8 @@ function diaryUnderlayVisual(dx){
   const dir = dx < 0 ? -1 : 1;
   // Parallax: starts shifted toward the revealed side, settles at 0;
   // dimmed at first, full brightness when the drag completes.
-  diaryUnderlay.style.transform = `translateX(${-dir * (1 - p) * w * 0.28}px)`;
-  diaryUnderlay.style.filter = `brightness(${0.72 + 0.28 * p})`;
+  diaryUnderlay.style.transform = `translateX(${-dir * (1 - p) * w * 0.18}px)`;
+  diaryUnderlay.style.filter = `brightness(${0.62 + 0.38 * p})`;
 }
 function diaryRemoveUnderlay(){
   if(diaryUnderlay){ diaryUnderlay.remove(); diaryUnderlay = null; }
@@ -1469,20 +1472,30 @@ function diarySettleUnderlay(toPlace, dx){
   diaryUnderlay.classList.add("swipe-settling");
   void diaryUnderlay.offsetWidth;
   diaryUnderlay.style.transform = toPlace ? "translateX(0px)"
-    : `translateX(${-dir * w * 0.28}px)`;
-  diaryUnderlay.style.filter = toPlace ? "brightness(1)" : "brightness(0.72)";
+    : `translateX(${-dir * w * 0.18}px)`;
+  diaryUnderlay.style.filter = toPlace ? "brightness(1)" : "brightness(0.62)";
 }
 function diarySwipeVisual(dx){
   if(diaryReducedMotion.matches) return;
-  // Current screen stays opaque and follows the finger 1:1; the
-  // previous screen is revealed behind it (parallax + undim).
+  // WhatsApp-style: only the back direction moves the screen (the
+  // opposite drag does nothing), it follows the finger 1:1 and
+  // fades out as it goes — by ~3/4 of the width it is essentially
+  // gone, revealing the previous screen behind it. Fixed chrome
+  // (bottom bar, help button, version badge) moves with it, so the
+  // whole screen slides as one sheet.
+  const dir = diaryBackDir();
+  const eff = dir > 0 ? Math.max(0, dx) : Math.min(0, dx);
+  const w = window.innerWidth || 390;
+  const fade = Math.max(0, 1 - Math.abs(eff) / w * 1.2);
   diaryBuildUnderlay();
   diarySwipeEls().forEach(el=>{
     el.classList.add("swipe-dragging");
-    el.style.transform = `translateX(${dx}px)`;
-    el.style.opacity = "1";
+    el.style.transform = `translateX(${eff}px)`;
+    el.style.opacity = String(fade);
   });
-  diaryUnderlayVisual(dx);
+  const shellEl = document.querySelector(".diary-shell");
+  if(shellEl) shellEl.style.boxShadow = `${-dir * 18}px 0 32px rgba(11,42,61,.30)`;
+  diaryUnderlayVisual(eff);
 }
 function diarySwipeInstant(){
   return diaryReducedMotion.matches
@@ -1502,7 +1515,7 @@ function diarySwipeReset(animate, dx){
       el.classList.add("swipe-settling");
       void el.offsetWidth; // let the transition apply before clearing
     }
-    el.style.transform = ""; el.style.opacity = "";
+    el.style.transform = ""; el.style.opacity = ""; el.style.boxShadow = "";
     setTimeout(()=>el.classList.remove("swipe-settling"), 280);
   });
 }
@@ -1524,10 +1537,10 @@ function diarySwipeFinish(dx){
     el.classList.add("swipe-settling");
     void el.offsetWidth;
     el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.02}px)`;
-    el.style.opacity = "1";
+    el.style.opacity = "0";
   });
   diarySettleUnderlay(true, dx);
-  setTimeout(done, 260);
+  setTimeout(done, 290);
 }
 document.addEventListener("touchstart", e=>{
   if(e.touches.length !== 1){ diarySwipe = null; return; }
@@ -1553,7 +1566,7 @@ document.addEventListener("touchmove", e=>{
   if(!diarySwipe.locked){
     // Vertical scroll wins — hand the gesture back to the browser.
     if(Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2){ diarySwipe = null; return; }
-    if(Math.abs(dx) <= 6 || Math.abs(dx) < Math.abs(dy)) return;
+    if(dx * diaryBackDir() <= 6 || Math.abs(dx) < Math.abs(dy)) return;
     diarySwipe.locked = true;
   }
   e.preventDefault();
@@ -1561,14 +1574,7 @@ document.addEventListener("touchmove", e=>{
   if(diarySwipe.pts.length > 8) diarySwipe.pts.shift();
   diarySwipe.lastDx = dx;
   diarySwipeVisual(dx);
-  // Dragged far enough — complete the back step now, mid-drag, so
-  // the screen is gone well before the finger reaches the edge.
-  // (Not over a sheet / confirm / reduced motion: those wait for release.)
-  if(!diarySwipeInstant() && Math.abs(dx) >= (window.innerWidth || 390) * 0.5
-    && Math.abs(dx) >= Math.abs(dy)){
-    diarySwipe.committed = true;
-    diarySwipeFinish(dx);
-  }
+  // No mid-drag yank: like WhatsApp, release decides.
 }, {passive:false});
 document.addEventListener("touchend", e=>{
   if(!diarySwipe) return;
@@ -1583,9 +1589,10 @@ document.addEventListener("touchend", e=>{
   const now = Date.now(), pts = (start.pts || []).filter(p=>now - p.at <= 140);
   const vel = pts.length > 1 && now > pts[0].at
     ? (t.clientX - pts[0].x) / (now - pts[0].at) : 0;
-  const isSwipeBack = start.locked && Math.abs(dx) >= Math.abs(dy) * 0.8
-    && (Math.abs(dx) >= Math.max(90, w * 0.28)
-      || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === Math.sign(dx)));
+  const isSwipeBack = start.locked && dx * diaryBackDir() > 0
+    && Math.abs(dx) >= Math.abs(dy) * 0.8
+    && (Math.abs(dx) >= Math.max(70, w * 0.22)
+      || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === diaryBackDir()));
   if(isSwipeBack){ e.preventDefault(); diarySwipeFinish(dx); }
   else if(start.locked){ e.preventDefault(); diarySwipeReset(true, dx); } // spring back, swallow click
 }, {passive:false});

@@ -1117,7 +1117,10 @@ let qaSwipe = null;
 // once dragged past half the screen — never only at the very
 // end. Releasing short springs the screen back into place.
 const qaShell = document.querySelector(".qa-shell");
-const qaSwipeEls = ()=>[qaShell, document.getElementById("bottomBar")].filter(Boolean);
+const qaSwipeEls = ()=>[qaShell, document.getElementById("bottomBar"),
+  document.getElementById("helpFab"), document.getElementById("appVersionBadge")].filter(Boolean);
+// WhatsApp back direction: RTL drags right-to-left, LTR left-to-right.
+const qaBackDir = ()=> document.documentElement.dir === "ltr" ? 1 : -1;
 const qaReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function qaCanSwipeBack(){
   return !!session && (view === "list" || view === "new"
@@ -1181,8 +1184,8 @@ function qaUnderlayVisual(dx){
   const dir = dx < 0 ? -1 : 1;
   // Parallax: starts shifted toward the revealed side, settles at 0;
   // dimmed at first, full brightness when the drag completes.
-  qaUnderlay.style.transform = `translateX(${-dir * (1 - p) * w * 0.28}px)`;
-  qaUnderlay.style.filter = `brightness(${0.72 + 0.28 * p})`;
+  qaUnderlay.style.transform = `translateX(${-dir * (1 - p) * w * 0.18}px)`;
+  qaUnderlay.style.filter = `brightness(${0.62 + 0.38 * p})`;
 }
 function qaRemoveUnderlay(){
   if(qaUnderlay){ qaUnderlay.remove(); qaUnderlay = null; }
@@ -1194,20 +1197,30 @@ function qaSettleUnderlay(toPlace, dx){
   qaUnderlay.classList.add("swipe-settling");
   void qaUnderlay.offsetWidth;
   qaUnderlay.style.transform = toPlace ? "translateX(0px)"
-    : `translateX(${-dir * w * 0.28}px)`;
-  qaUnderlay.style.filter = toPlace ? "brightness(1)" : "brightness(0.72)";
+    : `translateX(${-dir * w * 0.18}px)`;
+  qaUnderlay.style.filter = toPlace ? "brightness(1)" : "brightness(0.62)";
 }
 function qaSwipeVisual(dx){
   if(!qaShell || qaReducedMotion.matches) return;
-  // Current screen stays opaque and follows the finger 1:1; the
-  // previous screen is revealed behind it (parallax + undim).
+  // WhatsApp-style: only the back direction moves the screen (the
+  // opposite drag does nothing), it follows the finger 1:1 and
+  // fades out as it goes — by ~3/4 of the width it is essentially
+  // gone, revealing the previous screen behind it. Fixed chrome
+  // (bottom bar, help button, version badge) moves with it, so the
+  // whole screen slides as one sheet.
+  const dir = qaBackDir();
+  const eff = dir > 0 ? Math.max(0, dx) : Math.min(0, dx);
+  const w = window.innerWidth || 390;
+  const fade = Math.max(0, 1 - Math.abs(eff) / w * 1.2);
   qaBuildUnderlay();
   qaSwipeEls().forEach(el=>{
     el.classList.add("swipe-dragging");
-    el.style.transform = `translateX(${dx}px)`;
-    el.style.opacity = "1";
+    el.style.transform = `translateX(${eff}px)`;
+    el.style.opacity = String(fade);
   });
-  qaUnderlayVisual(dx);
+  const shellEl = qaShell;
+  if(shellEl) shellEl.style.boxShadow = `${-dir * 18}px 0 32px rgba(11,42,61,.30)`;
+  qaUnderlayVisual(eff);
 }
 function qaSwipeInstant(){
   return !qaShell || qaReducedMotion.matches
@@ -1225,7 +1238,7 @@ function qaSwipeReset(animate, dx){
       el.classList.add("swipe-settling");
       void el.offsetWidth; // let the transition apply before clearing
     }
-    el.style.transform = ""; el.style.opacity = "";
+    el.style.transform = ""; el.style.opacity = ""; el.style.boxShadow = "";
     setTimeout(()=>el.classList.remove("swipe-settling"), 300);
   });
 }
@@ -1245,10 +1258,10 @@ function qaSwipeFinish(dx){
     el.classList.add("swipe-settling");
     void el.offsetWidth;
     el.style.transform = `translateX(${dir * (window.innerWidth || 390) * 1.02}px)`;
-    el.style.opacity = "1";
+    el.style.opacity = "0";
   });
   qaSettleUnderlay(true, dx);
-  setTimeout(done, 260);
+  setTimeout(done, 290);
 }
 document.addEventListener("touchstart", e=>{
   if(e.touches.length !== 1){ qaSwipe = null; return; }
@@ -1274,7 +1287,7 @@ document.addEventListener("touchmove", e=>{
   if(!qaSwipe.locked){
     // Vertical scroll wins — hand the gesture back to the browser.
     if(Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2){ qaSwipe = null; return; }
-    if(Math.abs(dx) <= 6 || Math.abs(dx) < Math.abs(dy)) return;
+    if(dx * qaBackDir() <= 6 || Math.abs(dx) < Math.abs(dy)) return;
     qaSwipe.locked = true;
   }
   e.preventDefault();
@@ -1282,14 +1295,7 @@ document.addEventListener("touchmove", e=>{
   if(qaSwipe.pts.length > 8) qaSwipe.pts.shift();
   qaSwipe.lastDx = dx;
   qaSwipeVisual(dx);
-  // Dragged far enough — complete the back step now, mid-drag, so
-  // the screen is gone well before the finger reaches the edge.
-  // (Not over a sheet / reduced motion: those wait for release.)
-  if(!qaSwipeInstant() && Math.abs(dx) >= (window.innerWidth || 390) * 0.5
-    && Math.abs(dx) >= Math.abs(dy)){
-    qaSwipe.committed = true;
-    qaSwipeFinish(dx);
-  }
+  // No mid-drag yank: like WhatsApp, release decides.
 }, {passive:false});
 document.addEventListener("touchend", e=>{
   if(!qaSwipe) return;
@@ -1304,9 +1310,10 @@ document.addEventListener("touchend", e=>{
   const now = Date.now(), pts = (start.pts || []).filter(p=>now - p.at <= 140);
   const vel = pts.length > 1 && now > pts[0].at
     ? (t.clientX - pts[0].x) / (now - pts[0].at) : 0;
-  const isSwipeBack = start.locked && Math.abs(dx) >= Math.abs(dy) * 0.8
-    && (Math.abs(dx) >= Math.max(90, w * 0.28)
-      || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === Math.sign(dx)));
+  const isSwipeBack = start.locked && dx * qaBackDir() > 0
+    && Math.abs(dx) >= Math.abs(dy) * 0.8
+    && (Math.abs(dx) >= Math.max(70, w * 0.22)
+      || (Math.abs(dx) >= 24 && Math.abs(vel) >= 0.45 && Math.sign(vel) === qaBackDir()));
   if(isSwipeBack){ e.preventDefault(); qaSwipeFinish(dx); }
   else if(start.locked){ e.preventDefault(); qaSwipeReset(true, dx); } // spring back, swallow click
 }, {passive:false});
