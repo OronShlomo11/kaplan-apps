@@ -799,34 +799,44 @@ body.qa-page *:not(input):not(textarea):not(select):not([contenteditable]):not(#
 body.diary-page *:not(input):not(textarea):not(select):not([contenteditable]):not(#helpFab){
   touch-action:pan-y pinch-zoom}
 
-/* Swipe-back fade (QA + diary, WhatsApp-style): while dragging, JS
-   moves the shell with the finger and fades it (transform/opacity
-   inline, no transition); on release .swipe-settling animates the
-   fade-out / spring-back / fade-in. */
+/* Swipe-back (QA + diary, WhatsApp-style): while dragging, JS moves
+   the shell with the finger 1:1, fully opaque — no fade, no ghosting
+   of the two screens through each other. On release .swipe-settling
+   animates the slide-out / spring-back. */
 body.qa-page,body.diary-page{overflow-x:hidden}
-/* Previous screen revealed behind the drag (WhatsApp-style): a fixed,
-   non-interactive clone of the screen we are going back to, sitting
-   under the current shell. JS parallaxes it in from the revealed side
-   and undims it as the drag progresses, so the destination is already
-   visible while the finger is still down — not a blank fade. */
+/* Previous screen revealed behind the drag: a fixed, non-interactive
+   clone of the screen we are going back to, under the current shell.
+   JS parallaxes it in from the revealed side (30%, like iOS) and the
+   dim overlay lifts as the drag progresses, so the destination is
+   already visible while the finger is still down. */
 .swipe-underlay{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
   background:linear-gradient(160deg,#e0f2fe,#ccfbf1 50%,#fef9c3);
   box-sizing:border-box;padding-top:calc(34px + env(safe-area-inset-top));
-  will-change:transform,filter}
+  will-change:transform}
 .swipe-underlay *{animation:none!important;transition:none!important}
-.swipe-underlay.swipe-settling{
-  transition:transform .28s cubic-bezier(.32,.72,0,1),filter .28s ease!important}
-/* The current screen must be opaque while it slides, or the underlay
-   would show through it before it has moved. */
+.swipe-underlay-dim{position:fixed;inset:0;z-index:30;background:#0b2a3d;opacity:.22;
+  pointer-events:none}
+.swipe-underlay.swipe-settling{transition:transform .28s cubic-bezier(.32,.72,0,1)!important}
+.swipe-underlay.swipe-settling .swipe-underlay-dim{transition:opacity .28s ease!important}
+/* The current screen is an opaque sheet while it slides, with the
+   soft shadow on the edge facing the previous screen (right in RTL,
+   left in LTR) — exactly like WhatsApp / iOS. */
 .qa-shell.swipe-dragging,.qa-shell.swipe-settling,
 .diary-shell.swipe-dragging,.diary-shell.swipe-settling{position:relative;z-index:1;
-  background:linear-gradient(160deg,#e0f2fe,#ccfbf1 50%,#fef9c3)}
-.qa-shell.swipe-dragging,.qa-bottom-bar.swipe-dragging,.diary-shell.swipe-dragging,.diary-bottom-bar.swipe-dragging,
-#helpFab.swipe-dragging,#appVersionBadge.swipe-dragging{
-  transition:none!important;will-change:transform,opacity}
-.qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling,
-#helpFab.swipe-settling,#appVersionBadge.swipe-settling{
-  transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .28s ease!important;
-  will-change:transform,opacity}
+  background:linear-gradient(160deg,#e0f2fe,#ccfbf1 50%,#fef9c3);
+  box-shadow:14px 0 28px rgba(11,42,61,.28)}
+html[dir="ltr"] .qa-shell.swipe-dragging,html[dir="ltr"] .qa-shell.swipe-settling,
+html[dir="ltr"] .diary-shell.swipe-dragging,html[dir="ltr"] .diary-shell.swipe-settling{
+  box-shadow:-14px 0 28px rgba(11,42,61,.28)}
+/* Glass blur inside a moving sheet forces full repaints on iPhone and
+   makes the drag stutter — drop it only while the sheet moves. */
+.qa-shell.swipe-dragging *,.qa-shell.swipe-settling *,
+.diary-shell.swipe-dragging *,.diary-shell.swipe-settling *{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.qa-shell.swipe-dragging,.qa-bottom-bar.swipe-dragging,.diary-shell.swipe-dragging,.diary-bottom-bar.swipe-dragging{
+  transition:none!important;will-change:transform}
+.qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{
+  transition:transform .28s cubic-bezier(.32,.72,0,1)!important;
+  will-change:transform}
 @media(prefers-reduced-motion:reduce){
   .qa-shell.swipe-settling,.qa-bottom-bar.swipe-settling,.diary-shell.swipe-settling,.diary-bottom-bar.swipe-settling{transition:none!important}}

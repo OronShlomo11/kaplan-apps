@@ -137,6 +137,13 @@ document.addEventListener("dragstart", e=>e.preventDefault());
 // A strip is reserved above the page (body padding-top) so the fixed badge
 // sits in its own row and never covers the RTL header title under it.
 (function versionBadge(){
+  // common.js runs before the app script tag below it is even parsed,
+  // so wait for the full document — otherwise the badge falls back to
+  // common.js's own version and looks stale (v236 while QA was v248).
+  if(document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", versionBadge, {once:true});
+    return;
+  }
   const page = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/,"");
   const scripts = [...document.querySelectorAll("script[src]")].map(el=>{
     try{ const u = new URL(el.getAttribute("src"), location.href);
