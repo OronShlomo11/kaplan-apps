@@ -140,8 +140,19 @@ async function thumbFromDataUrl(src){
 // Lock a submit button while saving: double-tap with gloves or slow
 // reception must not create two records.
 function lockSubmit(form, savingText="שומר…"){
-  const btn=form?.querySelector('button[type="submit"], .diary-save-btn');
-  if(!btn || btn.disabled) return null;
+  // The diary save button lives OUTSIDE form#diaryForm (in the fixed
+  // bottom bar) and is associated via form="diaryForm" — searching only
+  // inside the form found nothing, returned null, and saveDiary bailed
+  // before saving, so tapping "שמור יומן" silently did nothing.
+  let btn=form?.querySelector('button[type="submit"], .diary-save-btn');
+  if(!btn && form?.id){
+    const id=window.CSS?.escape ? window.CSS.escape(form.id) : form.id;
+    btn=document.querySelector(`button[form="${id}"]`);
+  }
+  if(!btn && form?.id==="diaryForm") btn=document.querySelector(".diary-save-btn");
+  // No button to lock must never block the save itself.
+  if(!btn) return ()=>{};
+  if(btn.disabled) return null;
   const old=btn.textContent; btn.disabled=true; btn.textContent=savingText;
   return ()=>{ btn.disabled=false; btn.textContent=old; };
 }
