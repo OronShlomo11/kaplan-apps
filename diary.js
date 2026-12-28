@@ -787,6 +787,8 @@ function saveEquipmentModal(){
   row.dataset.owner=st.type==="crane"?st.owner:"";
   row.classList.remove("diary-invalid");
   renderEquipmentRow(row);
+  clearSaveError();
+  $("#formError").textContent = "";
   closeEquipmentModal();
   row.classList.add("diary-flash");
   setTimeout(()=>row.classList.remove("diary-flash"),900);
@@ -916,6 +918,38 @@ function buildMessage(d){
   lines.push(he ? `סה״כ פועלים ועובדי אלקטרה: ${d.total}` : `Total workers and Electra staff: ${d.total}`);
   if(d.notes) lines.push((he?"הערות: ":"Notes: ") + d.notes);
   return lines.join("\n");
+}
+
+// Save-error visibility (28/12/2026): #formError is mid-page while the
+// save button is in the fixed bottom bar, so a blocked save could look
+// like nothing happened (Subi could not save and did not see why).
+// Every validate()/save failure also shows a bold banner directly
+// above the save button. Mandatory-field rules are unchanged.
+function showSaveError(message, action = "לא נשמר"){
+  const text = String(message || "").trim();
+  $("#formError").textContent = text;
+  const banner = $("#saveError");
+  if(!text){ clearSaveError(); return; }
+  if(banner){
+    banner.textContent = text.startsWith("השמירה")
+      ? "⚠️ " + text
+      : `⚠️ ${action} — ${text}`;
+    banner.hidden = false;
+    banner.classList.remove("show");
+    void banner.offsetWidth; // restart the entrance animation
+    banner.classList.add("show");
+  }
+  document.body.classList.add("diary-save-error-shown");
+  // Crane-owner validation opens the equipment modal over the bottom
+  // bar, so repeat the reason inside the modal too.
+  if(!$("#equipmentModal")?.hidden && $("#eqModalError"))
+    $("#eqModalError").textContent = text;
+  if(navigator.vibrate) navigator.vibrate([80, 40, 80]);
+}
+function clearSaveError(){
+  const banner = $("#saveError");
+  if(banner){ banner.hidden = true; banner.textContent = ""; banner.classList.remove("show"); }
+  document.body.classList.remove("diary-save-error-shown");
 }
 
 // Mandatory fields: traffic inspectors, and crane owner when a crane
@@ -1155,6 +1189,7 @@ function editDiary(id){
     " · גרסה " + diaryVersionOf(d) + " · " + diaryStateLabel(d) +
     "<small>שנה מה שצריך ולחץ «שמור שינויים ביומן» למטה — היומן יתעדכן לגרסה " +
     (diaryVersionOf(d)+1) + " ותחזור למסך הבית.</small>";
+  clearSaveError();
   $("#formError").textContent = "";
   recalc();
   showView("form");
@@ -1185,6 +1220,7 @@ function resetToHome(){
   $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift==="day"));
   lang = "he";
   $("#langHe")?.classList.add("active"); $("#langEn")?.classList.remove("active");
+  clearSaveError();
   $("#formError").textContent = "";
   recalc();
   showView("home");
@@ -1201,8 +1237,9 @@ async function saveDiary(ev){
 async function saveDiaryInner(ev){
   const d = readForm();
   const err = validate(d);
-  $("#formError").textContent = err;
-  if(err) return;
+  if(err){ showSaveError(err); return; }
+  clearSaveError();
+  $("#formError").textContent = "";
   try{
     let existing = null;
     if(editingDiaryId){
@@ -1212,12 +1249,12 @@ async function saveDiaryInner(ev){
       try{ await loadDiaries(); }catch(e){}
       existing = diaries.find(x=>x.id===editingDiaryId) || null;
       if(existing && !isAdmin() && !isDiaryOpen(existing) && !editingWasOpen){
-        $("#formError").textContent = "היומן נעול ורק אורון יכול לערוך אותו.";
+        showSaveError("היומן נעול ורק אורון יכול לערוך אותו.");
         return;
       }
       if(existing && diaryVersionOf(existing) > (editingDiaryVersion||1)){
         const ok = confirm(`היומן כבר עודכן בינתיים לגרסה ${diaryVersionOf(existing)} על ידי ${existing.savedBy||"מישהו אחר"}.\nלשמור את שלך עליו? השמירה שלך תהיה גרסה ${diaryVersionOf(existing)+1}.`);
-        if(!ok){ $("#formError").textContent = "השמירה בוטלה — פתח את היומן מחדש כדי לראות את הגרסה האחרונה."; return; }
+        if(!ok){ showSaveError("השמירה בוטלה — פתח את היומן מחדש כדי לראות את הגרסה האחרונה."); return; }
       }
     }
     d.diaryVersion = existing ? diaryVersionOf(existing)+1 : 1;
@@ -1229,7 +1266,7 @@ async function saveDiaryInner(ev){
     alert(editingDiaryId ? `היומן עודכן לגרסה ${d.diaryVersion}.` : "היומן נשמר ומרוכז אצל אורון.");
     try{ await loadDiaries(); }catch(e){}
     resetToHome();
-  }catch(e){ $("#formError").textContent = "השמירה נכשלה: " + e.message; }
+  }catch(e){ showSaveError("השמירה נכשלה: " + e.message); }
 }
 
 function exportCsv(diaryId){
@@ -1378,7 +1415,7 @@ async function showApp(){
 $("#loginBtn").onclick = login;
 $("#switchBtn").onclick = () => { session = null; setSession("diary", null); showApp(); };
 $("#refreshBtn").onclick = () => loadDiaries();
-$("#inspPlus").onclick = () => { inspectors++; $("#inspectorsCard").classList.remove("diary-invalid"); recalc(); };
+$("#inspPlus").onclick = () => { inspectors++; $("#inspectorsCard").classList.remove("diary-invalid"); clearSaveError(); $("#formError").textContent = ""; recalc(); };
 $("#inspMinus").onclick = () => { inspectors = Math.max(0, inspectors-1); recalc(); };
 $("#addEntryBtn").onclick = () => openEntryModal(createNextEntry(), true);
 $("#entryModalSave").onclick = () => saveEntryModal(false);
@@ -1415,8 +1452,9 @@ $("#langHe").onclick = () => { lang="he"; $("#langHe").classList.add("active"); 
 $("#langEn").onclick = () => { lang="en"; $("#langEn").classList.add("active"); $("#langHe").classList.remove("active"); recalc(); };
 function guardSend(ev){
   const err = validate(readForm());
-  $("#formError").textContent = err;
-  if(err){ ev.preventDefault(); return false; }
+  if(err){ showSaveError(err, "לא נשלח"); ev.preventDefault(); return false; }
+  clearSaveError();
+  $("#formError").textContent = "";
   return true;
 }
 $("#waBtn").addEventListener("click", guardSend);

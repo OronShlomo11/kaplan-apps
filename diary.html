@@ -26,12 +26,23 @@
 body.diary-page #helpFab{left:10px;bottom:calc(102px + env(safe-area-inset-bottom));width:50px;height:50px;min-height:50px}
 .diary-main{padding-bottom:148px}
 .diary-bottom-bar{padding-top:10px;background:linear-gradient(to top,#f4f7fa 78%,rgba(244,247,250,0))}
+/* Save-error banner (28/12/2026): #formError sits mid-page, far from
+   the fixed save button, so a failed save looked like nothing
+   happened. This banner lives in the fixed bottom bar, directly
+   above the save button, and stays visible wherever the user is
+   scrolled (e.g. after validate() scrolls to the inspectors card). */
+.diary-save-error{max-width:640px;margin:0 auto 8px;padding:12px 14px;border-radius:14px;background:#b91c1c;color:#fff;font-size:16px;font-weight:800;line-height:1.4;text-align:center;box-shadow:0 10px 24px rgba(185,28,28,.45)}
+.diary-save-error[hidden]{display:none}
+.diary-save-error.show{animation:diary-save-error-in .25s ease both}
+@keyframes diary-save-error-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.diary-save-error.show{animation:none}}
+body.diary-save-error-shown .diary-main{padding-bottom:220px}
 </style>
 </head>
 <body class="diary-page">
 <div class="diary-shell">
 <header class="diary-header">
-  <span class="diary-version" id="diaryVersion">גרסה v253</span>
+  <span class="diary-version" id="diaryVersion">גרסה v254</span>
   <h1>יומן עבודה</h1>
   <p>תת״ק קפלן</p>
 </header>
@@ -287,6 +298,7 @@ body.diary-page #helpFab{left:10px;bottom:calc(102px + env(safe-area-inset-botto
 </div>
 
 <div class="diary-bottom-bar" id="bottomBar" hidden>
+  <p id="saveError" class="diary-save-error" role="alert" aria-live="assertive" hidden></p>
   <div class="diary-bottom-inner">
     <button id="copyBtn" class="diary-bottom-secondary" type="button">העתק</button>
     <a id="waBtn" class="diary-wa-btn" target="_blank" rel="noopener">וואטסאפ</a>
@@ -296,6 +308,6 @@ body.diary-page #helpFab{left:10px;bottom:calc(102px + env(safe-area-inset-botto
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=238"></script>
-<script src="diary.js?v=253"></script>
+<script src="diary.js?v=254"></script>
 </body>
 </html>
