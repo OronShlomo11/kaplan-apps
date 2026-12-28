@@ -42,7 +42,7 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 <body class="diary-page">
 <div class="diary-shell">
 <header class="diary-header">
-  <span class="diary-version" id="diaryVersion">גרסה v257</span>
+  <span class="diary-version" id="diaryVersion">גרסה v258</span>
   <h1>יומן עבודה</h1>
   <p>תת״ק קפלן</p>
 </header>
@@ -202,6 +202,25 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
         <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="5" checked><span>5 · כבל חשמל בלסקוב</span></label>
         <label class="diary-staff-option"><input type="checkbox" class="aconexPermanent" value="6" checked><span>6 · טוסקניני מוקפא</span></label>
       </div>
+      <h3 class="diary-card-title">שאלות Aconex ליום זה</h3>
+      <p class="muted small">מסמנים כאן, וזה עובר למילוי ה־Site Diary ב־Aconex.</p>
+      <label for="aconexSupreme">פיקוח עליון (Supreme Supervision)</label>
+      <select id="aconexSupreme" class="aconexField"><option value="no">לא</option><option value="yes">כן</option></select>
+      <label for="aconexVisitors">היו מבקרים באתר (Visitors on Site)</label>
+      <select id="aconexVisitors" class="aconexField"><option value="no">לא</option><option value="yes">כן</option></select>
+      <label for="aconexVisitorsDetail">פרטי מבקרים</label>
+      <textarea id="aconexVisitorsDetail" class="aconexFieldText" placeholder="מי ביקר, מאיזה גוף, מתי"></textarea>
+      <label for="aconexSafetyIssues">דווחו בעיות בטיחות (Safety Issues)</label>
+      <select id="aconexSafetyIssues" class="aconexField"><option value="no">לא</option><option value="yes">כן</option></select>
+      <label for="aconexSafetyDetail">פרטי בעיות בטיחות</label>
+      <textarea id="aconexSafetyDetail" class="aconexFieldText" placeholder="מה קרה ואיך טופל"></textarea>
+      <label for="aconexContractorPm">מנהל פרויקט הקבלן באתר</label>
+      <select id="aconexContractorPm" class="aconexField"><option value="yes">כן</option><option value="no">לא</option></select>
+      <label for="aconexContractorSafety">ממונה בטיחות הקבלן באתר</label>
+      <select id="aconexContractorSafety" class="aconexField"><option value="yes">כן</option><option value="no">לא</option></select>
+      <label for="aconexInspectorSafety">ממונה בטיחות הפיקוח באתר</label>
+      <select id="aconexInspectorSafety" class="aconexField"><option value="yes">כן</option><option value="no">לא</option></select>
+      <pre id="aconexFieldsEn" class="diary-anat-pre" dir="ltr"></pre>
       <label for="aconexCategory">קטגוריית הערה יומית</label>
       <select id="aconexCategory">
         <option value="safety">בטיחות</option><option value="quality">איכות</option>
@@ -313,6 +332,6 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=239"></script>
-<script src="diary.js?v=257"></script>
+<script src="diary.js?v=258"></script>
 </body>
 </html>

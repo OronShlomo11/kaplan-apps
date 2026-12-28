@@ -112,10 +112,28 @@ const ACONEX_PERMANENT_REMARKS = [
 ];
 const ACONEX_CATEGORIES = [["safety","בטיחות","Safety"],["quality","איכות","Quality"],["ssr","פיקוח עליון","SSR (top supervision)"],["schedule","לו״ז / עיכוב","Schedule / delay"],["logistics","ציוד / לוגיסטיקה","Equipment / logistics"],["weather","מזג אוויר","Weather"],["other","אחר","Other"]];
 let aconexDailyRemarks = [];
+const ACONEX_FIELD_DEFAULTS = {supremeSupervision:"no",visitors:"no",visitorsDetail:"",safetyIssues:"no",safetyDetail:"",contractorPm:"yes",contractorSafety:"yes",inspectorSafety:"yes"};
+function normalizeAconexFields(f){ f=f||{}; const yn=(v,d)=>v==="yes"||v==="no"?v:d;
+  return {supremeSupervision:yn(f.supremeSupervision,"no"),visitors:yn(f.visitors,"no"),visitorsDetail:(f.visitorsDetail||"").trim(),
+  safetyIssues:yn(f.safetyIssues,"no"),safetyDetail:(f.safetyDetail||"").trim(),
+  contractorPm:yn(f.contractorPm,"yes"),contractorSafety:yn(f.contractorSafety,"yes"),inspectorSafety:yn(f.inspectorSafety,"yes")}; }
+function readAconexFieldsFromDom(){ return normalizeAconexFields({
+  supremeSupervision:$("#aconexSupreme")?.value, visitors:$("#aconexVisitors")?.value, visitorsDetail:$("#aconexVisitorsDetail")?.value,
+  safetyIssues:$("#aconexSafetyIssues")?.value, safetyDetail:$("#aconexSafetyDetail")?.value,
+  contractorPm:$("#aconexContractorPm")?.value, contractorSafety:$("#aconexContractorSafety")?.value, inspectorSafety:$("#aconexInspectorSafety")?.value}); }
+function buildAconexFieldsEn(d){ const f=normalizeAconexFields(d.aconex?.fields); const yn=v=>v==="yes"?"Yes":"No";
+  const lines=[`Supreme Supervision: ${yn(f.supremeSupervision)}`,`Visitors on Site: ${yn(f.visitors)}`];
+  if(f.visitors==="yes"&&f.visitorsDetail) lines.push(`Visitors Detail: ${f.visitorsDetail}`);
+  lines.push(`Safety Issues Reported by Contractor: ${yn(f.safetyIssues)}`);
+  if(f.safetyIssues==="yes"&&f.safetyDetail) lines.push(`Safety Issues Details: ${f.safetyDetail}`);
+  lines.push(`Contractor's Project Manager on Site: ${yn(f.contractorPm)}`,
+    `Contractor's Safety Officer on Site: ${yn(f.contractorSafety)}`,
+    `Inspector's Safety Officer on Site: ${yn(f.inspectorSafety)}`);
+  return lines.join("\n"); }
 function aconexCategoryLabel(v,he=true){ const c=ACONEX_CATEGORIES.find(([x])=>x===v); return c?(he?c[1]:c[2]):v; }
 function readAconexFromDom(){
   const permanent = $$(".aconexPermanent:checked").map(x=>parseInt(x.value,10)).filter(n=>n>=1&&n<=6);
-  return { permanent,
+  return { permanent, fields: readAconexFieldsFromDom(),
     daily: aconexDailyRemarks.map(r=>({category:r.category, textHe:r.textHe, textEn:r.textEn||""})),
     catalogNumber: ($("#aconexCatalog")?.value||"").trim(),
     status: $("#aconexCatalog")?.value.trim() ? "catalogued" : "awaiting_catalog" };
@@ -123,7 +141,7 @@ function readAconexFromDom(){
 function normalizeAconex(a){
   a=a||{};
   const catalogNumber=(a.catalogNumber||"").trim();
-  return { permanent:(a.permanent||[1,2,3,4,5,6]).filter(n=>n>=1&&n<=6),
+  return { permanent:(a.permanent||[1,2,3,4,5,6]).filter(n=>n>=1&&n<=6), fields:normalizeAconexFields(a.fields),
     daily:(a.daily||[]).map(r=>({category:r.category||"other",textHe:r.textHe||r.text||"",textEn:r.textEn||""})).filter(r=>r.textHe||r.textEn),
     catalogNumber, status:catalogNumber?"catalogued":"awaiting_catalog" };
 }
@@ -160,6 +178,8 @@ function setAconex(a){
     if($("#aconexDailyHe")) $("#aconexDailyHe").value="";
     if($("#aconexDailyEn")) $("#aconexDailyEn").value="";
     if($("#aconexRemarksEn")) $("#aconexRemarksEn").textContent="";
+    if($("#aconexFieldsEn")) $("#aconexFieldsEn").textContent="";
+    $$(".aconexField").forEach(x=>x.value="no"); $$(".aconexFieldText").forEach(x=>x.value="");
     renderAconexDaily();
     return;
   }
@@ -167,6 +187,15 @@ function setAconex(a){
   $$(".aconexPermanent").forEach(x=>x.checked=perm.has(parseInt(x.value,10)));
   aconexDailyRemarks=normalized.daily.map(r=>({...r}));
   if($("#aconexCatalog")) $("#aconexCatalog").value=normalized.catalogNumber||"";
+  const f=normalized.fields;
+  if($("#aconexSupreme")) $("#aconexSupreme").value=f.supremeSupervision;
+  if($("#aconexVisitors")) $("#aconexVisitors").value=f.visitors;
+  if($("#aconexVisitorsDetail")) $("#aconexVisitorsDetail").value=f.visitorsDetail;
+  if($("#aconexSafetyIssues")) $("#aconexSafetyIssues").value=f.safetyIssues;
+  if($("#aconexSafetyDetail")) $("#aconexSafetyDetail").value=f.safetyDetail;
+  if($("#aconexContractorPm")) $("#aconexContractorPm").value=f.contractorPm;
+  if($("#aconexContractorSafety")) $("#aconexContractorSafety").value=f.contractorSafety;
+  if($("#aconexInspectorSafety")) $("#aconexInspectorSafety").value=f.inspectorSafety;
   renderAconexDaily();
 }
 const DEFAULT_CONTRACTOR = "CSCEC אינפרא 2";
@@ -940,6 +969,7 @@ function recalc(){
   if($("#summaryCraneOperators")) $("#summaryCraneOperators").textContent = d.craneOperatorTotal||0;
   if($("#anatSummary")) $("#anatSummary").textContent = buildAnatSummary(d);
   if($("#aconexRemarksEn")) $("#aconexRemarksEn").textContent = isAdmin() ? buildAconexRemarksEn(d) : "";
+  if($("#aconexFieldsEn")) $("#aconexFieldsEn").textContent = isAdmin() ? buildAconexFieldsEn(d) : "";
   if($("#aconexStatus")) $("#aconexStatus").textContent = !isAdmin() ? "" :
     (d.aconex.catalogNumber ? `מספר קטלוג: ${d.aconex.catalogNumber}` : "ממתין למספר הקטלוג");
   $("#inspectors").textContent = inspectors;
@@ -1215,7 +1245,7 @@ function renderHistory(){
       ${(d.equipment||[]).length?`<h3 class="diary-history-sub">ציוד / צמ״ה</h3><div class="diary-history-chips">${d.equipment.map(eq=>`<span class="diary-history-chip">${esc(equipmentLabel(eq))}</span>`).join("")}</div>`:""}
       ${d.craneOperatorTotal?`<div class="diary-history-entry"><span class="diary-history-entry-text"><strong>🏗️ מפעיל מנוף: ${d.craneOperatorTotal}</strong><small>מפעיל אחד לכל מנוף · נספר בקבלני משנה ובסה״כ, לא בנוכחות אלקטרה</small></span><span class="diary-history-count-pill">${d.craneOperatorTotal} פועלים</span></div>`:""}
       ${isAdmin() && d.notes?`<h3 class="diary-history-sub">הערות</h3><p class="diary-history-notes">${esc(d.notes)}</p>`:""}
-      ${isAdmin() && d.aconex?`<h3 class="diary-history-sub">Aconex</h3><p class="muted small">${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
+      ${isAdmin() && d.aconex?`<h3 class="diary-history-sub">Aconex</h3><p class="muted small">${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexFieldsEn(d))}</pre><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
     </div></article>`;}).join("")
     : `<p class="muted diary-history-empty">${q?"לא נמצא יומן שמתאים לחיפוש.":"אין יומנים שמורים עדיין."}</p>`;
   const toggleDiary = (card, force) => {
@@ -1925,6 +1955,8 @@ applyRoleVisibility();
 
 setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
 $$(".aconexPermanent").forEach(x=>x.addEventListener("change",recalc));
+$$(".aconexField").forEach(x=>x.addEventListener("change",recalc));
+$$(".aconexFieldText").forEach(x=>x.addEventListener("input",recalc));
 $("#aconexCatalog")?.addEventListener("input",recalc);
 $("#addAconexRemarkBtn")?.addEventListener("click",()=>{
   if(!isAdmin()) return;
@@ -1937,6 +1969,7 @@ $("#addAconexRemarkBtn")?.addEventListener("click",()=>{
 $("#addSsrRemarkBtn")?.addEventListener("click",()=>{
   if(!isAdmin()) return;
   const textHe=$("#aconexDailyHe").value.trim(), textEn=$("#aconexDailyEn").value.trim();
+  if($("#aconexSupreme")) $("#aconexSupreme").value="yes";
   aconexDailyRemarks.push({category:"ssr",
     textHe:textHe||"התקיים פיקוח עליון (SSR) היום.",
     textEn:textEn||"SSR (top supervision) inspection was held today."});
