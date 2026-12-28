@@ -42,7 +42,7 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 <body class="diary-page">
 <div class="diary-shell">
 <header class="diary-header">
-  <span class="diary-version" id="diaryVersion">גרסה v256</span>
+  <span class="diary-version" id="diaryVersion">גרסה v257</span>
   <h1>יומן עבודה</h1>
   <p>תת״ק קפלן</p>
 </header>
@@ -144,7 +144,7 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
         </div>
       </div>
 
-      <section class="diary-card"><h2 class="diary-card-title">נוכחות עובדי אלקטרה</h2>
+      <section class="diary-card" id="presenceCard" hidden><h2 class="diary-card-title">נוכחות עובדי אלקטרה</h2>
       <p class="muted small">עימאד וסובי ממלאים עבודות, תמונות, מספרי אנשים ופקחים. בכיר מסמן נוכחות של כל אחד בנפרד — לא חייבים להיות כולם.</p>
       <div class="diary-staff-grid diary-presence-grid">
         <label class="diary-staff-option"><input type="checkbox" class="staffPresence" value="אורון"><span>אורון — מהנדס ביצוע</span></label>
@@ -184,13 +184,14 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
           <span class="diary-stepper-num" id="inspectors">0</span>
           <button type="button" class="diary-round-btn diary-round-plus" id="inspPlus" aria-label="הוסף פקח">+</button>
         </div>
-        <label for="notes">הערות</label>
+        <label for="notes" id="notesLabel">הערות</label>
         <textarea id="notes" placeholder="לא חובה"></textarea>
+        <p class="muted small" id="notesHint" hidden>ההערה שלך תישמר ביומן אצל אורון. הערות קודמות לא מוצגות כאן.</p>
         <p id="formError" class="error"></p>
       </section>
     </form>
 
-    <section class="diary-card">
+    <section class="diary-card" id="aconexCard" hidden>
       <h2 class="diary-card-title">הערות ליומן Aconex</h2>
       <p class="muted small">הערות קבועות 1–6 בלבד. הערות יומיות לפי קטגוריה, בעברית ובאנגלית. ההערות באנגלית מועתקות בנפרד לאקונקס — לא שולחים לאישור בלי אישור אורון.</p>
       <div class="diary-staff-grid">
@@ -312,6 +313,6 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=239"></script>
-<script src="diary.js?v=256"></script>
+<script src="diary.js?v=257"></script>
 </body>
 </html>
