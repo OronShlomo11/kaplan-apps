@@ -69,6 +69,7 @@ const ELEMENT_DEFS = {
     sections:[sec("north", "צפוני", "North"), sec("south", "דרומי", "South")]},
   blast_room:{he:"חדר פיצוץ", en:"Blast Room", sections:[]},
   platform:{he:"פלטפורם", en:"Platform", sections:[]},
+  pits:{he:"שוחות", en:"Pits", sections:[]},
   columns:{he:"עמודים", en:"Columns", sections:[], manualSection:true, sectionHe:"מספר עמוד", sectionEn:"Column No."},
   concrete_elements:{he:"אלמנטי בטון", en:"Concrete Elements", sections:[]},
   other:{he:"אחר", en:"Other", sections:[]}
@@ -76,9 +77,9 @@ const ELEMENT_DEFS = {
 // Which elements each area offers on screen 2 (requested elements first).
 const AREA_ELEMENTS = {
   station:["concourse","base_slab","top_of_box","walls","inner_walls","stair_room","blast_room","platform","columns","other"],
-  entranceA:["base_slab","walls","inner_walls","stair_room","concrete_elements","other"],
-  entranceB:["base_slab","walls","inner_walls","stair_room","concrete_elements","other"],
-  entranceC:["base_slab","walls","inner_walls","stair_room","concrete_elements","other"],
+  entranceA:["base_slab","walls","inner_walls","stair_room","pits","concrete_elements","other"],
+  entranceB:["base_slab","walls","inner_walls","stair_room","pits","concrete_elements","other"],
+  entranceC:["base_slab","walls","inner_walls","stair_room","pits","concrete_elements","other"],
   other:["other"]
 };
 // Legacy names kept so old defects still label / filter correctly.
@@ -117,7 +118,7 @@ const SITE_TERMS_EN = [
   ["חדר טכני","Technical room"],["אזור טכני","Technical area"],["אזור ציבורי","Public area"],
   ["רצפת בסיס","Base Slab"],["תקרה עליונה","Top slab"],["בטון רזה","Lean concrete"],
   ["עצר מים","Waterstop"],["sikaswell","SikaSwell waterstop profile"],["סיקה סוול","SikaSwell waterstop profile"],
-  ["צינורות ניקוז","Drainage pipes"],["צינור ניקוז","Drainage pipe"],["שוחות","Manholes"],["שוחה","Manhole"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
+  ["צינורות ניקוז","Drainage pipes"],["צינור ניקוז","Drainage pipe"],["שוחות","Pits"],["שוחה","Pit"],["שן גזירה","Shear key"],["תעלות ניקוז","Drainage channels"],
   ["תעלת ניקוז","Drainage channel"],["מעלית משא","Freight elevator"],
   ["טראק פלור","Track floor"],["טראקבד","Trackbed"],
   ["יריעות","Membrane"],["יריעה","Membrane"],["איטום","Waterproofing"],
@@ -202,7 +203,8 @@ function polishEnglish(text, heSource){
     .replace(/\bwaterproofing sheets?\b/gi,"waterproofing membrane")
     .replace(/\bsheeting\b/gi,"waterproofing membrane")
     .replace(/\bwater barrier\b/gi,"waterstop").replace(/\bwater stop\b/gi,"waterstop")
-    .replace(/\btrenches\b/gi,"manholes").replace(/\btrench\b/gi,"manhole")
+    .replace(/\btrenches\b/gi,"pits").replace(/\btrench\b/gi,"pit")
+    .replace(/\bmanholes\b/gi,"pits").replace(/\bmanhole\b/gi,"pit")
     .replace(/\breinforcing steel\b/gi,"additional reinforcement")
     .replace(/\bL-shaped rebars\b/gi,"L-shaped rebar")
     .replace(/\bnot in good condition\b/gi,"not installed correctly")
@@ -217,6 +219,8 @@ function polishEnglish(text, heSource){
   // retaining wall / roof / stairs elsewhere is never rewritten.
   if(/הד[-־ ]?וול|הד וואל|הדוול/.test(he))
     out = out.replace(/\bretaining wall\b/gi,"headwall");
+  if(/שוח/.test(he))
+    out = out.replace(/\bshafts\b/gi,"pits").replace(/\bshaft\b/gi,"pit");
   if(/רצפה|אצפה/.test(he))
     out = out.replace(/\broof\b/gi,"floor slab")
              .replace(/\bwaterproofing membranes of the\b/gi,"waterproofing membrane of the");
