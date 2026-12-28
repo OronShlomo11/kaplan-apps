@@ -307,7 +307,7 @@ let navTab = "all"; // all | station | entranceA/B/C | other
 let navElement = null; // station element or entrance sub-element
 let navSection = null; // concourse section / side wall number
 let expandedId = null;
-let editingId = null, editDraft = null; // עריכת ליקוי קיים
+let editingId = null, editDraft = null, editPhotoPairs = []; // עריכת ליקוי קיים + תמונות חדשות שטרם נשמרו
 let formArea = "", formElement = "", formSection = "", formCategory = "rebar", formSource = "plan"; // no silent location default (Oron 27/12/2026)
 let qaRangeDays = 7; // default load = last week + every non-closed defect
 let formStep = "area"; // area | element | section | null — each screen closes on selection
@@ -692,6 +692,10 @@ function renderList(){
             </select>
             <label>פירוט מקור / מספר תוכנית</label>
             <input class="editSourceDetail" value="${esc(editDraft?.sourceDetail ?? d.sourceDetail ?? "")}">
+            <label>הוסף תמונות לליקוי (לא חובה)</label>
+            <label class="photoPick">צלם או בחר תמונות נוספות — אפשר כמה בבת אחת<input class="editPhoto" type="file" accept="image/*" multiple></label>
+            <div class="qa-photo-grid editPhotoPreview"></div>
+            <p class="muted small">התמונות הקיימות (${photos.length}) יישמרו, והחדשות יתווספו אליהן בשמירה.</p>
             <p class="error editError"></p>
             <button type="submit" class="qa-big-yellow">שמור עריכה</button>
             <button type="button" class="secondary editCancel" style="width:100%;margin-top:8px">ביטול</button>
@@ -737,7 +741,7 @@ function renderList(){
   $$("#list .closeForm").forEach(f=> f.addEventListener("submit", ev=>closeDefect(ev, f)));
   $$("#list .repairForm").forEach(f=> f.addEventListener("submit", ev=>submitRepair(ev, f)));
   $$("#list .returnForm").forEach(f=> f.addEventListener("submit", ev=>returnDefect(ev, f)));
-  $$("#list [data-edit]").forEach(b=> b.onclick = ()=>{ editingId=b.dataset.edit; editDraft=null; render(); });
+  $$("#list [data-edit]").forEach(b=> b.onclick = ()=>{ editingId=b.dataset.edit; editDraft=null; editPhotoPairs=[]; render(); });
   $$("#list .editForm").forEach(f=>{
     const saveDraft = ()=>{ editDraft = {description:$(".editDesc",f).value, descriptionEn:$(".editDescEn",f)?.value||"", category:$(".editCategory",f).value, sourceType:$(".editSource",f).value, sourceDetail:$(".editSourceDetail",f).value}; };
     const reBtn = $(".editRetranslate",f);
@@ -745,7 +749,23 @@ function renderList(){
       $(".editDescEn",f).value = await translateDescriptionHeToEn($(".editDesc",f).value.trim());
       saveDraft(); reBtn.disabled=false; reBtn.textContent="תרגם מחדש לאנגלית"; };
     f.addEventListener("input", saveDraft); f.addEventListener("change", saveDraft);
-    $(".editCancel",f).onclick = ()=>{ editingId=null; editDraft=null; render(); };
+    const renderEditPhotoPreview = ()=>{
+      const box = $(".editPhotoPreview",f); if(!box) return;
+      box.innerHTML = editPhotoPairs.map((x,i)=>`<div style="position:relative"><img src="${x.thumb}" alt=""><button type="button" class="secondary" data-remove-edit-photo="${i}" aria-label="הסר תמונה" style="position:absolute;top:6px;inset-inline-end:6px;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%">✕</button></div>`).join("");
+      $$("[data-remove-edit-photo]",box).forEach(btn=> btn.onclick = ()=>{ editPhotoPairs.splice(Number(btn.dataset.removeEditPhoto),1); renderEditPhotoPreview(); });
+    };
+    renderEditPhotoPreview();
+    const editPhotoInput = $(".editPhoto",f);
+    if(editPhotoInput) editPhotoInput.addEventListener("change", async e=>{
+      const files=[...e.target.files]; if(!files.length) return;
+      editPhotoInput.disabled=true;
+      try{
+        editPhotoPairs.push(...await Promise.all(files.map(photoPairToDataUrls)));
+        $(".editError",f).textContent="";
+      }catch(err){ $(".editError",f).textContent=err.message; }
+      e.target.value=""; editPhotoInput.disabled=false; renderEditPhotoPreview();
+    });
+    $(".editCancel",f).onclick = ()=>{ editingId=null; editDraft=null; editPhotoPairs=[]; render(); };
     f.addEventListener("submit", ev=>editDefect(ev, f));
   });
   attachAllSpellHelp($("#list"));
@@ -1056,10 +1076,17 @@ async function editDefectInner(ev, form){
     payload.category = isElco() ? "grounding" : $(".editCategory", form).value;
     payload.sourceType = $(".editSource", form).value;
     payload.sourceDetail = $(".editSourceDetail", form).value.trim();
+    if(editPhotoPairs.length){
+      const existingPhotos = photosOf(d);
+      const existingThumbs = existingPhotos.map((_,i)=>thumbsOf(d)[i] || "");
+      payload.photos = [...existingPhotos, ...editPhotoPairs.map(x=>x.photo)];
+      payload.photosThumb = [...existingThumbs, ...editPhotoPairs.map(x=>x.thumb)];
+      payload.photo = payload.photos[0] || "";
+    }
     payload.editedBy = session.name;
     payload.editedAt = todayISO();
     await Store.upsert("qa", "defect", id, payload);
-    editingId = null; editDraft = null;
+    editingId = null; editDraft = null; editPhotoPairs = [];
     await loadDefects();
   }catch(e){ $(".editError", form).textContent = "העריכה נכשלה: " + e.message; }
 }
@@ -1293,7 +1320,7 @@ function qaGoBack(){
   if(help){ help.querySelector(".help-close")?.click(); return true; }
   if(!$("#exportLangOverlay").hidden){ closeExportChooser(); return true; }
   if(view === "list"){
-    if(editingId){ editingId = null; editDraft = null; render(); return true; }
+    if(editingId){ editingId = null; editDraft = null; editPhotoPairs = []; render(); return true; }
     if(expandedId){ expandedId = null; render(); return true; }
     goHome(); return true;
   }
