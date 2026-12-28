@@ -199,7 +199,11 @@ const PHRASE_EN = [
 function polishEnglish(text, heSource){
   let out = translateSiteTerms(String(text||""));
   const he = String(heSource||"");
+  // ברזל in a defect is rebar, never iron (Oron 28/12/2026): an external
+  // translation may return "The iron and the concrete…" — fix display/export.
   out = out.replace(/\biron bars?\b/gi,"rebar").replace(/\bsteel bars?\b/gi,"rebar")
+    .replace(/\biron and the concrete\b/gi,"rebar and concrete")
+    .replace(/\biron\b/gi,m=>m[0]==="I"?"Rebar":"rebar")
     .replace(/\bwaterproofing sheets?\b/gi,"waterproofing membrane")
     .replace(/\bsheeting\b/gi,"waterproofing membrane")
     .replace(/\bwater barrier\b/gi,"waterstop").replace(/\bwater stop\b/gi,"waterstop")
