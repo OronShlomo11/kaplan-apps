@@ -141,6 +141,8 @@ const SITE_TERMS_EN = [
   ["תוספת ברזל","Additional reinforcement"],["ברזל חיזוק","Additional reinforcement"],["מוטות L","L-shaped rebar"],["ברזלים L","L-shaped rebar"],["מוטות ברזל","Rebar bars"],["מוט ברזל","Rebar bar"],["מוטות","Rebar bars"],["רשת ברזל","Reinforcement mesh"],
   ["אורך חפיפה","Lap length"],["חפיפת ברזל","Rebar lap"],["חפיפה","Lap"],["הפחייה","Lap"],["עיגון","Anchorage"],["ווים","Hooks"],["קרסים","Hooks"],
   ["קלמרות","Shear links"],["חישוקים","Stirrups"],["ספייסרים","Spacers"],["מרווחים","Spacers"],["כיסוי בטון","Concrete cover"],
+  ["עובי כיסוי","Cover thickness"],["עובי","Thickness"],["גדול מ","greater than"],["קטן מ","less than"],
+  ["סנטימטרים","cm"],["סנטימטר","cm"],["ס״מ","cm"],['ס"מ',"cm"],
   ["גובה סטטי","Effective depth"],["מפלס יציקה","Casting level"],["סדקים","Cracks"],["סדק","Crack"],
   ["חלות","Honeycombing"],["קיני חצץ","Honeycombing"],["גמר בטון","Concrete finish"],["משטח חלק","Smooth surface"],
   ["יריעת ניקוז","Drainage membrane"],["חיבור הארקה","Grounding connection"],["כבל הארקה","Grounding cable"],
@@ -176,6 +178,12 @@ function translateSiteTerms(text){
 
 // --- Better Hebrew -> English: phrase templates first, API second, site-term fixes last ---
 const PHRASE_EN = [
+  // Measurement comparisons first: "גדול מ־5" is greater than 5, never big/great.
+  [/עובי\s+כיסוי\s*(?:גדול\s+מ|>|＞)\s*[־-]?\s*(\d+(?:\.\d+)?)\s*(?:סנטימטרים|סנטימטר|ס״מ|ס"מ|cm)?/g,"Cover thickness greater than $1 cm"],
+  [/עובי\s+כיסוי\s*(?:קטן\s+מ|<|＜)\s*[־-]?\s*(\d+(?:\.\d+)?)\s*(?:סנטימטרים|סנטימטר|ס״מ|ס"מ|cm)?/g,"Cover thickness less than $1 cm"],
+  [/גדול\s+מ\s*[־-]?\s*(\d+(?:\.\d+)?)/g,"greater than $1"],
+  [/קטן\s+מ\s*[־-]?\s*(\d+(?:\.\d+)?)/g,"less than $1"],
+  [/(\d+(?:\.\d+)?)\s*(?:סנטימטרים|סנטימטר|ס״מ|ס"מ)/g,"$1 cm"],
   [/חסרים\s+/g,"Missing "],[/חסרות\s+/g,"Missing "],[/חסרה\s+/g,"Missing "],[/חסר\s+/g,"Missing "],[/לא בוצע/g,"was not executed"],[/לא בוצעה/g,"was not executed"],
   [/לא תקין/g,"is not installed correctly"],[/לא תקינה/g,"is not installed correctly"],[/ממתין לבדיקה/g,"Awaiting inspection"],[/ממתינה לבדיקה/g,"Awaiting inspection"],[/נדרש לתקן/g,"must be repaired"],
   [/יש לתקן/g,"must be repaired"],[/נדרש/g,"is required"],[/לפי התוכנית/g,"as per the drawings"],
@@ -185,7 +193,7 @@ const PHRASE_EN = [
   [/נבדק באתר/g,"checked on site"],[/התיקון תקין/g,"the repair is in good condition"],[/עדיין חסר/g,"still missing"],
   [/לא מחובר/g,"is not connected"],[/לא מחוברת/g,"is not connected"],[/אין חיבור/g,"No connection"],
   [/לא הותקן/g,"was not installed"],[/לא הותקנה/g,"was not installed"],[/יש להוסיף/g,"must be added"],
-  [/ס״מ/g,"cm"],[/ס"מ/g,"cm"],[/מ״מ/g,"mm"],[/מ"מ/g,"mm"],[/מ״ר/g,"m²"],[/קוב/g,"m³"]
+  [/סנטימטרים/g,"cm"],[/סנטימטר/g,"cm"],[/ס״מ/g,"cm"],[/ס"מ/g,"cm"],[/מ״מ/g,"mm"],[/מ"מ/g,"mm"],[/מ״ר/g,"m²"],[/קוב/g,"m³"]
 ];
 function polishEnglish(text, heSource){
   let out = translateSiteTerms(String(text||""));
@@ -220,6 +228,16 @@ function polishEnglish(text, heSource){
              .replace(/\bstairs\b/gi,"stair flight");
   if(/ברזל חיזוק|תוספת ברזל/.test(he) && !/additional reinforcement/i.test(out))
     out = out.replace(/\breinforcement\b/i,"additional reinforcement");
+  // Measurement comparison: an API may render "גדול מ־5" as big/great from 5.
+  if(/עובי\s+כיסוי/.test(he) && /(?:גדול\s+מ|>|＞)/.test(he))
+    out = out.replace(/\b(?:cover\s+thickness|thickness\s+of\s+(?:the\s+)?cover|cover)\s*(?:is\s+)?(?:big|great|large|larger|more|greater)\s*(?:than|from|of)?\s*[־-]?\s*(\d+(?:\.\d+)?)\s*(?:cm|centimeters?|centimetres?)?/gi,
+      "Cover thickness greater than $1 cm");
+  if(/עובי\s+כיסוי/.test(he) && /(?:קטן\s+מ|<|＜)/.test(he))
+    out = out.replace(/\b(?:cover\s+thickness|thickness\s+of\s+(?:the\s+)?cover|cover)\s*(?:is\s+)?(?:small|smaller|less)\s*(?:than|from|of)?\s*[־-]?\s*(\d+(?:\.\d+)?)\s*(?:cm|centimeters?|centimetres?)?/gi,
+      "Cover thickness less than $1 cm");
+  out = out.replace(/\b(greater|less)\s+than\s*[־-]\s*(\d)/gi,"$1 than $2")
+           .replace(/(\d+(?:\.\d+)?)\s*(?:centimeters?|centimetres?)\b/gi,"$1 cm")
+           .replace(/(\d+(?:\.\d+)?)cm\b/gi,"$1 cm");
   out = out.replace(/\s+([.,;:])/g,"$1").replace(/\s{2,}/g," ").trim();
   out = out.replace(/(^|[.!?]\s+|\n\s*)([a-z])/g,(m,pre,c)=>pre+c.toUpperCase());
   return out;
