@@ -6,16 +6,16 @@
 <title>בקרת איכות — אב־טיפוס</title>
 <style>
 :root{
-  --blue:#1B6FA8; --sky:#3E9BD6; --turq:#19B8A6; --yel:#FFC91F;
-  --bg:#F2F7FA; --ink:#17303F; --mut:#6E8798; --line:#DCE8EF;
-  --red:#D64541; --green:#1E9E6A; --amber:#E8A00C; --card:#fff;
+  --blue:#0B4F7C; --deep:#07304F; --sky:#1D7FB8; --turq:#0B7A6E; --yel:#FFC400;
+  --bg:#F6F9FB; --ink:#0A2233; --mut:#42596B; --line:#C7D6E0;
+  --red:#B91C1C; --green:#0F6B3E; --amber:#8A5A00; --card:#fff;
   --shadow:0 10px 24px rgba(27,111,168,.16),0 2px 6px rgba(27,111,168,.10);
   --shadow-sm:0 6px 16px rgba(27,111,168,.13),0 1px 4px rgba(27,111,168,.08);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
-  font-family:"Heebo","Segoe UI",Arial,sans-serif;background:#E4EEF4;color:var(--ink);
+  font-family:"Heebo","Segoe UI",Arial,sans-serif;background:#DCE8F0;color:var(--ink);
   min-height:100dvh;display:flex;justify-content:center;
 }
 .phone{
@@ -27,10 +27,10 @@ body{
 .screen.on{display:flex}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .proto{
-  align-self:center;background:#FFF3C4;color:#7A5B00;border:1px solid #F0D97A;
+  align-self:center;background:#FFE58A;color:#4A3600;border:1px solid #D9A800;
   font-size:12px;font-weight:700;border-radius:999px;padding:4px 12px;margin-bottom:14px;
 }
-h1{font-size:26px;margin:0 0 4px;font-weight:800}
+h1{font-size:26px;margin:0 0 4px;font-weight:800;color:var(--deep)}
 .sub{color:var(--mut);font-size:14px;margin:0 0 20px}
 .topbar{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .back{
@@ -46,16 +46,16 @@ h1{font-size:26px;margin:0 0 4px;font-weight:800}
   transition:transform .12s ease,box-shadow .12s ease;
 }
 .btn:active{transform:translateY(2px);box-shadow:0 3px 8px rgba(27,111,168,.18)}
-.btn-yel{background:var(--yel);color:#3D2E00}
+.btn-yel{background:var(--yel);color:#241A00}
 .btn-turq{background:var(--turq);color:#fff}
 .btn-blue{background:var(--blue);color:#fff}
 .btn-green{background:var(--green);color:#fff}
-.btn-ghost{background:#fff;color:var(--blue);border:1.5px solid var(--line)}
+.btn-ghost{background:#fff;color:var(--deep);border:1.5px solid #9FB8C8}
 .btn-block{width:100%}
 .btn .ic{font-size:18px;line-height:1}
 /* login */
 .logo{
-  width:84px;height:84px;border-radius:26px;background:var(--blue);color:#fff;
+  width:84px;height:84px;border-radius:26px;background:var(--deep);color:var(--yel);
   display:flex;align-items:center;justify-content:center;font-size:38px;
   margin:34px auto 18px;box-shadow:var(--shadow);
 }
@@ -71,10 +71,10 @@ h1{font-size:26px;margin:0 0 4px;font-weight:800}
 }
 .user b{display:block;font-size:16px;color:var(--ink)}
 .user span{font-size:12px;color:var(--mut)}
-.user.sel{border-color:var(--turq)}
+.user.sel{border-color:var(--deep);box-shadow:0 0 0 2px var(--yel),var(--shadow-sm)}
 .dots{display:flex;gap:12px;justify-content:center;margin:6px 0 26px;direction:ltr}
-.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--sky);background:transparent}
-.dot.full{background:var(--blue)}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--blue);background:#fff}
+.dot.full{background:var(--deep)}
 .pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center;margin-bottom:26px;direction:ltr}
 .key{
   height:60px;border-radius:20px;border:1px solid var(--line);background:#fff;
@@ -84,29 +84,30 @@ h1{font-size:26px;margin:0 0 4px;font-weight:800}
 .key:active{transform:translateY(2px);box-shadow:0 2px 6px rgba(27,111,168,.15)}
 /* summary + list */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
-.stat{background:var(--card);border-radius:18px;padding:14px 6px;text-align:center;box-shadow:var(--shadow-sm)}
+.stat{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:18px;padding:14px 6px;text-align:center;box-shadow:var(--shadow-sm)}
 .stat b{display:block;font-size:24px}
 .stat span{font-size:12px;color:var(--mut)}
+.stat.open{border-top-color:var(--red)} .stat.wait{border-top-color:#D98E00} .stat.done{border-top-color:var(--green)}
 .stat.open b{color:var(--red)} .stat.wait b{color:var(--amber)} .stat.done b{color:var(--green)}
 .filters{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:2px}
 .chip{
-  flex:none;border:1.5px solid var(--line);background:#fff;color:var(--mut);
+  flex:none;border:1.5px solid #9FB8C8;background:#fff;color:var(--ink);
   border-radius:999px;padding:8px 16px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;
 }
-.chip.sel{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:var(--shadow-sm)}
+.chip.sel{background:var(--deep);border-color:var(--deep);color:#fff;box-shadow:var(--shadow-sm)}
 .card{
   background:var(--card);border-radius:22px;padding:16px;margin-bottom:14px;
-  box-shadow:var(--shadow-sm);cursor:pointer;border:0;width:100%;text-align:right;font-family:inherit;
+  box-shadow:var(--shadow-sm);cursor:pointer;border:1px solid var(--line);width:100%;text-align:right;font-family:inherit;
 }
 .card:active{transform:translateY(1px)}
 .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.card h3{margin:0;font-size:17px;color:var(--ink)}
-.card p{margin:8px 0 6px;font-size:15px;line-height:1.45;color:#33505F}
+.card h3{margin:0;font-size:17px;color:var(--deep)}
+.card p{margin:8px 0 6px;font-size:15px;line-height:1.5;color:#1C3547}
 .meta{font-size:12.5px;color:var(--mut);line-height:1.6}
 .pill{flex:none;font-size:12px;font-weight:800;border-radius:999px;padding:5px 12px}
-.pill-open{background:#FDECEC;color:var(--red)}
-.pill-wait{background:#FFF3DC;color:#B97A00}
-.pill-done{background:#E4F5EC;color:var(--green)}
+.pill-open{background:#FBDCDC;color:#8F1414;border:1px solid #E8A3A3}
+.pill-wait{background:#FFE9BC;color:#6E4700;border:1px solid #E3B95C}
+.pill-done{background:#CFEEDD;color:#0A4D2B;border:1px solid #8FC9A8}
 .thumb{
   height:110px;border-radius:16px;margin-top:12px;background:#DCE8EF;color:var(--mut);
   display:flex;align-items:center;justify-content:center;font-size:14px;gap:8px;
@@ -127,19 +128,19 @@ select,textarea,input[type=text]{
   width:100%;border:1.5px solid var(--line);border-radius:16px;background:#fff;
   padding:14px;font-family:inherit;font-size:16px;color:var(--ink);outline:none;
 }
-select:focus,textarea:focus,input:focus{border-color:var(--sky)}
+select:focus,textarea:focus,input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(11,79,124,.18)}
 textarea{min-height:96px;resize:vertical}
 .types{display:flex;flex-wrap:wrap;gap:8px}
 .photo-add{
-  border:2px dashed #B9D2E2;border-radius:18px;background:#fff;color:var(--blue);
+  border:2px dashed #7FA6BE;border-radius:18px;background:#fff;color:var(--blue);
   padding:22px;text-align:center;font-weight:700;cursor:pointer;width:100%;font-family:inherit;font-size:15px;
 }
 .photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .photos .thumb{margin:0;height:96px}
 .hint{font-size:13px;color:var(--mut);margin-top:8px}
 /* detail */
-.detail-card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow-sm);margin-bottom:14px}
-.detail-card h2{margin:0 0 6px;font-size:20px}
+.detail-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:var(--shadow-sm);margin-bottom:14px}
+.detail-card h2{margin:0 0 6px;font-size:20px;color:var(--deep)}
 .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .kv:last-child{border-bottom:0}
 .kv span{color:var(--mut)} .kv b{font-weight:700}
@@ -281,10 +282,10 @@ function go(name){
 
 /* login */
 const USERS=[
-  {n:'אורון',r:'הרשאה ראשית',c:'#1B6FA8'},
-  {n:'לידן',r:'הרשאה ראשית',c:'#19B8A6'},
-  {n:'צוות בקרת איכות',r:'בקרת איכות',c:'#3E9BD6'},
-  {n:'CSCEC',r:'קבלן משנה',c:'#E8A00C'},
+  {n:'אורון',r:'הרשאה ראשית',c:'#0B4F7C'},
+  {n:'לידן',r:'הרשאה ראשית',c:'#0B7A6E'},
+  {n:'צוות בקרת איכות',r:'בקרת איכות',c:'#1D7FB8'},
+  {n:'CSCEC',r:'קבלן משנה',c:'#9A6200'},
 ];
 let selUser=0, code='';
 function renderUsers(){
