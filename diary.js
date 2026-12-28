@@ -63,6 +63,26 @@ const INFRA1_ACTIONS = new Set(["waterproofing", "slurry_repair", "slurry_wall_r
 // row). The lab worker is counted with the subcontractor
 // manpower and shown as its own "מעבדה" line in the message.
 const LAB_CONTRACTOR = "מעבדה";
+// Crane operator (Oron 28/12/2026): every crane marked in equipment
+// automatically counts one crane operator per crane, added to the
+// subcontractor manpower and the grand total (never Electra presence),
+// shown as its own "מפעיל מנוף" line. Derived from equipment quantity
+// only, so editing a saved diary never double-counts.
+const CRANE_OPERATOR_CONTRACTOR = "מפעיל מנוף";
+function craneOperatorTotalOf(equipment){
+  return (equipment||[]).filter(eq=>eq.type==="crane")
+    .reduce((sum,eq)=>sum+Math.max(0,parseInt(eq.quantity,10)||0),0);
+}
+function craneOperatorDetails(equipment){
+  return (equipment||[]).filter(eq=>eq.type==="crane" && (parseInt(eq.quantity,10)||0)>0)
+    .map(eq=>({contractor:CRANE_OPERATOR_CONTRACTOR, action:"crane_operator",
+      work:"מפעיל מנוף", workEn:"Crane operator",
+      locationLabel:labelOf(EQUIPMENT_LOCATIONS,eq.location),
+      locationLabelEn:labelOf(EQUIPMENT_LOCATIONS,eq.location,false),
+      location:eq.location, owner:eq.owner||"",
+      count:parseInt(eq.quantity,10)||0, volume:0, photo:"", photoThumb:"",
+      autoCraneOperator:true}));
+}
 const LAB_ACTIONS = new Set(["casting", "filling"]);
 function entryNeedsLab(action, actionOther=""){
   if(LAB_ACTIONS.has(action)) return true;
@@ -708,7 +728,8 @@ function renderEquipmentRow(row){
   const qty=parseInt(row.dataset.quantity||"1",10)||1;
   $(".diary-equipment-summary-text",row).textContent =
     `${EQUIPMENT_ICONS[type]||"🚜"} ${labelOf(EQUIPMENT,type)}${qty>1?` ×${qty}`:""} · ${labelOf(EQUIPMENT_LOCATIONS,loc)}`
-    + (row.dataset.owner?` · הזמין: ${row.dataset.owner}`:"");
+    + (row.dataset.owner?` · הזמין: ${row.dataset.owner}`:"")
+    + (type==="crane"?` · מפעיל מנוף ×${qty} (נספר בעובדים)`:"");
 }
 function addEquipmentRow(type="forklift", location="station", quantity=1, owner=""){
   const row=document.createElement("div"); row.className="diary-equipment-row equipmentRow";
@@ -827,21 +848,26 @@ function readForm(){
         work:"בדיקות מעבדה", workEn:"Lab tests",
         count:e.labCount, volume:0, photo:"", autoLab:true}))});
   }
-  const contractors = [...byContractor.values()];
-  const presentNames = $$(".staffPresence:checked").map(x=>x.value);
-  const staffPresence = STAFF.filter(([n])=>presentNames.includes(n))
-    .map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
-  const staff = staffPresence.length;
-  const subcontractorTotal = entries.reduce((s,e)=>s+e.count,0) + labTotal;
   const equipment = $$("#equipment .equipmentRow").map(row=>({
     type:$(".eqType",row).value, location:$(".eqLoc",row).value,
     quantity: Math.min(MAX_QTY, Math.max(1, parseInt(row.dataset.quantity||"1",10)||1)),
     ...( $(".eqType",row).value==="crane" ? {owner: row.dataset.owner||""} : {} )
   }));
+  const craneOperatorTotal = craneOperatorTotalOf(equipment);
+  if(craneOperatorTotal>0){
+    byContractor.set(CRANE_OPERATOR_CONTRACTOR, {name:CRANE_OPERATOR_CONTRACTOR,
+      total:craneOperatorTotal, details:craneOperatorDetails(equipment)});
+  }
+  const contractors = [...byContractor.values()];
+  const presentNames = $$(".staffPresence:checked").map(x=>x.value);
+  const staffPresence = STAFF.filter(([n])=>presentNames.includes(n))
+    .map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
+  const staff = staffPresence.length;
+  const subcontractorTotal = entries.reduce((s,e)=>s+e.count,0) + labTotal + craneOperatorTotal;
   return {
     date: $("#date").value, shift: $("#shift").value,
     entries, contractors, equipment, inspectors, notes: $("#notes").value.trim(), aconex: readAconex(),
-    staffPresence, staffTemplate: staff, subcontractorTotal, labTotal, electraTotal: staff,
+    staffPresence, staffTemplate: staff, subcontractorTotal, labTotal, craneOperatorTotal, electraTotal: staff,
     total: subcontractorTotal+staff,
     savedBy: session.name, savedAt: new Date().toISOString()
   };
@@ -852,6 +878,7 @@ function recalc(){
   $("#grandTotal").textContent = d.total;
   if($("#summarySubcontractors")) $("#summarySubcontractors").textContent = d.subcontractorTotal;
   if($("#summaryElectra")) $("#summaryElectra").textContent = d.electraTotal;
+  if($("#summaryCraneOperators")) $("#summaryCraneOperators").textContent = d.craneOperatorTotal||0;
   if($("#anatSummary")) $("#anatSummary").textContent = buildAnatSummary(d);
   if($("#aconexRemarksEn")) $("#aconexRemarksEn").textContent = buildAconexRemarksEn(d);
   if($("#aconexStatus")) $("#aconexStatus").textContent = d.aconex.catalogNumber ? `מספר קטלוג: ${d.aconex.catalogNumber}` : "ממתין למספר הקטלוג";
@@ -910,8 +937,9 @@ function buildMessage(d){
   const eqTotal=(d.equipment||[]).reduce((s,eq)=>s+(eq.quantity||1),0);
   lines.push(he ? "סיכום ברור:" : "Clear summary:");
   lines.push(he ? `  • קבלני משנה: ${d.subcontractorTotal}` : `  • Subcontractors: ${d.subcontractorTotal}`);
-  for(const c of d.contractors) if(c.total) lines.push(he ? `    - ${c.total} פועלים של ${c.name}` : `    - ${c.total} workers — ${c.name}`);
+  for(const c of d.contractors) if(c.total && c.name!==CRANE_OPERATOR_CONTRACTOR) lines.push(he ? `    - ${c.total} פועלים של ${c.name}` : `    - ${c.total} workers — ${c.name}`);
   if(d.labTotal) lines.push(he ? `  • מעבדה: ${d.labTotal}` : `  • Lab: ${d.labTotal}`);
+  if(d.craneOperatorTotal) lines.push(he ? `  • מפעילי מנוף: ${d.craneOperatorTotal}` : `  • Crane operators: ${d.craneOperatorTotal}`);
   lines.push(he ? `  • עובדי אלקטרה: ${d.electraTotal}` : `  • Electra staff: ${d.electraTotal}`);
   lines.push(he ? `  • פקחי תנועה: ${d.inspectors}` : `  • Traffic inspectors: ${d.inspectors}`);
   lines.push(he ? `  • צמ״ה / ציוד: ${eqTotal}` : `  • Equipment: ${eqTotal}`);
@@ -984,7 +1012,8 @@ function equipmentLabel(eq){
   const t=EQUIPMENT.find(([v])=>v===eq.type);
   const loc=EQUIPMENT_LOCATIONS.find(([v])=>v===eq.location);
   return (t?t[1]:eq.type) + (eq.quantity>1?` ×${eq.quantity}`:"")
-    + " — " + (loc?loc[1]:eq.location) + (eq.owner?` (הזמין: ${eq.owner})`:"");
+    + " — " + (loc?loc[1]:eq.location) + (eq.owner?` (הזמין: ${eq.owner})`:"")
+    + (eq.type==="crane"?` · מפעיל מנוף ×${eq.quantity||1}`:"");
 }
 
 // Activities must be visible in saved diaries, not buried under the
@@ -1017,10 +1046,14 @@ function diaryActivities(d){
 
 function diarySummaryData(d){
   const entries=(d.entries?.length?d.entries:(d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det,contractor:c.name}))))
-    .filter(e=>e.contractor!=="אלקטרה" && !e.autoLab);
-  const labTotal = d.labTotal ?? entries.reduce((s,e)=>s+labCountOf(e),0);
-  const subcontractorTotal=d.subcontractorTotal ??
-    (entries.reduce((s,e)=>s+(e.count||0),0) + labTotal);
+    .filter(e=>e.contractor!=="אלקטרה" && !e.autoLab && !e.autoCraneOperator);
+  const labTotal = entries.reduce((s,e)=>s+labCountOf(e),0) || d.labTotal || 0;
+  // Crane operators are derived from equipment quantity only — never
+  // from a stored total — so a saved diary edited and re-saved counts
+  // each crane once, and legacy diaries with a crane show the operator.
+  const craneOperatorTotal = craneOperatorTotalOf(d.equipment);
+  const subcontractorTotal =
+    entries.reduce((s,e)=>s+(e.count||0),0) + labTotal + craneOperatorTotal;
   let staffPresence=d.staffPresence||[];
   if(!staffPresence.length && d.staffTemplate) staffPresence=STAFF.map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
   let contractors=(d.contractors||[]).filter(c=>c.name!=="אלקטרה");
@@ -1032,6 +1065,13 @@ function diarySummaryData(d){
     }
     contractors=[...by.values()];
   }
+  // Drop any stored crane-operator line and rebuild it from equipment,
+  // so it appears exactly once however the diary was saved.
+  contractors = contractors.filter(c=>c.name!==CRANE_OPERATOR_CONTRACTOR);
+  if(craneOperatorTotal>0){
+    contractors=[...contractors, {name:CRANE_OPERATOR_CONTRACTOR, total:craneOperatorTotal,
+      details:craneOperatorDetails(d.equipment)}];
+  }
   if(labTotal>0 && !contractors.some(c=>c.name===LAB_CONTRACTOR) && entries.some(e=>labCountOf(e)>0)){
     contractors=[...contractors, {name:LAB_CONTRACTOR, total:labTotal,
       details: entries.filter(e=>labCountOf(e)>0).map(e=>({...e,
@@ -1039,8 +1079,8 @@ function diarySummaryData(d){
         work:"בדיקות מעבדה", workEn:"Lab tests",
         count:labCountOf(e), volume:0, photo:"", photoThumb:"", autoLab:true}))}];
   }
-  return {...d, entries, contractors, subcontractorTotal, labTotal, staffPresence, electraTotal:staffPresence.length,
-    total:d.total ?? subcontractorTotal+staffPresence.length};
+  return {...d, entries, contractors, subcontractorTotal, labTotal, craneOperatorTotal, staffPresence, electraTotal:staffPresence.length,
+    total:subcontractorTotal+staffPresence.length};
 }
 const diaryPhotoFull = new Map();
 function renderHistory(){
@@ -1087,7 +1127,7 @@ function renderHistory(){
       </span>
       <span class="diary-history-chevron" aria-hidden="true">▾</span>
       <span class="diary-history-stats">
-        ${stat(d.subcontractorTotal,"קבלני משנה")}${stat(d.electraTotal,"אלקטרה")}${stat(d.inspectors||0,"פקחים")}${stat(eqTotal,"צמ״ה")}
+        ${stat(d.subcontractorTotal,"קבלני משנה")}${stat(d.electraTotal,"אלקטרה")}${stat(d.craneOperatorTotal||0,"מפעילי מנוף")}${stat(d.inspectors||0,"פקחים")}${stat(eqTotal,"צמ״ה")}
       </span>
       ${diaryActivities(d).length?`<span class="diary-activity-preview">${diaryActivities(d).map(e=>`<span>• ${esc(entryActivityText(e))}</span>`).join("")}</span>`:`<span class="diary-activity-preview diary-activity-none">אין פעילויות ביומן הזה</span>`}
       <span class="diary-history-meta">נשמר על ידי ${esc(d.savedBy||"—")}${d.lastEditedBy&&d.lastEditedBy!==d.savedBy?` · נערך אחרון על ידי ${esc(d.lastEditedBy)}`:""}${isEditing?" · ✏️ בעריכה עכשיו":""} · ${isOpen?"לחץ לסגירה":"לחץ לפתיחה"}</span>
@@ -1107,6 +1147,7 @@ function renderHistory(){
       ${isAdmin()?`<button type="button" class="diary-secondary-btn diary-wide diary-anat-excel-btn" data-anat-excel="${d.id}">⬇️ סיכום לענת באקסל</button>`:""}
       ${(d.staffPresence||[]).length?`<h3 class="diary-history-sub">נוכחות אלקטרה</h3><div class="diary-history-chips">${d.staffPresence.map(x=>`<span class="diary-history-chip">${esc(x.name)} — ${esc(x.role||"")}</span>`).join("")}</div>`:""}
       ${(d.equipment||[]).length?`<h3 class="diary-history-sub">ציוד / צמ״ה</h3><div class="diary-history-chips">${d.equipment.map(eq=>`<span class="diary-history-chip">${esc(equipmentLabel(eq))}</span>`).join("")}</div>`:""}
+      ${d.craneOperatorTotal?`<div class="diary-history-entry"><span class="diary-history-entry-text"><strong>🏗️ מפעיל מנוף: ${d.craneOperatorTotal}</strong><small>מפעיל אחד לכל מנוף · נספר בקבלני משנה ובסה״כ, לא בנוכחות אלקטרה</small></span><span class="diary-history-count-pill">${d.craneOperatorTotal} פועלים</span></div>`:""}
       ${d.notes?`<h3 class="diary-history-sub">הערות</h3><p class="diary-history-notes">${esc(d.notes)}</p>`:""}
       ${d.aconex?`<h3 class="diary-history-sub">Aconex</h3><p class="muted small">${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
     </div></article>`;}).join("")
@@ -1163,7 +1204,7 @@ function editDiary(id){
   $("#entries").innerHTML = "";
   const entries = (d.entries?.length ? d.entries
     : (d.contractors||[]).flatMap(c=>(c.details||[]).map(det=>({...det, contractor:c.name}))))
-    .filter(e=>e.contractor!=="אלקטרה" && !e.autoLab);
+    .filter(e=>e.contractor!=="אלקטרה" && !e.autoLab && !e.autoCraneOperator);
   for(const e of entries){
     const x = {...e, contractorManual:true};
     if(x.place==="other" && !x.placeOther) x.placeOther = (x.placeLabel||"").replace(/^אחר$/,"");
@@ -1273,12 +1314,12 @@ function exportCsv(diaryId){
   if(!isAdmin()) return;
   const list = typeof diaryId==="string" ? diaries.filter(d=>d.id===diaryId) : diaries;
   const rows = [["תאריך","משמרת","גרסת יומן","מצב","נשמר על ידי","קבלן","תחנה/כניסה","אזור","מקטע","פעולה","מיקום","פועלים","פקחי תנועה","סה״כ"]];
-  for(const d of list) for(const c of d.contractors||[]) for(const det of c.details||[])
-    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]);
+  for(const raw of list){ const d=diarySummaryData(raw); for(const c of d.contractors||[]) for(const det of c.details||[])
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,c.name,det.placeLabel||"",det.areaLabel||"",det.sectionLabel||"",det.work||"",det.locationLabel||det.location||"",det.count,d.inspectors,d.total]); }
   for(const raw of list){ const d=diarySummaryData(raw);
     rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,"עובדי אלקטרה","","","",d.staffPresence.map(x=>x.name).join(", "),"",d.electraTotal,d.inspectors,d.total]); }
-  for(const d of list) for(const eq of d.equipment||[])
-    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]);
+  for(const raw of list){ const d=diarySummaryData(raw); for(const eq of d.equipment||[])
+    rows.push([d.date,d.shift,diaryVersionOf(d),isDiaryOpen(d)?"ראשון":"נעול",d.savedBy,"ציוד","","","",equipmentLabel(eq),eq.location,eq.quantity||1,d.inspectors,d.total]); }
   downloadCsv(list.length===1 ? `yoman-${list[0].date}.csv` : "yoman-avoda.csv", rows);
 }
 
@@ -1316,7 +1357,7 @@ async function exportAnatExcel(diaryId){
       {formula:"E3+F3+G3",result:d.electraTotal+d.subcontractorTotal+(d.inspectors||0)}]);
     row.alignment={horizontal:"center",vertical:"middle"};
     row.height=24;
-    const note=ws.addRow([`משמרת ${d.shift==="night"?"לילה":"בוקר"} · עובדי אלקטרה נוכחים: ${(d.staffPresence||[]).map(x=>x.name).join(", ")||"—"}${d.labTotal?` · כולל מעבדה: ${d.labTotal}`:""}`]);
+    const note=ws.addRow([`משמרת ${d.shift==="night"?"לילה":"בוקר"} · עובדי אלקטרה נוכחים: ${(d.staffPresence||[]).map(x=>x.name).join(", ")||"—"}${d.labTotal?` · כולל מעבדה: ${d.labTotal}`:""}${d.craneOperatorTotal?` · כולל מפעילי מנוף: ${d.craneOperatorTotal}`:""}`]);
     ws.mergeCells(note.number,1,note.number,9);
     note.font={color:{argb:"FF5B7183"},size:11};
     // Activities sheet — every work row of the diary.
@@ -1331,6 +1372,8 @@ async function exportAnatExcel(diaryId){
       if(labCountOf(e)>0)
         act.addRow([`🧪 מעבדה — ${entryLocationLabel(e)}`,LAB_CONTRACTOR,entryLocationLabel(e),"בדיקות מעבדה",labCountOf(e),""]);
     }
+    for(const det of craneOperatorDetails(d.equipment))
+      act.addRow([`🏗️ מפעיל מנוף — ${det.locationLabel}`,CRANE_OPERATOR_CONTRACTOR,det.locationLabel,"מפעיל מנוף",det.count,""]);
     const credit=act.addRow(["Developed by Oron Shlomo"]);
     act.mergeCells(credit.number,1,credit.number,6);
     credit.getCell(1).alignment={horizontal:"center"};

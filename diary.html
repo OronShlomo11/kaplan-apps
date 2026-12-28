@@ -42,7 +42,7 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 <body class="diary-page">
 <div class="diary-shell">
 <header class="diary-header">
-  <span class="diary-version" id="diaryVersion">גרסה v255</span>
+  <span class="diary-version" id="diaryVersion">גרסה v256</span>
   <h1>יומן עבודה</h1>
   <p>תת״ק קפלן</p>
 </header>
@@ -138,6 +138,10 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
           <span class="diary-summary-num" id="summaryEquipment">0</span>
           <span class="diary-summary-label">צמ״ה / ציוד</span>
         </div>
+        <div class="diary-summary-cell">
+          <span class="diary-summary-num" id="summaryCraneOperators">0</span>
+          <span class="diary-summary-label">מפעילי מנוף</span>
+        </div>
       </div>
 
       <section class="diary-card"><h2 class="diary-card-title">נוכחות עובדי אלקטרה</h2>
@@ -166,7 +170,7 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 
       <section class="diary-card diary-equipment-card">
         <h2 class="diary-card-title">🚜 ציוד</h2>
-        <p class="muted small">הקש על סוג ציוד — ייפתח חלון לבחירת כמות 1–6 ומיקום, בלי לדחוף את הדף למטה. שמור וסגור. למנוף חובה לבחור מי הזמין אותו.</p>
+        <p class="muted small">הקש על סוג ציוד — ייפתח חלון לבחירת כמות 1–6 ומיקום, בלי לדחוף את הדף למטה. שמור וסגור. למנוף חובה לבחור מי הזמין אותו, ומפעיל מנוף אחד לכל מנוף נספר אוטומטית בעובדים.</p>
         <div class="diary-equipment-quick" id="equipmentQuick"></div>
         <div id="equipment"></div>
         <p class="muted small diary-empty" id="equipmentEmpty">אין ציוד עדיין.</p>
@@ -308,6 +312,6 @@ body.diary-save-error-shown .diary-main{padding-bottom:220px}
 
 <script src="config.js?v=99"></script>
 <script src="common.js?v=239"></script>
-<script src="diary.js?v=255"></script>
+<script src="diary.js?v=256"></script>
 </body>
 </html>
