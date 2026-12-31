@@ -100,19 +100,27 @@ function labCountOf(e){
 const CONTRACTORS = ["CSCEC אינפרא 2", "CSCEC אינפרא 1", "אלקו", "M&E", "חמזה א״ט", "אבו ראס", "זייפקס"]; // אין קבלן משנה בשם אלקטרה
 const STAFF = [["אורון","מהנדס ביצוע","Oron","Execution engineer"],["לידן","מנהל פרויקט","Lidan","Project manager"],["סובי","עוזר מנהל עבודה","Subi","Assistant work manager"],["עימאד","מנהל עבודה","Imad","Work manager"]];
 // ===== Aconex remarks mechanism =====
-// Permanent remarks 1-6 only (remark 7 was deleted by Oron
-// 24/12/2026). Daily remarks are added per diary with a category;
-// the English remarks block is generated separately for copying
-// into Aconex, and the Hebrew explanation stays out of the copy.
+// Standing remarks 1-3 (Oron 29/12/2026: former 1, 5, 6 renumbered),
+// plus remark 4 (Oron 31/12/2026): Infra 1 deviations in the north
+// wall at Kaplan Entrance, effective for diary dates from
+// 27/12/2026 onward until Oron stops it. Remark 4 is toggleable in
+// the remarks UI and defaults on only for dates >= 2026-12-27.
+// Daily remarks are added per diary with a category; the English
+// remarks block is generated separately for copying into Aconex,
+// and the Hebrew explanation stays out of the copy.
 // Never submit to Aconex for approval without Oron's approval.
+const ACONEX_DEVIATIONS_REMARK_ID = 4;
+const ACONEX_DEVIATIONS_START_DATE = "2026-12-27";
 const ACONEX_PERMANENT_REMARKS = [
  [1,"אינפרא 1 — פיתוח בצומת מרמורק, לוגיסטיקה בלסקוב/טוסקניני ודרום התחנה","INFRA 1 is carrying out development works at Marmorek Junction and uses Laskov and Toscanini entrances and the southern station area for logistics/operations, which may affect INFRA 2 works there."],
- [2,"ועדת הסדר תנועה Stage 0 לאינפרא 2","On 26/08/2026 committee No. 2024-2850-02 convened to approve the Stage 0 traffic arrangement for INFRA 2, identical to the final INFRA 1 arrangement approved on 11/08/2026."],
- [3,"סיור מנהלת הרק״ל — הסדר שהועבר מאינפרא 1","On 30/08/2026 a site tour was held with representatives of the LRT administration to examine the arrangement transferred from INFRA 1."],
- [4,"היתר תחילת עבודות אינפרא 2 מתעכב","The INFRA 2 commencement-of-works permit is delayed due to additional comments/requirements of the municipality representatives."],
- [5,"פגיעת חפירות אינפרא 1 בכבל חשמל בלסקוב","INFRA 1 excavations at Laskov entrance damaged an electricity cable and the hazard has not yet been repaired."],
- [6,"עבודות בטוסקניני מוקפאות עד תיאום ואישורים","Works at Toscanini entrance are frozen pending design coordination, BRA approval and further designer instructions."]
+ [2,"פגיעת חפירות אינפרא 1 בכבל חשמל בלסקוב","INFRA 1 excavations at Laskov entrance damaged an electricity cable and the hazard has not yet been repaired."],
+ [3,"עבודות בטוסקניני מוקפאות עד תיאום ואישורים","Works at Toscanini entrance are frozen pending design coordination, BRA approval and further designer instructions."],
+ [4,"בעקבות סטיות של אינפרא 1 בקיר הצפוני בכניסת קפלן, לא ניתן לשתול את ברזל הקיר החד־צדדי (Single Side Wall). בנוסף, קיימים מוקדים נוספים עם סטיות הנבדקים בימים אלה.","Due to deviations by Infra 1 in the north wall at Kaplan Entrance, the reinforcement for the single side wall cannot be planted. In addition, there are further locations with deviations currently under review."]
 ];
+function defaultPermanentRemarks(date){
+  const d = date || todayISO();
+  return d >= ACONEX_DEVIATIONS_START_DATE ? [1,2,3,ACONEX_DEVIATIONS_REMARK_ID] : [1,2,3];
+}
 const ACONEX_CATEGORIES = [["safety","בטיחות","Safety"],["quality","איכות","Quality"],["ssr","פיקוח עליון","SSR (top supervision)"],["schedule","לו״ז / עיכוב","Schedule / delay"],["logistics","ציוד / לוגיסטיקה","Equipment / logistics"],["weather","מזג אוויר","Weather"],["other","אחר","Other"]];
 let aconexDailyRemarks = [];
 const ACONEX_FIELD_DEFAULTS = {supremeSupervision:"no",visitors:"no",visitorsDetail:"",safetyIssues:"no",safetyDetail:"",contractorPm:"yes",contractorSafety:"yes",inspectorSafety:"yes"};
@@ -135,16 +143,34 @@ function buildAconexFieldsEn(d){ const f=normalizeAconexFields(d.aconex?.fields)
   return lines.join("\n"); }
 function aconexCategoryLabel(v,he=true){ const c=ACONEX_CATEGORIES.find(([x])=>x===v); return c?(he?c[1]:c[2]):v; }
 function readAconexFromDom(){
-  const permanent = $$(".aconexPermanent:checked").map(x=>parseInt(x.value,10)).filter(n=>n>=1&&n<=6);
-  return { permanent, fields: readAconexFieldsFromDom(),
+  const permanent = $$(".aconexPermanent:checked").map(x=>parseInt(x.value,10)).filter(n=>n>=1&&n<=4);
+  return { permanent, remarksVersion:2, fields: readAconexFieldsFromDom(),
     daily: aconexDailyRemarks.map(r=>({category:r.category, textHe:r.textHe, textEn:r.textEn||""})),
     catalogNumber: ($("#aconexCatalog")?.value||"").trim(),
     status: $("#aconexCatalog")?.value.trim() ? "catalogued" : "awaiting_catalog" };
 }
-function normalizeAconex(a){
+function normalizeAconex(a, date){
   a=a||{};
   const catalogNumber=(a.catalogNumber||"").trim();
-  return { permanent:(a.permanent||[1,2,3,4,5,6]).filter(n=>n>=1&&n<=6), fields:normalizeAconexFields(a.fields),
+  let permanent;
+  if(a.remarksVersion===2 && Array.isArray(a.permanent)){
+    // Current numbering: respect Oron's toggles exactly, including
+    // remark 4 switched off (stopped) or on before its start date.
+    permanent=a.permanent.filter(n=>n>=1&&n<=4);
+  } else if(Array.isArray(a.permanent)){
+    // Legacy numbering (pre-31/12/2026): former 1, 5, 6 are now
+    // 1, 2, 3; former 2, 3, 4 were removed 29/12/2026. Remark 4
+    // could not be toggled in legacy diaries, so it defaults on
+    // for diary dates from 27/12/2026 onward, never before.
+    const legacyMap={1:1,5:2,6:3};
+    permanent=[...new Set(a.permanent.map(n=>legacyMap[n]).filter(Boolean))];
+    if((date||todayISO())>=ACONEX_DEVIATIONS_START_DATE && !permanent.includes(ACONEX_DEVIATIONS_REMARK_ID))
+      permanent.push(ACONEX_DEVIATIONS_REMARK_ID);
+    permanent.sort((x,y)=>x-y);
+  } else {
+    permanent=defaultPermanentRemarks(date);
+  }
+  return { permanent, remarksVersion:2, fields:normalizeAconexFields(a.fields),
     daily:(a.daily||[]).map(r=>({category:r.category||"other",textHe:r.textHe||r.text||"",textEn:r.textEn||""})).filter(r=>r.textHe||r.textEn),
     catalogNumber, status:catalogNumber?"catalogued":"awaiting_catalog" };
 }
@@ -154,7 +180,7 @@ function readAconex(){
   return isAdmin() ? readAconexFromDom() : normalizeAconex(preservedAdminFields.aconex);
 }
 function buildAconexRemarksEn(d){
-  const a=d.aconex||{permanent:[],daily:[]};
+  const a=normalizeAconex(d.aconex, d.date);
   const lines=["Remarks:"];
   let n=0;
   for(const id of a.permanent||[]){ const r=ACONEX_PERMANENT_REMARKS.find(([x])=>x===id); if(r) lines.push(`${++n}. ${r[2]}`); }
@@ -170,8 +196,8 @@ function renderAconexDaily(){
     : `<p class="muted small">אין הערות יומיות עדיין.</p>`;
   $$("#aconexDailyList [data-aconex-del]").forEach(b=>b.onclick=()=>{ aconexDailyRemarks.splice(parseInt(b.dataset.aconexDel,10),1); renderAconexDaily(); recalc(); });
 }
-function setAconex(a){
-  const normalized=normalizeAconex(a);
+function setAconex(a, date){
+  const normalized=normalizeAconex(a, date);
   preservedAdminFields.aconex=normalized;
   if(!isAdmin()){
     // Keep existing remarks out of the secondary user's screen/DOM.
@@ -270,7 +296,7 @@ function isAdmin(){ return session?.role==="main" && isMainName(session.name||""
 // delete the existing admin values, so they are preserved here and
 // merged back on save (and re-merged from the server copy).
 let preservedAdminFields = { notes:"", staffPresence:[],
-  aconex:{permanent:[1,2,3,4,5,6],daily:[],catalogNumber:"",status:"awaiting_catalog"} };
+  aconex:{permanent:defaultPermanentRemarks(),remarksVersion:2,daily:[],catalogNumber:"",status:"awaiting_catalog"} };
 function staffPresenceFromNames(names){
   const set=new Set(names||[]);
   return STAFF.filter(([n])=>set.has(n)).map(([name,role,nameEn,roleEn])=>({name,role,nameEn,roleEn}));
@@ -1008,7 +1034,7 @@ function buildMessage(d){
     for(const det of c.details){
       const loc = he ? (det.locationLabel||det.location) : (det.locationLabelEn||det.location);
       const work = he ? det.work : (det.workEn||det.work);
-      const vol = (det.volume ? (he?` — ${det.volume} קוב`:` — ${det.volume} m³`) : "") + (det.photo ? " 📷" : "");
+      const vol = (det.volume ? (he?` — ${det.volume} קוב`:` — ${det.volume} m³`) : "") + ((det.photo||det.hasPhoto) ? " 📷" : "");
       lines.push(`  • ${loc}${work?` — ${work}`:""}${vol}: ${det.count}`);
     }
   }
@@ -1102,7 +1128,7 @@ async function loadDiaries(){
     const current = diaries.find(x=>x.id===editingDiaryId);
     if(current) preservedAdminFields = { notes:current.notes||"",
       staffPresence:diarySummaryData(current).staffPresence||[],
-      aconex:normalizeAconex(current.aconex) };
+      aconex:normalizeAconex(current.aconex, current.date) };
   }
   renderHistory();
 }
@@ -1248,7 +1274,7 @@ function renderHistory(){
       ${(d.equipment||[]).length?`<h3 class="diary-history-sub">ציוד / צמ״ה</h3><div class="diary-history-chips">${d.equipment.map(eq=>`<span class="diary-history-chip">${esc(equipmentLabel(eq))}</span>`).join("")}</div>`:""}
       ${d.craneOperatorTotal?`<div class="diary-history-entry"><span class="diary-history-entry-text"><strong>🏗️ מפעיל מנוף: ${d.craneOperatorTotal}</strong><small>מפעיל אחד לכל מנוף · נספר בקבלני משנה ובסה״כ, לא בנוכחות אלקטרה</small></span><span class="diary-history-count-pill">${d.craneOperatorTotal} פועלים</span></div>`:""}
       ${isAdmin() && d.notes?`<h3 class="diary-history-sub">הערות</h3><p class="diary-history-notes">${esc(d.notes)}</p>`:""}
-      ${isAdmin() && d.aconex?`<h3 class="diary-history-sub">Aconex</h3><p class="muted small">${(d.aconex.permanent||[]).length} הערות קבועות · ${(d.aconex.daily||[]).length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexFieldsEn(d))}</pre><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
+      ${isAdmin() && d.aconex?`<h3 class="diary-history-sub">Aconex</h3><p class="muted small">${normalizeAconex(d.aconex, d.date).permanent.length} הערות קבועות · ${normalizeAconex(d.aconex, d.date).daily.length} יומיות · ${d.aconex.catalogNumber?`קטלוג ${esc(d.aconex.catalogNumber)}`:"ממתין למספר הקטלוג"}</p><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexFieldsEn(d))}</pre><pre class="diary-anat-pre" dir="ltr">${esc(buildAconexRemarksEn(d))}</pre>`:""}
     </div></article>`;}).join("")
     : `<p class="muted diary-history-empty">${q?"לא נמצא יומן שמתאים לחיפוש.":"אין יומנים שמורים עדיין."}</p>`;
   const toggleDiary = (card, force) => {
@@ -1318,7 +1344,7 @@ function editDiary(id){
   // Preserve admin-only values either way; only Oron sees them.
   preservedAdminFields = { notes:d.notes||"",
     staffPresence:diarySummaryData(d).staffPresence||[],
-    aconex:normalizeAconex(d.aconex) };
+    aconex:normalizeAconex(d.aconex, d.date) };
   if(isAdmin()){
     const present = new Set(preservedAdminFields.staffPresence.map(x=>x.name));
     $$(".staffPresence").forEach(x=>{ x.checked=present.has(x.value); x.disabled=false; });
@@ -1327,7 +1353,7 @@ function editDiary(id){
     $$(".staffPresence").forEach(x=>{ x.checked=false; x.disabled=true; });
     $("#notes").value = ""; // simple add-note field starts empty
   }
-  setAconex(d.aconex);
+  setAconex(d.aconex, d.date);
   applyRoleVisibility();
   const saveBtn = $(".diary-save-btn");
   if(saveBtn) saveBtn.textContent = "שמור שינויים ביומן";
@@ -1362,13 +1388,14 @@ function resetToHome(){
   $("#equipment").innerHTML = "";
   inspectors = 0;
   preservedAdminFields = { notes:"", staffPresence:[],
-    aconex:{permanent:[1,2,3,4,5,6],daily:[],catalogNumber:"",status:"awaiting_catalog"} };
+    aconex:{permanent:defaultPermanentRemarks(),remarksVersion:2,daily:[],catalogNumber:"",status:"awaiting_catalog"} };
   $$(".staffPresence").forEach(x=>x.checked=false);
   $("#notes").value = "";
   if($("#extraName")) $("#extraName").value = "";
-  setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
-  applyRoleVisibility();
   $("#date").value = todayISO();
+  $$(".aconexPermanent").forEach(x=>delete x.dataset.manualToggle);
+  setAconex({permanent:defaultPermanentRemarks($("#date").value),remarksVersion:2,daily:[],catalogNumber:""}, $("#date").value);
+  applyRoleVisibility();
   $("#shift").value = "day";
   $$("#shiftPills button").forEach(b=>b.classList.toggle("active", b.dataset.shift==="day"));
   lang = "he";
@@ -1421,14 +1448,21 @@ async function saveDiaryInner(ev){
       d.staffTemplate = d.staffPresence.length;
       d.electraTotal = d.staffPresence.length;
       d.total = d.subcontractorTotal + d.electraTotal;
-      d.aconex = normalizeAconex(existing.aconex);
+      d.aconex = normalizeAconex(existing.aconex, d.date);
       preservedAdminFields = { notes:d.notes, staffPresence:d.staffPresence, aconex:d.aconex };
     }
     d.diaryVersion = existing ? diaryVersionOf(existing)+1 : 1;
     d.firstSavedBy = existing?.firstSavedBy || existing?.savedBy || session.name;
     d.lastEditedBy = session.name;
     d.lastEditedAt = new Date().toISOString();
-    await Store.upsert("diary", "diary", editingDiaryId || uid(), d);
+    // Slim the stored payload: entries already carry each photo, so
+    // the grouped contractors copy must not duplicate megabytes of
+    // base64 (that duplication timed out the 31/12/2026 save).
+    // hasPhoto keeps the 📷 marker in messages/exports.
+    for(const e of d.entries||[]) if(e.photo) e.photo = await shrinkPhotoDataUrl(e.photo);
+    const payload = {...d, contractors:(d.contractors||[]).map(c=>({...c,
+      details:(c.details||[]).map(det=>({...det, photo:"", photoThumb:"", hasPhoto:!!(det.photo||det.hasPhoto)}))}))};
+    await Store.upsert("diary", "diary", editingDiaryId || uid(), payload);
     clearDiaryDraft();
     alert(editingDiaryId ? `היומן עודכן לגרסה ${d.diaryVersion}.` : "היומן נשמר ומרוכז אצל אורון.");
     try{ await loadDiaries(); }catch(e){}
@@ -1562,7 +1596,7 @@ function restoreDiaryDraft(){
     inspectors=draft.inspectors||0;
     preservedAdminFields = { notes:draft.adminNotes||"",
       staffPresence:staffPresenceFromNames(draft.staff||[]),
-      aconex:normalizeAconex(draft.aconex) };
+      aconex:normalizeAconex(draft.aconex, draft.date) };
     if(isAdmin()){
       // A secondary user's draft note joins the preserved notes,
       // attributed, in Oron's full notes field.
@@ -1578,7 +1612,7 @@ function restoreDiaryDraft(){
     }
     (draft.entries||[]).forEach(st=>{ const row=addEntry(st); row._restore(st); });
     (draft.equipment||[]).forEach(eq=>addEquipmentRow(eq.type,eq.location,eq.quantity,eq.owner));
-    if(draft.aconex) setAconex(draft.aconex);
+    if(draft.aconex) setAconex(draft.aconex, draft.date);
     applyRoleVisibility();
     if(editingDiaryId){ const b=$(".diary-save-btn"); if(b) b.textContent="שמור שינויים ביומן"; }
   }finally{ diaryDraftRestoring=false; }
@@ -1608,7 +1642,7 @@ $("#switchBtn").onclick = () => {
   session = null; setSession("diary", null);
   $("#notes").value = "";
   $$(".staffPresence").forEach(x=>x.checked=false);
-  setAconex(preservedAdminFields.aconex);
+  setAconex(preservedAdminFields.aconex, $("#date").value || todayISO());
   applyRoleVisibility();
   showApp();
 };
@@ -1956,8 +1990,16 @@ document.getElementById("historySearch")?.addEventListener("input",ev=>{
 $$(".staffPresence").forEach(x=>x.addEventListener("change",recalc));
 applyRoleVisibility();
 
-setAconex({permanent:[1,2,3,4,5,6],daily:[],catalogNumber:""});
-$$(".aconexPermanent").forEach(x=>x.addEventListener("change",recalc));
+setAconex({permanent:defaultPermanentRemarks(),remarksVersion:2,daily:[],catalogNumber:""}, todayISO());
+$$(".aconexPermanent").forEach(x=>x.addEventListener("change",()=>{ x.dataset.manualToggle="1"; recalc(); }));
+$("#date")?.addEventListener("change",()=>{
+  // Remark 4 defaults on from 27/12/2026, off before — unless Oron
+  // toggled it himself in this form (then his toggle wins).
+  const box=$$(".aconexPermanent").find(x=>parseInt(x.value,10)===ACONEX_DEVIATIONS_REMARK_ID);
+  if(box && !box.dataset.manualToggle && !editingDiaryId)
+    box.checked = ($("#date").value||"") >= ACONEX_DEVIATIONS_START_DATE;
+  recalc();
+});
 $$(".aconexField").forEach(x=>x.addEventListener("change",recalc));
 $$(".aconexFieldText").forEach(x=>x.addEventListener("input",recalc));
 $("#aconexCatalog")?.addEventListener("input",recalc);

@@ -81,9 +81,19 @@ const Store = {
       rows.unshift({created_at:new Date().toISOString(), ...row});
       this.localSave(bucket, rows); return row;
     }
-    const res = await fetch(this.base(), {method:"POST", headers:this.headers({Prefer:"resolution=merge-duplicates,return=representation"}), body:JSON.stringify(row)});
-    if(!res.ok) await this.fail(res, "save");
-    return (await res.json())[0];
+    // return=minimal: a diary payload can be megabytes of photos;
+    // echoing the whole row back doubled the transfer and helped
+    // trip the statement timeout (31/12/2026). No caller uses the
+    // returned row. One retry on a 5xx is safe: same id, same
+    // payload, merge-duplicates is idempotent.
+    const body = JSON.stringify(row);
+    for(let attempt=0; attempt<2; attempt++){
+      const res = await fetch(this.base(), {method:"POST", headers:this.headers({Prefer:"resolution=merge-duplicates,return=minimal"}), body});
+      if(res.ok) return row;
+      if(res.status<500 || attempt===1) await this.fail(res, "save");
+      await new Promise(r=>setTimeout(r,800));
+    }
+    return row;
   },
   async remove(app, id){
     if(!this.configured){ this.localSave(app, this.localAll(app).filter(r=>r.id!==id)); return; }
@@ -121,7 +131,12 @@ function drawPhoto(img, maxSide, quality){
 }
 async function photoPairToDataUrls(file){
   const img=await decodePhoto(file);
-  const photo=drawPhoto(img,1024,0.7);
+  // Cap the stored size: detailed site photos at 1024px/q0.7 reached
+  // ~490K chars each and a 5-photo diary timed out on save.
+  let photo=drawPhoto(img,1024,0.7);
+  if(photo.length>240000) photo=drawPhoto(img,800,0.62);
+  if(photo.length>240000) photo=drawPhoto(img,720,0.55);
+  if(photo.length>240000) photo=drawPhoto(img,640,0.5);
   let thumb=drawPhoto(img,320,0.62);
   if(thumb.length>42000) thumb=drawPhoto(img,240,0.5);
   if(thumb.length>42000) thumb=drawPhoto(img,180,0.45);
@@ -136,6 +151,19 @@ async function thumbFromDataUrl(src){
     if(thumb.length>42000) thumb=drawPhoto(img,240,0.5);
     return thumb;
   }catch{ return ""; }
+}
+// Recompress an already-stored oversized photo before re-saving an
+// old diary, so editing it does not re-upload megabytes. On any
+// failure keep the original — never lose the photo to save space.
+async function shrinkPhotoDataUrl(src, maxChars=240000){
+  if(!src || src.length<=maxChars) return src;
+  try{
+    const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});
+    let out=drawPhoto(img,800,0.62);
+    if(out.length>maxChars) out=drawPhoto(img,720,0.55);
+    if(out.length>maxChars) out=drawPhoto(img,640,0.5);
+    return out.length<src.length ? out : src;
+  }catch{ return src; }
 }
 // Lock a submit button while saving: double-tap with gloves or slow
 // reception must not create two records.
