@@ -22,6 +22,7 @@ const AREAS = {
     ["platform", "פלטפורם", "Platform"],
     ["sidewall", "קירות צד", "Side Walls"],
     ["top_of_box", "Top of Box", "Top of Box"],
+    ["deck", "דק", "Deck"],
     ["columns", "עמודים", "Columns"],
     ["blast_room", "חדר פיצוץ", "Blast Room"],
     ["north_stair", "חדר מדרגות צפוני", "North Stair Room"],
@@ -29,6 +30,7 @@ const AREAS = {
     ["other", "אחר", "Other"]
   ],
   entrance: [
+    ["deck", "דק", "Deck"],
     ["base_slab", "Base Slab", "Base Slab"],
     ["inner_walls", "קירות פנים", "Inner Walls"],
     ["concrete_elements", "אלמנטי בטון", "Concrete Elements"],
@@ -41,6 +43,7 @@ const SECTIONS = { concourse: 7, base_slab: 7, platform: 7, sidewall: 12 };
 const ACTIONS = [
   ["rebar", "ברזל", "Rebar"],
   ["formwork", "טפסנות", "Formwork"],
+  ["struts_dismantling", "פירוק סטרטים", "Struts dismantling"],
   ["casting", "יציקה", "Casting"],
   ["filling", "מילוי", "Filling"],
   ["waterproofing", "איטום", "Waterproofing"],
