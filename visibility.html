@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>נראות אתר</title>
+<link rel="stylesheet" href="common.css?v=249">
+<style>
+/* נראות אתר v1 — Liquid Glass, blue–turquoise–yellow, matte buttons */
+.vis-shell{max-width:720px;margin:0 auto;padding:0 14px;min-height:100vh}
+.vis-header{background:linear-gradient(135deg,#0b3d66,#0e7490);color:#fff;margin:0 -14px;padding:26px 18px 20px;text-align:center;border-bottom:3px solid #f5b301;border-radius:0 0 22px 22px}
+.vis-header h1{margin:0 0 4px;font-size:26px;font-weight:800}
+.vis-header p{margin:0;color:#cdeef5;font-size:14px}
+body.vis-logged-in .vis-header{text-align:start;padding:18px}
+body.vis-logged-in .vis-header h1{font-size:22px}
+.vis-main{padding:12px 0 40px}
+.vis-main #sync.ok{display:none}
+.vis-card{background:rgba(255,255,255,.84);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);border:1px solid rgba(255,255,255,.75);border-radius:20px;box-shadow:0 6px 20px rgba(11,61,102,.10);padding:16px;margin:0 0 12px}
+.vis-login{max-width:448px;margin:22px auto}
+.vis-login input{text-align:center;font-size:18px}
+.vis-yellow{display:block;width:100%;background:#f5b301;color:#1a1400;border-radius:16px;padding:13px 16px;font-size:17px;font-weight:800;box-shadow:0 6px 16px rgba(245,179,1,.30)}
+.vis-btn{background:rgba(255,255,255,.85);color:#0b3d66;border:1px solid #d3dce4;border-radius:16px;padding:12px 14px;font-size:15px;font-weight:800;box-shadow:0 4px 12px rgba(11,61,102,.10);width:auto}
+.vis-who{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.vis-chip{background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700}
+.vis-ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);box-shadow:none;padding:6px 12px;font-size:13.5px;min-height:36px;width:auto;border-radius:999px}
+.vis-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.vis-stat{background:rgba(255,255,255,.12);border-radius:14px;padding:9px 2px;text-align:center}
+.vis-stat b{display:block;font-size:22px;line-height:1.2}
+.vis-stat span{font-size:12.5px;color:#cdeef5}
+.vis-open-num{color:#f5b301}.vis-done-num{color:#8fe3a0}
+.vis-tabs{display:flex;gap:6px;margin:12px 0}
+.vis-tabs button{flex:1;background:rgba(255,255,255,.85);color:#5b6b7a;border:1px solid #d3dce4;box-shadow:none;border-radius:999px;padding:9px 6px;font-size:14.5px;width:auto}
+.vis-tabs button.active{background:#0b3d66;color:#fff;border-color:#0b3d66}
+.vis-actions{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.vis-actions .vis-btn{flex:1}
+.vis-item{background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.75);border-radius:18px;padding:12px;box-shadow:0 4px 14px rgba(11,61,102,.08);margin:0 0 10px}
+.vis-item-head{display:flex;gap:11px;align-items:flex-start;cursor:pointer}
+.vis-thumb{width:76px;height:76px;flex:0 0 76px;border-radius:14px;object-fit:cover;background:#e3e9ef}
+.vis-thumb-empty{display:flex;align-items:center;justify-content:center;color:#5b6b7a;font-size:24px}
+.vis-item-body{flex:1;min-width:0}
+.vis-title-row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.vis-title{font-size:16.5px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.vis-badge{flex:0 0 auto;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:700}
+.vis-badge.open{background:#fdecec;color:#c62828}
+.vis-badge.done{background:#e6f4e8;color:#1e7d32}
+.vis-desc{margin:3px 0 0;font-size:15px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vis-meta{margin:5px 0 0;font-size:13px;color:#5b6b7a}
+.vis-detail{margin-top:12px;border-top:1px solid #d3dce4;padding-top:12px}
+.vis-detail h3{margin:12px 0 5px;font-size:15px;font-weight:800}
+.vis-detail h3:first-child{margin-top:0}
+.vis-full{margin:0;font-size:15.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.vis-photo{width:100%;max-height:380px;object-fit:contain;background:#e3e9ef;border-radius:14px;margin-top:8px}
+.vis-response{background:#eef7f4;border:1px solid #bfe3d4;border-radius:16px;padding:12px;margin-top:12px}
+.vis-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.vis-row button{flex:1}
+.vis-danger{background:#fdecec;color:#c62828;box-shadow:none;border:0;border-radius:16px;padding:12px 14px;font-weight:800;width:auto}
+.vis-credit{text-align:center;color:#5b7183;padding:10px 8px 26px;font-size:13px}
+#printReport{display:none}
+@media print{
+  body{background:#fff!important;padding-top:0!important}
+  .vis-shell,footer,.vis-credit{display:none!important}
+  #printReport{display:block;color:#12212f;font-family:Heebo,Arial,sans-serif}
+  #printReport h1{font-size:22px;text-align:center}
+  .pr-item{border:1px solid #999;border-radius:10px;padding:12px;margin:0 0 14px;break-inside:avoid}
+  .pr-item h2{font-size:16px;margin:0 0 6px}
+  .pr-cols{display:flex;gap:12px}
+  .pr-cols>div{flex:1}
+  .pr-cols img{width:100%;max-height:260px;object-fit:contain;background:#eee;border-radius:8px}
+  .pr-meta{color:#555;font-size:12.5px}
+}
+</style>
+</head>
+<body>
+<div class="vis-shell">
+  <header class="vis-header">
+    <h1>נראות אתר</h1>
+    <p>סעיפי דוח נראות: רואים את המפגע, מעלים תמונת טיפול ומסמנים בוצע.</p>
+    <div id="headerApp" hidden>
+      <div class="vis-who">
+        <span class="vis-chip" id="who"></span>
+        <span>
+          <button type="button" class="vis-ghost" id="refreshBtn">רענון</button>
+          <button type="button" class="vis-ghost" id="switchBtn">החלף משתמש</button>
+        </span>
+      </div>
+      <div class="vis-stats">
+        <div class="vis-stat"><b class="vis-open-num" id="openCount">0</b><span>פתוחים</span></div>
+        <div class="vis-stat"><b class="vis-done-num" id="doneCount">0</b><span>בוצעו</span></div>
+        <div class="vis-stat"><b id="totalCount">0</b><span>סה״כ</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="vis-main">
+    <div id="sync" class="banner"></div>
+
+    <section id="login" class="vis-card vis-login" hidden>
+      <h2>מי נכנס?</h2>
+      <p class="muted small">שם אישי וקוד כניסה. הכניסה נשמרת במכשיר.</p>
+      <label for="loginName">שם אישי *</label>
+      <input id="loginName" autocomplete="username" placeholder="שם אישי">
+      <label for="loginCode">קוד כניסה</label>
+      <input id="loginCode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+      <p id="loginError" class="error"></p>
+      <button id="loginBtn" type="button" class="vis-yellow">כניסה</button>
+    </section>
+
+    <section id="app" hidden>
+      <div id="adminBar" class="vis-actions" hidden>
+        <button type="button" class="vis-btn" id="addBtn">＋ סעיף ידני</button>
+        <button type="button" class="vis-btn" id="importBtn">ייבוא דוח</button>
+        <button type="button" class="vis-btn" id="exportPdfBtn">⬇ PDF</button>
+        <button type="button" class="vis-btn" id="exportExcelBtn">⬇ Excel</button>
+        <button type="button" class="vis-btn" id="exportCsvBtn">⬇ CSV</button>
+      </div>
+
+      <form id="addForm" class="vis-card" hidden>
+        <h2>סעיף חדש</h2>
+        <label for="addTitle">כותרת *</label>
+        <input id="addTitle" placeholder="לדוגמה: פסולת בניין ליד כניסה A">
+        <label for="addLocation">מיקום</label>
+        <input id="addLocation" placeholder="אזור / כניסה / מקטע">
+        <label for="addDesc">תיאור המפגע *</label>
+        <textarea id="addDesc"></textarea>
+        <label>תמונת המפגע</label>
+        <label class="photoPick">צלם או בחר תמונה
+          <input id="addPhoto" type="file" accept="image/*">
+        </label>
+        <div id="addPreview"></div>
+        <p id="addError" class="error"></p>
+        <button type="submit" class="vis-yellow">הוסף סעיף</button>
+        <button type="button" class="vis-btn" id="addCancel" style="width:100%;margin-top:8px">ביטול</button>
+      </form>
+
+      <section id="importCard" class="vis-card" hidden>
+        <h2>ייבוא סעיפים מדוח</h2>
+        <p class="muted small">בשלב הבא: שולחים לג׳וני את ה־PDF, הוא מפרק אותו אוטומטית לסעיפים ותמונות ומחזיר קובץ ייבוא. כאן מדביקים או בוחרים את הקובץ (JSON) — כל סעיף נכנס עם כותרת, תיאור ותמונה.</p>
+        <label for="importFile">קובץ ייבוא (JSON)</label>
+        <input id="importFile" type="file" accept=".json,application/json">
+        <label for="importText">או הדבק כאן</label>
+        <textarea id="importText" dir="ltr" placeholder='{"reportTitle":"דוח נראות","items":[{"title":"...","description":"...","location":"...","photo":"data:image/jpeg;base64,..."}]}'></textarea>
+        <p id="importError" class="error"></p>
+        <p id="importOk" class="muted small"></p>
+        <button type="button" class="vis-yellow" id="importRun">ייבא סעיפים</button>
+        <button type="button" class="vis-btn" id="importCancel" style="width:100%;margin-top:8px">ביטול</button>
+      </section>
+
+      <div class="vis-tabs" id="statusTabs">
+        <button type="button" data-status="open" class="active">פתוחים</button>
+        <button type="button" data-status="done">בוצעו</button>
+        <button type="button" data-status="all">הכל</button>
+      </div>
+      <input id="search" type="search" placeholder="חיפוש: מספר, כותרת, מיקום, תיאור…" style="background:#fff;margin-bottom:12px">
+      <p id="listError" class="error"></p>
+      <div id="list"></div>
+    </section>
+  </main>
+  <footer class="vis-credit">Developed by Oron Shlomo</footer>
+</div>
+<section id="printReport"></section>
+<script src="config.js?v=99"></script>
+<script src="common.js?v=239"></script>
+<script src="visibility.js?v=1"></script>
+</body>
+</html>
